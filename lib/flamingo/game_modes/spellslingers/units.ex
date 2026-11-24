@@ -69,6 +69,11 @@ defmodule Flamingo.GameModes.Spellslingers.Units do
 
   def put_unit(state, unit), do: %{state | units: Map.put(state.units, unit.id, unit)}
 
+  @doc "Every unit still standing, in id order, so whatever happens to each is repeatable."
+  def living(state) do
+    state.units |> Map.values() |> Enum.filter(&alive_unit?/1) |> Enum.sort_by(& &1.id)
+  end
+
   @doc """
   Fills the circles with rock without burying any living unit, then lifts
   anything left inside rock back onto the surface.
@@ -139,10 +144,10 @@ defmodule Flamingo.GameModes.Spellslingers.Units do
 
   # Wizards on a broomstick hover wherever they are.
   def settle(state, unit) do
-    if Map.get(unit, :float, 0) > 0, do: {unit, 0}, else: do_settle(state, unit)
+    if Map.get(unit, :float, 0) > 0, do: {unit, 0}, else: drop(state, unit)
   end
 
-  def do_settle(state, unit) do
+  defp drop(state, unit) do
     fall =
       Enum.reduce_while(0..@height, 0, fn fall, _ ->
         y = unit.y + fall

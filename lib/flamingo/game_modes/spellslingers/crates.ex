@@ -59,20 +59,18 @@ defmodule Flamingo.GameModes.Spellslingers.Crates do
               |> Units.log("#{Units.player_name(state, wizard.id)} grabs a health crate (+30).")
 
             :mana ->
-              spell = Map.get(crate, :spell, "embers")
-
               %{
                 state
                 | ammo:
                     Map.update(
                       state.ammo,
                       wizard.id,
-                      %{spell => 1},
-                      &Map.update(&1, spell, 1, fn n -> n + 1 end)
+                      %{crate.spell => 1},
+                      &Map.update(&1, crate.spell, 1, fn n -> n + 1 end)
                     )
               }
               |> Units.log(
-                "#{Units.player_name(state, wizard.id)} grabs a supply crate: +1 #{Catalog.spell(spell).name}!"
+                "#{Units.player_name(state, wizard.id)} grabs a supply crate: +1 #{Catalog.spell(crate.spell).name}!"
               )
           end
       end

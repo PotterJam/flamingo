@@ -5,10 +5,16 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
 
   alias Flamingo.GameModes.Spellslingers.{Crates, Fx, Terrain, Units}
 
-  def launch(spell, angle, power) do
+  @doc "The unit vector an aim of `angle` degrees points along; up is negative y."
+  def direction(angle) do
     radians = angle * :math.pi() / 180
+    {:math.cos(radians), -:math.sin(radians)}
+  end
+
+  def launch(spell, angle, power) do
+    {dx, dy} = direction(angle)
     speed = @max_speed * spell.speed * max(power, 5) / 100
-    {:math.cos(radians) * speed, -:math.sin(radians) * speed}
+    {dx * speed, dy * speed}
   end
 
   @doc """
@@ -65,14 +71,13 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
     state = fx.state |> Terrain.carve([{x, y, radius}]) |> Crates.destroy_crates(x, y, radius + 1)
     reach = radius + 1
 
-    state.units
-    |> Map.values()
-    |> Enum.sort_by(& &1.id)
+    state
+    |> Units.living()
     |> Enum.reduce(%{fx | state: state}, fn unit, fx ->
       {cx, cy} = Units.center(unit)
       distance = Units.distance_to(unit, {x, y})
 
-      if Units.alive_unit?(unit) and distance <= reach do
+      if distance <= reach do
         falloff = max(0.35, 1 - (distance + 1) / (reach + 2))
         fx = Fx.hit(fx, unit.id, round(damage * falloff), actor)
         away = :math.sqrt((cx - x) ** 2 + (cy - y) ** 2)
@@ -213,7 +218,6 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
   @flap_first 300
   @flap_every 600
   @flap_ms 170
-  @step_ms @dt * 1000 / @playback_speed
 
   def flapping?(since),
     do: since > @flap_first and rem(trunc(since - @flap_first), @flap_every) < @flap_ms
@@ -272,7 +276,7 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
     jump_step(state, unit, start, velocity, [{unit.x * 1.0, unit.y * 1.0}], 0)
   end
 
-  defp jump_step(state, unit, pos, _v, path, 300), do: land(state, unit, pos, path)
+  defp jump_step(_state, unit, pos, _v, path, 300), do: land(unit, pos, path)
 
   # Unlike knockback, a wall met on the way up slides the jumper up its face, so a
   # jump from right beside a cliff still climbs it. The map's edges count as walls.
@@ -299,7 +303,7 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
         {unit, Enum.reverse([{px - 0.5, py - 0.5} | path])}
 
       {:land, pos} ->
-        land(state, unit, pos, path)
+        land(unit, pos, path)
 
       {px, py} ->
         jump_step(state, unit, {px, py}, {vx, vy}, [{px - 0.5, py - 0.5} | path], n + 1)
@@ -311,7 +315,7 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
     knock_step(state, unit, start, velocity, [{unit.x * 1.0, unit.y * 1.0}], 0)
   end
 
-  defp knock_step(state, unit, pos, _v, path, 300), do: land(state, unit, pos, path)
+  defp knock_step(_state, unit, pos, _v, path, 300), do: land(unit, pos, path)
 
   defp knock_step(state, unit, {x, y}, {vx, vy}, path, n) do
     vy = vy + state.tuning.gravity * @dt
@@ -342,14 +346,14 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
         {unit, Enum.reverse([{px - 0.5, py - 0.5} | path])}
 
       {:land, pos} ->
-        land(state, unit, pos, path)
+        land(unit, pos, path)
 
       {px, py} ->
         knock_step(state, unit, {px, py}, {vx, vy}, [{px - 0.5, py - 0.5} | path], n + 1)
     end
   end
 
-  defp land(_state, unit, {x, y}, path) do
+  defp land(unit, {x, y}, path) do
     unit = %{
       unit
       | x: floor(x),

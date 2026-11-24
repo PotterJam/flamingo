@@ -17,8 +17,7 @@ defmodule Flamingo.GameModes.Spellslingers.Fx do
     auras: [],
     hits: [],
     impulses: %{},
-    shake: false,
-    grand: false
+    shake: false
   ]
 
   def new(state, target), do: %__MODULE__{state: state, target: target}

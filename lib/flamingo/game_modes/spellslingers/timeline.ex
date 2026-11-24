@@ -28,13 +28,10 @@ defmodule Flamingo.GameModes.Spellslingers.Timeline do
 
   use Flamingo.GameModes.Spellslingers.Rules
 
-  @step_ms @dt * 1000 / @playback_speed
   # A knockout's knockbacks open at 0.35 speed for @ko_slow_ms, then ease back to full
   # speed over the next @ko_slow_ms.
   @ko_slow_ms 250
   @beat_ms 140
-
-  def step_ms, do: @step_ms
 
   @doc "Starts recording an action. `attrs` may set `caster_id`, `spell`, `grand`."
   def open(state, attrs \\ []) do
@@ -78,7 +75,7 @@ defmodule Flamingo.GameModes.Spellslingers.Timeline do
 
   def move(state, id, kind, start, path) do
     if open?(state) do
-      move = %{id: id, kind: kind, start: start, path: Enum.map(path, &round_point/1)}
+      move = %{id: id, kind: kind, start: start, path: round_path(path)}
       update_in(state.timeline.moves, &[move | &1])
     else
       state
@@ -184,6 +181,8 @@ defmodule Flamingo.GameModes.Spellslingers.Timeline do
     end
   end
 
-  defp round_point({x, y}), do: [Float.round(x * 1.0, 2), Float.round(y * 1.0, 2)]
-  defp round_point([x, y]), do: round_point({x, y})
+  @doc "A path as clients receive it: [x, y] pairs to two decimal places."
+  def round_path(path) do
+    Enum.map(path, fn {x, y} -> [Float.round(x * 1.0, 2), Float.round(y * 1.0, 2)] end)
+  end
 end

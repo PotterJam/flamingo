@@ -58,6 +58,8 @@ defmodule Flamingo.GameModes.Spellslingers.Rules do
       # grows with its square: at 2.2 a flamingo falls about as many of its own heights a
       # second as a worm does in Worms.
       @playback_speed 2.2
+      # How long one step of the simulation takes on screen, in ms.
+      @step_ms @dt * 1000 / @playback_speed
       # How long a grand spell's title card plays before its effects.
       @grand_intro_ms 1300
       # A new duel waits for every player's arena to load, up to @load_wait_ms, then

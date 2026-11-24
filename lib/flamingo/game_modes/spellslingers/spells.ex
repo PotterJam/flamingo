@@ -6,7 +6,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
   use Flamingo.GameModes.Spellslingers.Rules
 
-  alias Flamingo.GameModes.Spellslingers.{Fx, Physics, Rng, Terrain, Timeline, Units}
+  alias Flamingo.GameModes.Spellslingers.{Catalog, Fx, Physics, Rng, Terrain, Timeline, Units}
 
   @doc """
   Runs a cast: `effects` gets a fresh `Fx` and returns it with the cast's
@@ -15,7 +15,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   """
   def run(state, caster, spell_id, target, effects, grand \\ false) do
     opened = Timeline.open(state, caster_id: caster, spell: spell_id, grand: grand)
-    fx = effects.(%{Fx.new(opened, target) | grand: grand})
+    fx = effects.(Fx.new(opened, target))
     segments = Enum.reverse(fx.segments)
 
     # The flight lasts until the last projectile lands and the last unit is struck;
@@ -32,8 +32,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
       update_in(state.timeline, fn t ->
         %{
           t
-          | segments:
-              Enum.map(segments, &%{&1 | path: Enum.map(&1.path, fn p -> round_point(p) end)}),
+          | segments: Enum.map(segments, &%{&1 | path: Timeline.round_path(&1.path)}),
             # Events are kept newest first until the timeline closes.
             events: Enum.reverse(hits) ++ t.events,
             auras: Enum.reverse(fx.auras),
@@ -56,8 +55,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     :math.sqrt((x - caster.x - 0.5) ** 2 + (y - caster.y + 1) ** 2) <= state.tuning.place_range
   end
 
-  defp round_point({x, y}), do: [Float.round(x * 1.0, 2), Float.round(y * 1.0, 2)]
-
   # Flies the spell's projectile from the caster and records it as a segment. Returns
   # {fx, impact, steps}, where impact is {kind, position}.
   defp throw_spell(fx, actor, spell, angle, power, steer \\ nil) do
@@ -71,14 +68,37 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
         steer
       )
 
-    hit? = elem(impact, 0) in [:terrain, :unit]
-    fx = add_segment(fx, path, 0, spell.id, if(hit?, do: spell.radius, else: 0), hit?)
-    {fx, impact, length(path)}
+    {add_flight(fx, path, 0, spell.id, spell.radius, impact), impact, length(path)}
   end
 
   defp add_segment(fx, path, start, spell, radius, hit?) do
     segment = %{path: path, start: start, spell: spell, radius: radius, hit: hit?}
     Fx.at(%{fx | segments: [segment | fx.segments]}, start + length(path) - 1)
+  end
+
+  # Whether a flight ended on land or a unit, where it can go off, rather than in the
+  # sea or off the map.
+  defp struck?({kind, _pos}), do: kind in [:terrain, :unit]
+
+  # Records a flight that blasts `radius` wide if it struck anything.
+  defp add_flight(fx, path, start, spell_id, radius, impact) do
+    hit? = struck?(impact)
+    add_segment(fx, path, start, spell_id, if(hit?, do: radius, else: 0), hit?)
+  end
+
+  # Flies a bomb from `origin` at step `start` and blasts wherever it strikes.
+  defp drop_bomb(fx, actor, spell, spell_id, origin, velocity, start) do
+    {path, impact} = Physics.fly(fx.state, origin, velocity, spell, nil)
+    fx = add_flight(fx, path, start, spell_id, spell.radius, impact)
+    if struck?(impact), do: blast(fx, actor, elem(impact, 1), spell), else: fx
+  end
+
+  # A thrown spell that simply goes off where it lands.
+  defp throw_and_blast(fx, actor, spell, angle, power, steer \\ nil) do
+    case throw_spell(fx, actor, spell, angle, power, steer) do
+      {fx, {kind, pos}, _} when kind in [:terrain, :unit] -> blast(fx, actor, pos, spell)
+      {fx, _, _} -> fizzle(fx)
+    end
   end
 
   # The throw that flies a hooked miner on a short arc to land just in front of the
@@ -101,12 +121,8 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   defp blast(fx, actor, pos, spell),
     do: Physics.explode(fx, actor, pos, spell.radius, spell.damage, spell.knock)
 
-  def effect(:blast, fx, actor, spell, angle, power) do
-    case throw_spell(fx, actor, spell, angle, power) do
-      {fx, {kind, pos}, _} when kind in [:terrain, :unit] -> blast(fx, actor, pos, spell)
-      {fx, _, _} -> fizzle(fx)
-    end
-  end
+  def effect(:blast, fx, actor, spell, angle, power),
+    do: throw_and_blast(fx, actor, spell, angle, power)
 
   # A Fuse Rune bounces three times and bursts on its fourth landing.
   def effect(:bounce, fx, actor, spell, angle, power) do
@@ -163,10 +179,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
       end
     end
 
-    case throw_spell(fx, actor, spell, angle, power, steer) do
-      {fx, {kind, pos}, _} when kind in [:terrain, :unit] -> blast(fx, actor, pos, spell)
-      {fx, _, _} -> fizzle(fx)
-    end
+    throw_and_blast(fx, actor, spell, angle, power, steer)
   end
 
   # The hare lands, then hops on the way it was thrown until it reaches a wizard, runs
@@ -177,7 +190,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
         # Landing is only its first hop; it goes off later.
         [thrown | rest] = fx.segments
         fx = %{fx | segments: [%{thrown | radius: 0} | rest]}
-        dir = if :math.cos(angle * :math.pi() / 180) < 0, do: -1, else: 1
+        dir = if elem(Physics.direction(angle), 0) < 0, do: -1, else: 1
         hare = %{kind: :hare, x: clamp(floor(x), 0, @width - 1), y: floor(y)}
 
         case Units.free_spot(fx.state, hare.x, hare.y, hare) do
@@ -199,8 +212,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   def effect(:hook, fx, actor, spell, angle, _power) do
     {ox, oy} = Units.caster_origin(fx.state, actor)
     oy = oy + 1.5
-    radians = angle * :math.pi() / 180
-    {dx, dy} = {:math.cos(radians), -:math.sin(radians)}
+    {dx, dy} = Physics.direction(angle)
 
     struck =
       Enum.reduce_while(1..(spell.range * 2), nil, fn i, _ ->
@@ -239,8 +251,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
   def effect(:tunnel, fx, actor, spell, angle, _power) do
     {ox, oy} = Units.caster_origin(fx.state, actor)
-    radians = angle * :math.pi() / 180
-    {dx, dy} = {:math.cos(radians), -:math.sin(radians)}
+    {dx, dy} = Physics.direction(angle)
 
     points =
       Enum.reduce_while(1..spell.range, [], fn d, points ->
@@ -258,10 +269,9 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     # The drawn path keeps every other point, so the point the tunnel first
     # reaches a unit at, halved, is the step it passes through them.
     fx =
-      fx.state.units
-      |> Map.values()
-      |> Enum.filter(&(Units.alive_unit?(&1) and &1.id != actor))
-      |> Enum.sort_by(& &1.id)
+      fx.state
+      |> Units.living()
+      |> Enum.reject(&(&1.id == actor))
       |> Enum.reduce(fx, fn unit, fx ->
         reached = Enum.find_index(points, &(Units.distance_to(unit, &1) <= 1.5))
 
@@ -363,10 +373,9 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
     fx = %{fx | state: Terrain.carve(state, pits), shake: true}
 
-    fx.state.units
-    |> Map.values()
-    |> Enum.filter(&(Units.alive_unit?(&1) and &1.id != actor))
-    |> Enum.sort_by(& &1.id)
+    fx.state
+    |> Units.living()
+    |> Enum.reject(&(&1.id == actor))
     |> Enum.reduce(fx, fn unit, fx ->
       {r, rng} = :rand.uniform_s(fx.state.rng)
       fx = Fx.hit(%{fx | state: %{fx.state | rng: rng}}, unit.id, spell.damage, actor)
@@ -394,14 +403,16 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   @doc "Blows up every blast rune `owner` left, as a cast clients replay."
   def detonate_runes(state, owner) do
     {mine, others} = Enum.split_with(state.runes, &(&1.owner == owner))
-    spell = %{radius: 13, damage: 60, knock: 62}
+    spell = Catalog.spell("blastrune")
 
     state
     |> Map.put(:runes, others)
     |> Units.log("BOOM!")
     |> run(owner, "blastrune", nil, fn fx ->
       Enum.reduce(mine, %{fx | shake: true}, fn rune, fx ->
-        fx = add_segment(fx, [{rune.x, rune.y}, {rune.x, rune.y}], 0, "blastrune", 13, true)
+        fx =
+          add_segment(fx, [{rune.x, rune.y}, {rune.x, rune.y}], 0, spell.id, spell.radius, true)
+
         blast(Fx.at(fx, 1), owner, {rune.x, rune.y}, spell)
       end)
     end)
@@ -410,19 +421,13 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   @doc "Drops one meteor at column `x`, recording its flight from step `start`."
   def meteor(fx, x, start, spell_id, actor \\ nil, spell \\ nil) do
     meteor = spell || %{gravity: 1.0, wind: 1.0, speed: 1.0, radius: 5, damage: 16, knock: 22}
-    {path, impact} = Physics.fly(fx.state, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, meteor, nil)
-    hit? = elem(impact, 0) in [:terrain, :unit]
-    fx = add_segment(fx, path, start, spell_id, if(hit?, do: meteor.radius, else: 0), hit?)
-    if hit?, do: blast(fx, actor, elem(impact, 1), meteor), else: fx
+    drop_bomb(fx, actor, meteor, spell_id, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, start)
   end
 
   # Little bombs flung out of an impact, each with its own blast.
   defp scatter(fx, actor, spell, {x, y}, steps, speeds, lift) do
     Enum.reduce(speeds, fx, fn vx, fx ->
-      {path, impact} = Physics.fly(fx.state, {x, y - 1.5}, {vx * 1.0, lift}, spell, nil)
-      hit? = elem(impact, 0) in [:terrain, :unit]
-      fx = add_segment(fx, path, steps, spell.id, if(hit?, do: spell.radius, else: 0), hit?)
-      if hit?, do: blast(fx, actor, elem(impact, 1), spell), else: fx
+      drop_bomb(fx, actor, spell, spell.id, {x, y - 1.5}, {vx * 1.0, lift}, steps)
     end)
   end
 
@@ -492,15 +497,13 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   defp slam(fx, _actor, _spell, _pos, _start, 0, _ignore), do: fx
 
   defp slam(fx, actor, spell, pos, start, left, ignore) do
-    {path, {kind, impact}} =
+    {path, {kind, {x, y}} = impact} =
       Physics.fly(fx.state, pos, {0.0, 34.0}, %{gravity: 1.0, wind: 0.0}, ignore)
 
-    hit? = kind in [:terrain, :unit]
-    fx = add_segment(fx, path, start, spell.id, if(hit?, do: spell.radius, else: 0), hit?)
+    fx = add_flight(fx, path, start, spell.id, spell.radius, impact)
 
-    if hit? do
-      fx = blast(fx, actor, impact, spell)
-      {x, y} = impact
+    if struck?(impact) do
+      fx = blast(fx, actor, {x, y}, spell)
       # A wizard it lands on is flattened once; the anvil carries on down through them.
       struck = if kind == :unit, do: Physics.unit_hit(fx.state, x, y, fn _ -> true end)
       slam(fx, actor, spell, {x, y - 0.5}, start + length(path) - 1, left - 1, struck)
@@ -510,7 +513,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   end
 
   defp bounce(fx, actor, spell, origin, velocity, ignore, start, left) do
-    {path, {kind, pos}} = Physics.fly(fx.state, origin, velocity, spell, ignore)
+    {path, {kind, pos} = impact} = Physics.fly(fx.state, origin, velocity, spell, ignore)
     steps = length(path)
     {vx, vy} = exit_velocity(path, velocity)
     speed = :math.sqrt(vx * vx + vy * vy)
@@ -530,9 +533,8 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
         left - 1
       )
     else
-      hit? = kind in [:terrain, :unit]
-      fx = add_segment(fx, path, start, spell.id, if(hit?, do: spell.radius, else: 0), hit?)
-      if hit?, do: blast(fx, actor, pos, spell), else: fizzle(fx)
+      fx = add_flight(fx, path, start, spell.id, spell.radius, impact)
+      if struck?(impact), do: blast(fx, actor, pos, spell), else: fizzle(fx)
     end
   end
 

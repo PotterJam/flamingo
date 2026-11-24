@@ -237,7 +237,7 @@ defmodule Flamingo.GameModes.Spellslingers do
         {:error, :invalid_command}
 
       %{key: key, label: label, min: low, max: high, step: step} ->
-        value = value |> max(low) |> min(high)
+        value = clamp(value, low, high)
         value = if is_integer(step), do: round(value), else: value * 1.0
 
         state
@@ -441,7 +441,6 @@ defmodule Flamingo.GameModes.Spellslingers do
       turn_number: state.turn_number,
       loading: if(state.phase == :arena_loading, do: still_loading(state, roster), else: []),
       map_id: state.map_id,
-      map_name: map_name(state.map_id),
       wind: state.wind,
       walk_left: state.walk_left,
       walk_budget: state.tuning.walk_budget,
@@ -569,12 +568,7 @@ defmodule Flamingo.GameModes.Spellslingers do
     state = %{state | retreat: false, bot_aim: nil}
 
     if Enum.any?(state.runes, &(&1.owner == state.current_id)) do
-      state = Spells.detonate_runes(state, state.current_id)
-
-      ok(%{state | phase: :arena_resolve}, [
-        :cancel_hint_timeout,
-        {:schedule_phase_timeout, :arena_runes, state.timeline.duration_ms + 600}
-      ])
+      state |> Spells.detonate_runes(state.current_id) |> play_out(:arena_runes, 600)
     else
       finish_turn(state, context)
     end
@@ -601,11 +595,7 @@ defmodule Flamingo.GameModes.Spellslingers do
         |> Timeline.close()
 
       if state.timeline_count != count,
-        do:
-          ok(%{state | phase: :arena_resolve}, [
-            :cancel_hint_timeout,
-            {:schedule_phase_timeout, :arena_turn_end, state.timeline.duration_ms + 300}
-          ]),
+        do: play_out(state, :arena_turn_end, 300),
         else: after_turn_end(state, context)
     end
   end
@@ -619,11 +609,7 @@ defmodule Flamingo.GameModes.Spellslingers do
 
       # Meteors play out like a cast before the next wizard's clock starts.
       if surge == :meteors,
-        do:
-          ok(%{state | phase: :arena_resolve}, [
-            :cancel_hint_timeout,
-            {:schedule_phase_timeout, :arena_surge, state.timeline.duration_ms + 900}
-          ]),
+        do: play_out(state, :arena_surge, 900),
         else: start_turn(state, owner, surge, context)
     else
       {:won, state} -> finish(state)
@@ -656,12 +642,11 @@ defmodule Flamingo.GameModes.Spellslingers do
 
       if sudden_death?(state) do
         # Everyone's health drops as a timeline of its own before the turn's clock starts.
-        state = state |> Timeline.open() |> sudden_death() |> Timeline.close()
-
-        ok(%{state | phase: :arena_resolve}, [
-          :cancel_hint_timeout,
-          {:schedule_phase_timeout, :arena_sudden, state.timeline.duration_ms + 600}
-        ])
+        state
+        |> Timeline.open()
+        |> sudden_death()
+        |> Timeline.close()
+        |> play_out(:arena_sudden, 600)
       else
         ok(state, aim_timers(state))
       end
@@ -679,10 +664,8 @@ defmodule Flamingo.GameModes.Spellslingers do
       |> Map.put(:sudden_death, true)
       |> Units.log("SUDDEN DEATH! Everyone is down to 1 health, and the sea is rising.")
 
-    state.units
-    |> Map.values()
-    |> Enum.filter(&Units.alive_unit?/1)
-    |> Enum.sort_by(& &1.id)
+    state
+    |> Units.living()
     |> Enum.reduce(state, fn unit, state ->
       state
       |> Units.put_unit(%{unit | hp: 1})
@@ -768,14 +751,9 @@ defmodule Flamingo.GameModes.Spellslingers do
   # A move that knocked its wizard out waits for the fall to play before the turn or the
   # duel ends.
   defp after_move(state, actor, count, context) do
-    if Units.alive?(state, actor) do
-      ok(settling(state, count, context))
-    else
-      ok(%{state | phase: :arena_resolve}, [
-        :cancel_hint_timeout,
-        {:schedule_phase_timeout, :arena_fallen, state.timeline.duration_ms + 300}
-      ])
-    end
+    if Units.alive?(state, actor),
+      do: ok(settling(state, count, context)),
+      else: play_out(state, :arena_fallen, 300)
   end
 
   ## Bots
@@ -926,14 +904,19 @@ defmodule Flamingo.GameModes.Spellslingers do
         spell.grand
       )
 
-    if spell.quick do
-      # Quick spells leave the turn open for walking and one more cast, once they have played.
-      ok(settling(%{state | quick_used: true}, count, context))
-    else
-      ok(%{state | phase: :arena_resolve}, [
-        {:schedule_phase_timeout, :arena_resolve, state.timeline.duration_ms + 500}
-      ])
-    end
+    # Quick spells leave the turn open for walking and one more cast, once they have played.
+    if spell.quick,
+      do: ok(settling(%{state | quick_used: true}, count, context)),
+      else: play_out(state, :arena_resolve, 500)
+  end
+
+  # Holds the duel in :arena_resolve while clients play the timeline just recorded, then
+  # `pause` ms more, before the `then` timeout carries on. A bot's next move waits too.
+  defp play_out(state, then, pause) do
+    ok(%{state | phase: :arena_resolve}, [
+      :cancel_hint_timeout,
+      {:schedule_phase_timeout, then, state.timeline.duration_ms + pause}
+    ])
   end
 
   ## Helpers

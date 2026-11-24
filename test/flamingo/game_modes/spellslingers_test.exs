@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.SpellslingersTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Spellslingers
-  alias Flamingo.GameModes.Spellslingers.{Crates, Physics, Spells, Terrain}
+  alias Flamingo.GameModes.Spellslingers.{Crates, Physics, Spells, Terrain, Timeline, Units}
 
   defp roster(order, offline \\ []) do
     %{
@@ -1089,5 +1089,34 @@ defmodule Flamingo.GameModes.SpellslingersTest do
 
       refute Spellslingers.history(%{result | standings: Enum.take(result.standings, 2)}).completed?
     end
+  end
+
+  test "an aim points right at 0 degrees, up at 90 and left at 180" do
+    for {angle, {x, y}} <- [{0, {1, 0}}, {90, {0, -1}}, {180, {-1, 0}}, {-90, {0, 1}}] do
+      {dx, dy} = Physics.direction(angle)
+      assert_in_delta dx, x, 1.0e-9
+      assert_in_delta dy, y, 1.0e-9
+    end
+
+    # A throw goes along its aim, faster for more power and never slower than power 5.
+    spell = %{speed: 1.0}
+    {vx, vy} = Physics.launch(spell, 30, 50)
+    assert_in_delta :math.atan2(-vy, vx) * 180 / :math.pi(), 30, 1.0e-9
+    assert_in_delta :math.sqrt(vx * vx + vy * vy), 39.0, 1.0e-9
+    assert Physics.launch(spell, 30, 0) == Physics.launch(spell, 30, 5)
+  end
+
+  test "the living are everyone still standing, in id order" do
+    {state, _r} = started(["a", "c", "b"])
+    assert Enum.map(Units.living(state), & &1.id) == ["a", "b", "c"]
+
+    state = Units.put_unit(state, %{state.units["a"] | hp: 0})
+    state = Units.put_unit(state, %{state.units["c"] | dead: true})
+    assert Enum.map(Units.living(state), & &1.id) == ["b"]
+  end
+
+  test "paths reach clients as pairs rounded to two places" do
+    assert Timeline.round_path([{1, 2}, {0.333333, 79.999}, {-4.005, 10.0}]) ==
+             [[1.0, 2.0], [0.33, 80.0], [-4.0, 10.0]]
   end
 end
