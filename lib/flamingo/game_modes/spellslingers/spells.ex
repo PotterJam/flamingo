@@ -140,9 +140,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   def effect(:swarm, fx, actor, spell, angle, power) do
     case throw_spell(fx, actor, spell, angle, power) do
       {fx, {kind, pos}, steps} when kind in [:terrain, :unit] ->
-        fx = blast(fx, actor, pos, spell)
-        ember = %{spell | radius: 5, damage: 16, knock: 20, wind: 0.6}
-        scatter(fx, actor, ember, pos, steps, [-18, -9, 0, 9, 18], -26.0)
+        fx |> blast(actor, pos, spell) |> scatter(actor, spell, pos, steps)
 
       {fx, _, _} ->
         fizzle(fx)
@@ -152,8 +150,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   def effect(:egg, fx, actor, spell, angle, power) do
     case throw_spell(fx, actor, spell, angle, power) do
       {fx, {kind, pos}, steps} when kind in [:terrain, :unit] ->
-        fx = %{blast(fx, actor, pos, spell) | shake: true}
-        scatter(fx, actor, %{spell | wind: 0.3}, pos, steps, [-24, -12, 0, 12, 24], -34.0)
+        scatter(%{blast(fx, actor, pos, spell) | shake: true}, actor, spell, pos, steps)
 
       {fx, _, _} ->
         fizzle(fx)
@@ -420,20 +417,25 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
   @doc "Drops one meteor at column `x`, recording its flight from step `start`."
   def meteor(fx, x, start, spell_id, actor \\ nil, spell \\ nil) do
-    meteor = spell || %{gravity: 1.0, wind: 1.0, speed: 1.0, radius: 5, damage: 16, knock: 22}
+    meteor = spell || Catalog.surge_meteor()
     drop_bomb(fx, actor, meteor, spell_id, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, start)
   end
 
-  # Little bombs flung out of an impact, each with its own blast.
-  defp scatter(fx, actor, spell, {x, y}, steps, speeds, lift) do
+  # Little bombs flung out of an impact, each with its own blast (the spell's `scatter`).
+  defp scatter(
+         fx,
+         actor,
+         %{scatter: %{speeds: speeds, lift: lift, bomb: bomb}} = spell,
+         pos,
+         steps
+       ) do
+    {x, y} = pos
+    bomb = Map.merge(spell, bomb)
+
     Enum.reduce(speeds, fx, fn vx, fx ->
-      drop_bomb(fx, actor, spell, spell.id, {x, y - 1.5}, {vx * 1.0, lift}, steps)
+      drop_bomb(fx, actor, bomb, spell.id, {x, y - 1.5}, {vx * 1.0, lift}, steps)
     end)
   end
-
-  @hops 12
-  @hop {5, 7}
-  @leap {11, 5}
 
   defp hop(fx, actor, spell, hare, dir, start, n, turned?) do
     pos = {hare.x + 0.5, hare.y * 1.0}
@@ -442,12 +444,12 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
       hare.y >= fx.state.water_level ->
         %{fx | state: Units.log(fx.state, "…and the crab swims off.")}
 
-      n >= @hops or prey?(fx.state, actor, n, pos) ->
+      n >= spell.walk.hops or prey?(fx.state, actor, n, pos) ->
         fx = add_segment(fx, [pos, pos], start, spell.id, spell.radius, true)
         blast(fx, actor, pos, spell)
 
       true ->
-        case leap(fx.state, hare, dir) do
+        case leap(fx.state, hare, dir, spell.walk) do
           {:ok, landed, path} ->
             path = Enum.map(path, fn {x, y} -> {x + 0.5, y} end)
 
@@ -467,7 +469,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
             hop(fx, actor, spell, hare, -dir, start, n + 1, true)
 
           :blocked ->
-            hop(fx, actor, spell, hare, dir, start, @hops, true)
+            hop(fx, actor, spell, hare, dir, start, spell.walk.hops, true)
         end
     end
   end
@@ -481,9 +483,9 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   end
 
   # A low hop, or a high leap when a wall is in the way.
-  defp leap(state, hare, dir) do
-    Enum.find_value([@hop, @leap], :blocked, fn jump ->
-      {flown, path} = Physics.jump(state, hare, jump, dir)
+  defp leap(state, hare, dir, %{hop: hop, leap: leap}) do
+    Enum.find_value([hop, leap], :blocked, fn jump ->
+      {flown, path} = Physics.jump(state, hare, List.to_tuple(jump), dir)
       {landed, _} = Units.settle(state, flown)
 
       if landed.x != hare.x do

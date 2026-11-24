@@ -21,7 +21,13 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
     # Grand spells open with a title card, a darkened sky and a letterbox.
     grand: false,
     # How far a beam reaches, in cells; nil reaches across the map.
-    range: nil
+    range: nil,
+    # What a spell that bursts into smaller bombs flings out: each bomb's sideways
+    # `speeds` and upward `lift`, and where a `bomb` differs from the spell itself.
+    scatter: nil,
+    # How a spell that walks on after landing moves: how many `hops` it has, and its low
+    # `hop` and high `leap` as [apex height, distance over flat ground] in cells.
+    walk: nil
   }
 
   # Each spell's id, look and numbers, in the order the panel and the number keys show
@@ -62,7 +68,12 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               sprite: 2,
               radius: 7,
               damage: 22,
-              knock: 26
+              knock: 26,
+              scatter: %{
+                speeds: [-18, -9, 0, 9, 18],
+                lift: -26.0,
+                bomb: %{radius: 5, damage: 16, knock: 20, wind: 0.6}
+              }
             },
             %{
               id: "thunderegg",
@@ -75,7 +86,8 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               radius: 9,
               damage: 30,
               knock: 40,
-              gravity: 1.1
+              gravity: 1.1,
+              scatter: %{speeds: [-24, -12, 0, 12, 24], lift: -34.0, bomb: %{wind: 0.3}}
             },
             %{
               id: "seeker",
@@ -99,7 +111,8 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               radius: 12,
               damage: 55,
               knock: 58,
-              wind: 0.4
+              wind: 0.4,
+              walk: %{hops: 12, hop: [5, 7], leap: [11, 5]}
             },
             %{
               id: "lance",
@@ -271,6 +284,9 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
 
   @spell_index Map.new(@spells, &{&1.id, &1})
 
+  # A wild-magic coconut: not a spell anyone can pick, so it has no entry above.
+  @surge_meteor %{gravity: 1.0, wind: 1.0, speed: 1.0, radius: 5, damage: 16, knock: 22}
+
   # {spell, starting ammo, turns of its caster's before it unlocks}. Spell crates add ammo.
   @arsenal [
     {"firebolt", :infinite, 0},
@@ -312,6 +328,7 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
   def map_ids, do: @map_ids
   def arsenal_ids, do: @arsenal_ids
   def starting_ammo, do: @starting_ammo
+  def surge_meteor, do: @surge_meteor
   @doc "How many of its caster's turns must pass before a spell can be cast."
   def unlock(id), do: Map.get(@unlocks, id, 0)
   def grand?(id), do: match?(%{grand: true}, Map.get(@spell_index, id))

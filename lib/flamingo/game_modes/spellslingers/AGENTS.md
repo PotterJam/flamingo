@@ -9,7 +9,7 @@ A map is registered in five places, all keyed by the same id:
 
 ## Left and right edges
 
-The playable world stops at column 0 and column `width - 1`, marked on screen by a dashed line at each side (`drawEdgeLines` in `spell_arena.ts`). Walking, flying and jumping stop at the line as at a wall (`Units.blocked?/4`). A knock is the one thing that carries a wizard past it (`knock_step` in `physics.ex`). Past the line there is nothing to land on, so the wizard falls until the sea gets them; crossing the line itself does no harm.
+The playable world stops at column 0 and column `width - 1`, marked on screen by a dashed line at each side (`drawEdgeLines` in `spell_arena.ts`). Walking, flying and jumping stop at the line as at a wall (`Units.blocked?/4`). A knock is the one thing that carries a wizard past it (`arc_step(:knock, …)` in `physics.ex`). Past the line there is nothing to land on, so the wizard falls until the sea gets them; crossing the line itself does no harm.
 
 The map itself never visibly ends. The camera can pan `EDGE_VIEW` (14) cells past each side, and the client fills everything past the line with the outer `EDGE_FADE` (22) columns of the map, mirrored, so the ground and sea carry on seamlessly beyond the line and off the screen (`buildEdges`). Shape the outer columns with that in mind:
 

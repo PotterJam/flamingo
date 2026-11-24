@@ -17,6 +17,8 @@ export type Physics = {
   intro_step_ms?: number;
   max_climb?: number;
   egg_radius?: number;
+  // A dropping flamingo beats its wings for `ms` every `every` ms from `first`, braking.
+  flap?: { first: number; every: number; ms: number };
 };
 
 // The board a rule is asked about: its size, sea and wind, and which cells are land.

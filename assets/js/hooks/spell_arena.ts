@@ -764,12 +764,13 @@ const SpellArena = {
     const walked = new Map<string, number>();
     const faced = new Map<string, number>();
     const landedAt = new Map<string, number>();
-    // A dropping flamingo beats its wings for FLAP_MS every FLAP_EVERY ms from FLAP_FIRST,
-    // braking; the server's fall paths (`Physics.fall`) brake on the same beat.
-    const FLAP_FIRST = 300;
-    const FLAP_EVERY = 600;
-    const FLAP_MS = 170;
-    const flapping = (since: number) => since > FLAP_FIRST && (since - FLAP_FIRST) % FLAP_EVERY < FLAP_MS;
+    // A dropping flamingo beats its wings on the server's rhythm (`Physics.flapping?`),
+    // which is where its fall brakes. `since` is how long it has been dropping; this is
+    // how long ago its beats began, while it is in one, or null.
+    const flapping = (since: number) => {
+      const flap = shown?.physics.flap;
+      return flap && since > flap.first && (since - flap.first) % flap.every < flap.ms ? since - flap.first : null;
+    };
     // When each flamingo last moved along the ground, so a pause between steps isn't a stop.
     const movedAt = new Map<string, number>();
     // The last frame's length, for the springs below.
@@ -959,8 +960,9 @@ const SpellArena = {
         case "drop": {
           // Legs dangling on the way down, with the odd beat of the wings to slow it.
           const since = activeMove(unit.id, t)?.since ?? 0;
-          if (flapping(since)) {
-            const flap = Math.floor((since - FLAP_FIRST) / 90) % 2;
+          const beating = flapping(since);
+          if (beating !== null) {
+            const flap = Math.floor(beating / 90) % 2;
             frameAt = flap ? WIZARD.flapUp : WIZARD.flapDown;
             squash = flap ? 0.03 : -0.03;
             if (frame % 6 === 0) burst(cx - facing * 12, feet - h * 0.45, "#f9a8d4", 1, 18);

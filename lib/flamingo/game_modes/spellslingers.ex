@@ -474,7 +474,8 @@ defmodule Flamingo.GameModes.Spellslingers do
         intro_step_ms: @intro_step_ms,
         place_range: state.tuning.place_range,
         max_climb: @max_climb,
-        egg_radius: Physics.egg_radius()
+        egg_radius: Physics.egg_radius(),
+        flap: Physics.flap()
       },
       final_result: state.final_result
     }
