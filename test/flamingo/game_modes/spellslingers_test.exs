@@ -813,8 +813,8 @@ defmodule Flamingo.GameModes.SpellslingersTest do
     cast =
       Spells.run(state, nil, "surge", nil, fn fx ->
         fx
-        |> Spells.meteor(b.x + 0.5, 0, "surge")
-        |> Spells.meteor(a.x + 0.5, 40, "surge")
+        |> Spells.meteor(b.x + 0.5, 0)
+        |> Spells.meteor(a.x + 0.5, 40)
       end).timeline
 
     [late, early] = cast.segments |> Enum.sort_by(& &1.start, :desc)
@@ -839,8 +839,8 @@ defmodule Flamingo.GameModes.SpellslingersTest do
     cast =
       Spells.run(state, nil, "surge", nil, fn fx ->
         fx
-        |> Spells.meteor(a.x + 0.5, 40, "surge")
-        |> Spells.meteor(a.x + 0.5, 0, "surge")
+        |> Spells.meteor(a.x + 0.5, 40)
+        |> Spells.meteor(a.x + 0.5, 0)
       end)
 
     hits = Enum.filter(cast.timeline.events, &(&1.id == first and &1.kind == "hit"))

@@ -27,7 +27,7 @@ defmodule Flamingo.GameModes.Spellslingers.Surges do
       Enum.reduce(0..3, %{fx | shake: true}, fn i, fx ->
         {r, rng} = :rand.uniform_s(fx.state.rng)
         fx = %{fx | state: %{fx.state | rng: rng}}
-        Spells.meteor(fx, 10 + r * (@width - 20), i * 6, "surge")
+        Spells.meteor(fx, 10 + r * (@width - 20), i * 6)
       end)
     end)
   end

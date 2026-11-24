@@ -1,9 +1,9 @@
-import { createSpellSounds } from "./spell_sounds";
+import { createSpellSounds, type School } from "./spell_sounds";
 import { BOOM_CELL, BOOM_FRAMES, CRATE_FRAME, CRATE_SIZE, LAND_RES, PALETTES, SPELL_CELL, WINGTIP, WIZARD, WIZARD_H, WIZARD_W, carveLand, decodeTerrain, loadArt, paintLand, poseRig, ready, RIG, rigTip, terrainImage, wizardSheet } from "./arena_art";
 import { blocked, flightPreview, predictStep, type Physics, type World } from "./spell_rules";
 import { msAt, pointAt, stepAt, type Segment, type Timeline, type TimelineEvent } from "./spell_timeline";
 
-// Renders the Spellslingers arena: destructible terrain, wizards, crates, blast runes, aiming,
+// Renders the Spellslingers arena: destructible terrain, flamingos, crates, Nest Eggs, aiming,
 // and the playback of each cast. The server owns every rule and all physics; this hook
 // only draws its snapshots, animates the flight and knockback paths the server computed,
 // and turns pointer and keyboard input into commands.
@@ -41,6 +41,16 @@ type Spell = {
   // Its frame in the spells sheet, and how far a beam reaches (null: across the map).
   sprite: number;
   range?: number | null;
+  // How it looks in flight: its sprite's size across in pixels, whether it spins as it
+  // goes, whether it faces the way it flies, and the heading (degrees clockwise from
+  // pointing right) its sprite was painted flying along.
+  size?: number;
+  spin?: boolean;
+  faces?: boolean;
+  heading?: number | null;
+  // How it sounds (see spell_sounds.ts).
+  school?: School;
+  meteor?: boolean;
 };
 
 // A Nest Egg waiting where it rolled to for its caster's turn to end: (x, y) is its
@@ -127,9 +137,6 @@ interface SpellArenaHook {
   };
   cleanup?: () => void;
 }
-
-// Wild-magic meteors are not a spell, so they have no catalog colour.
-const SURGE_COLOR = "#f43f5e";
 
 const SpellArena = {
   mounted(this: SpellArenaHook) {
@@ -344,7 +351,7 @@ const SpellArena = {
     };
     // Health bars over units drain to the new value a beat after a hit.
     const bars = new Map<string, { v: number; since: number }>();
-    const sounds = createSpellSounds(() => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100);
+    const sounds = createSpellSounds(() => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100, (id) => spellById(id));
     let stopChargeSound: (() => void) | null = null;
 
     // The canvas is a 200 x 100 cell window onto a wider world; the camera pans it.
@@ -571,7 +578,7 @@ const SpellArena = {
         }
         edgeArmed = false;
         sounds.cast({ ...cast, spell: cast.spell }, stepMs());
-        // The staff flares as the spell leaves it.
+        // The wingtip flares as the spell leaves it.
         const caster = shown.units.find((u) => u.id === cast.caster_id);
         if (caster && cast.segments.length) {
           const s = scale();
@@ -592,7 +599,7 @@ const SpellArena = {
     // ---- Physics mirror, used only for the aiming preview ----
     const spellById = (id: string) => shown?.spells.find((s) => s.id === id);
     const spellDef = () => spellById(selected);
-    const colorOf = (id: string, fallback: string) => (id === "surge" ? SURGE_COLOR : spellById(id)?.color ?? fallback);
+    const colorOf = (id: string, fallback: string) => spellById(id)?.color ?? fallback;
 
     const myWizard = () => shown?.units.find((u) => u.kind === "wizard" && u.id === shown?.viewer_id && !u.dead);
 
@@ -1798,12 +1805,11 @@ const SpellArena = {
     // spinning, or hopping), with a trail; beams and swings are drawn as what they are.
     // Sprites painted heading somewhere turn to fly that way (the shrimp falls down and
     // to the left); round ones spin as they go; the fly and the crab face the way they go.
-    const ORIENT: Record<string, number> = { starfall: (3 * Math.PI) / 4 };
-    const SPINS = new Set(["firebolt", "fuserune", "embers", "thunderegg", "meteors", "surge", "holyorb"]);
-    const SIZE: Record<string, number> = { firebolt: 22, fuserune: 18, embers: 14, thunderegg: 20, seeker: 22, hexhare: 24, holyorb: 28, anvil: 48, meteors: 26, starfall: 24, surge: 24, blastrune: 22, slab: 40 };
+    // Which a spell does, and its size, is in the server's catalog.
     const drawProjectile = (segment: Segment, local: number, x: number, y: number, color: string) => {
       const s = scale();
-      const id = segment.spell === "surge" ? "meteors" : segment.spell;
+      const id = segment.spell;
+      const def = spellById(id);
       const [px, py] = pointAt(segment.path, Math.max(0, local - 0.6));
       const heading = Math.atan2(y - py, x - px);
 
@@ -1857,7 +1863,7 @@ const SpellArena = {
         return;
       }
 
-      const size = SIZE[id] ?? 20;
+      const size = def?.size ?? 20;
       // A tapering trail in the spell's colour, so even a small shot reads as it flies.
       ctx.lineCap = "round";
       for (let i = 1; i <= 7; i++) {
@@ -1876,9 +1882,9 @@ const SpellArena = {
 
       let angle = 0;
       let flip = 1;
-      if (id in ORIENT) angle = heading - ORIENT[id];
-      else if (id === "hexhare" || id === "seeker") flip = x >= px ? 1 : -1;
-      else if (SPINS.has(id)) angle = local * 0.3 * (x >= px ? 1 : -1);
+      if (typeof def?.heading === "number") angle = heading - (def.heading * Math.PI) / 180;
+      else if (def?.faces) flip = x >= px ? 1 : -1;
+      else if (def?.spin) angle = local * 0.3 * (x >= px ? 1 : -1);
       if (id === "holyorb") {
         // It sings as it flies: a halo of light around it.
         const glow = ctx.createRadialGradient(x * s, y * s, 2, x * s, y * s, size * 1.3);
@@ -1901,7 +1907,7 @@ const SpellArena = {
     };
     const now = () => performance.now();
 
-    // A flight ending without a blast: a bounce, a hop, a slab or keg set down, a blink.
+    // A flight ending without a blast: a bounce, a hop, a shelf or egg set down, a blink.
     const landed = (segment: Segment, x: number, y: number, color: string) => {
       const s = scale();
       if (!segment.hit) {
@@ -2518,7 +2524,7 @@ const SpellArena = {
       return "idle";
     };
 
-    // A bot lines up its shot where everyone can see it: the arc grows out from its staff
+    // A bot lines up its shot where everyone can see it: the arc grows out from its wingtip
     // (or a crosshair settles on the spot) before it lets fly.
     let botAimSince = 0;
     let botAimKey = "";

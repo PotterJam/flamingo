@@ -1094,27 +1094,6 @@ defmodule FlamingoWeb.SpellslingersLive do
     spares_you: {:shield, "Spares you", "Hurts everyone except you.", :big}
   }
 
-  @spell_traits %{
-    "firebolt" => [:wind],
-    "fuserune" => [:bounces, :light_wind],
-    "embers" => [:scatters, :wind],
-    "thunderegg" => [:scatters, :wind],
-    "seeker" => [:homing],
-    "hexhare" => [:walks, :light_wind],
-    "lance" => [:straight],
-    "hook" => [:pulls, :short],
-    "tunnel" => [:digs, :short],
-    "blastrune" => [:trap],
-    "meteors" => [:anywhere, :scatters],
-    "slab" => [:builds],
-    "broom" => [:moves, :keeps_turn],
-    "blink" => [:moves, :anywhere],
-    "holyorb" => [:big, :bounces],
-    "anvil" => [:big, :anywhere, :digs],
-    "quake" => [:big, :whole_map, :spares_you],
-    "starfall" => [:big, :whole_map, :scatters]
-  }
-
   attr :spell, :map, required: true
   attr :shown?, :boolean, required: true
   attr :ammo, :map, required: true
@@ -1137,7 +1116,7 @@ defmodule FlamingoWeb.SpellslingersLive do
           do: {label, icon, pips(Map.fetch!(assigns.spell, key), @maxima[key])}
 
     traits =
-      for key <- Map.get(@spell_traits, assigns.spell.id, []) do
+      for key <- assigns.spell.traits do
         {icon, label, text, family} = Map.fetch!(@traits, key)
         {icon, label, text, Map.fetch!(@trait_families, family)}
       end
@@ -1287,7 +1266,7 @@ defmodule FlamingoWeb.SpellslingersLive do
   end
 
   def handle_event("select_spell", %{"spell" => spell}, socket) do
-    # Quick spells and aimless ones (Earthquake) need no aim: picking one casts it.
+    # Quick spells and aimless ones (Flock Stomp) need no aim: picking one casts it.
     quick? = Enum.any?(Spellslingers.spells(), &(&1.id == spell and &1.input == "instant"))
 
     cond do

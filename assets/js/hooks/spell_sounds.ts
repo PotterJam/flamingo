@@ -1,25 +1,15 @@
 import type { Segment, Timeline } from "./spell_timeline";
 
 // Spellslingers sound effects, synthesized with the Web Audio API so there are no files
-// to load. Each spell belongs to a school that gives its charge, launch and impact one
-// character: fire roars and crackles, earth rumbles, storm zaps, nature chimes, and
-// arcane shimmers. Every sound follows the site-wide volume and is silent at zero.
+// to load. Each spell belongs to a school (in the server's catalog) that gives its
+// charge, launch and impact one character: fire roars and crackles, earth rumbles,
+// storm zaps, nature chimes, and arcane shimmers. Every sound follows the site-wide volume and is silent at zero.
 
-type School = "fire" | "earth" | "storm" | "nature" | "arcane";
+export type School = "fire" | "earth" | "storm" | "nature" | "arcane";
 
-const SCHOOLS: Record<string, School> = {
-  firebolt: "fire", embers: "fire", meteors: "fire", surge: "fire", blastrune: "fire",
-  fuserune: "earth", tunnel: "earth", slab: "earth", quake: "earth", anvil: "earth", hook: "earth",
-  lance: "storm", thunderegg: "storm", seeker: "storm", broom: "nature",
-  hexhare: "arcane", blink: "arcane", holyorb: "arcane", starfall: "arcane",
-};
-
-const schoolOf = (spell: string) => SCHOOLS[spell] ?? "arcane";
-
-// Spells that land with an explosion; the rest have their own landing sound or none.
-const EXPLODES = new Set(["firebolt", "fuserune", "embers", "thunderegg", "seeker", "hexhare", "lance", "blastrune", "meteors", "surge", "holyorb", "anvil", "starfall"]);
-// Meteors: wild-magic surges, Meteor Strike, Starfall and the falling anvil.
-const METEORS = new Set(["meteors", "surge", "starfall", "anvil"]);
+// What a spell's sounds need of its catalog entry: its school, whether it whistles down
+// from the sky, and its blast's radius (a spell with one lands with an explosion).
+type Voice = { school?: School; meteor?: boolean; radius: number };
 
 // A timeline that is a cast: one with a spell.
 type Cast = Pick<Timeline, "segments" | "auras" | "grand"> & { spell: string };
@@ -36,7 +26,9 @@ const CHARGE: Record<School, { wave: OscillatorType; from: number; to: number; o
 type ToneOptions = { wave?: OscillatorType; from: number; to?: number; dur: number; gain: number; at?: number; attack?: number; vibrato?: number };
 type HissOptions = { filter?: BiquadFilterType; from: number; to?: number; q?: number; dur: number; gain: number; at?: number; attack?: number };
 
-export function createSpellSounds(volume: () => number, makeContext: () => BaseAudioContext = () => new AudioContext()) {
+export function createSpellSounds(volume: () => number, voiceOf: (spell: string) => Voice | undefined, makeContext: () => BaseAudioContext = () => new AudioContext()) {
+  const schoolOf = (spell: string) => voiceOf(spell)?.school ?? "arcane";
+  const meteor = (spell: string) => !!voiceOf(spell)?.meteor;
   let ctx: BaseAudioContext | null = null;
   let bus: GainNode;
   let noise: AudioBuffer;
@@ -110,12 +102,10 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
     source.stop(t0 + dur + 0.05);
   };
 
-  const explosion = (spell: string, radius: number) => {
-    const meteor = METEORS.has(spell);
-    const k = Math.min(1, (radius + (meteor ? 4 : 0)) / 10);
+  const explosion = (school: School, radius: number, falling = false) => {
+    const k = Math.min(1, (radius + (falling ? 4 : 0)) / 10);
     hiss({ from: 1800 + k * 1500, to: 60, dur: 0.5 + k * 0.9, gain: 0.45 + k * 0.45 });
     tone({ from: 130, to: 32, dur: 0.4 + k * 0.6, gain: 0.5 + k * 0.4 });
-    const school = schoolOf(spell);
     if (school === "fire") hiss({ filter: "highpass", from: 3500, dur: 0.6, gain: 0.12, at: 0.05, attack: 0.05 });
     if (school === "storm") tone({ wave: "sawtooth", from: 1800, to: 180, dur: 0.18, gain: 0.12 });
     if (school === "earth") for (const at of [0.12, 0.24, 0.38]) hiss({ from: 900, to: 300, dur: 0.12, gain: 0.18, at });
@@ -226,7 +216,7 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
         tone({ wave: "sawtooth", from: 2000, to: 300, dur: 0.28, gain: 0.13 });
         hiss({ filter: "highpass", from: 4000, to: 1500, dur: 0.25, gain: 0.2 });
       } else if (spell === "blastrune" && cast.segments.every((x) => x.radius === 0)) {
-        // The keg set down and its fuse starting to hiss.
+        // The egg laid and starting to fizz.
         hiss({ filter: "highpass", from: 3000, to: 5000, dur: 1.2, gain: 0.15 });
       } else if (spell !== "surge") {
         const school = schoolOf(spell);
@@ -247,7 +237,7 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
       }
 
       for (const segment of cast.segments) {
-        if (!METEORS.has(segment.spell) || (segment.start === 0 && spell !== "surge")) continue;
+        if (!meteor(segment.spell) || (segment.start === 0 && spell !== "surge")) continue;
         const dur = Math.max(0.2, ((segment.path.length - 1) * msPerStep) / 1000);
         const at = (segment.start * msPerStep) / 1000;
         tone({ from: 1500, to: 380, dur, gain: 0.06, at, attack: 0.1 });
@@ -259,7 +249,7 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
     land(segment: Segment) {
       const { spell, hit, radius } = segment;
       if ((spell === "fuserune" || spell === "hexhare") && hit && radius === 0) {
-        // A stone skipping, or a hare hopping, off the ground.
+        // A beach ball bouncing, or a crab hopping, off the ground.
         tone({ wave: "triangle", from: 500, to: 260, dur: 0.1, gain: 0.25 });
         hiss({ filter: "bandpass", from: 1200, q: 2, dur: 0.08, gain: 0.3 });
       } else if ((spell === "holyorb" || spell === "anvil") && hit && radius > 0) {
@@ -272,8 +262,8 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
       } else if (!hit) {
         hiss({ filter: "bandpass", from: 1600, to: 350, q: 1.5, dur: 0.45, gain: 0.6 });
         tone({ from: 700, to: 220, dur: 0.18, gain: 0.16 });
-      } else if (EXPLODES.has(spell)) {
-        explosion(spell, radius);
+      } else if ((voiceOf(spell)?.radius ?? 0) > 0) {
+        explosion(schoolOf(spell), radius, meteor(spell));
       } else if (spell === "slab") {
         tone({ from: 200, to: 90, dur: 0.15, gain: 0.35 });
         hiss({ from: 900, to: 200, dur: 0.15, gain: 0.25 });
@@ -282,7 +272,7 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
 
     // A wizard knocked out, as they land or sink.
     knockout() {
-      explosion("inferno", 14);
+      explosion("arcane", 14);
       tone({ wave: "sawtooth", from: 420, to: 110, dur: 1.1, gain: 0.07, at: 0.15, vibrato: 6 });
     },
 
@@ -308,7 +298,7 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
       hiss({ from: 700, to: 200, dur: 0.12, gain: 0.3 });
     },
 
-    // Health changing on the board, from spells, minions, falls or crates.
+    // Health changing on the board, from spells, falls or crates.
     hurt(amount: number) {
       const k = Math.min(1, amount / 40);
       tone({ wave: "square", from: 260 - k * 80, to: 110 - k * 30, dur: 0.18 + k * 0.12, gain: 0.12 + k * 0.08 });

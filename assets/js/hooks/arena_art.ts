@@ -1,5 +1,5 @@
 // Painted art for the Spellslingers arena: the per-arena backdrop and ground texture,
-// the wizard and minion sprite sheets, and the land itself, traced smooth from the
+// the flamingo sprite sheet, and the land itself, traced smooth from the
 // server's cell grid and painted with an outline, a grass lip and darker depths.
 // Physics never looks at any of this; it stays on the cells.
 

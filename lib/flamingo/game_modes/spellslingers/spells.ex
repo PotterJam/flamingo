@@ -101,7 +101,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # The throw that flies a hooked miner on a short arc to land just in front of the
+  # The throw that flies a hooked flamingo on a short arc to land just in front of the
   # thrower, on the side it came from.
   defp pull(state, unit, caster) do
     g = state.tuning.gravity
@@ -124,13 +124,13 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   def effect(:blast, fx, actor, spell, angle, power),
     do: throw_and_blast(fx, actor, spell, angle, power)
 
-  # A Fuse Rune bounces three times and bursts on its fourth landing.
+  # A Beach Ball bounces three times and bursts on its fourth landing.
   def effect(:bounce, fx, actor, spell, angle, power) do
     origin = Units.caster_origin(fx.state, actor)
     bounce(fx, actor, spell, origin, Physics.launch(spell, angle, power), actor, 0, 3)
   end
 
-  # The Hallowed Orb bounces once, then the sky holds its breath.
+  # The Disco Ball bounces once, then the sky holds its breath.
   def effect(:holy, fx, actor, spell, angle, power) do
     origin = Units.caster_origin(fx.state, actor)
     fx = bounce(fx, actor, spell, origin, Physics.launch(spell, angle, power), actor, 0, 1)
@@ -179,7 +179,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     throw_and_blast(fx, actor, spell, angle, power, steer)
   end
 
-  # The hare lands, then hops on the way it was thrown until it reaches a wizard, runs
+  # The crab lands, then hops on the way it was thrown until it reaches a wizard, runs
   # out of hops or falls in the sea. A wall turns it round once.
   def effect(:hare, fx, actor, spell, angle, power) do
     case throw_spell(fx, actor, spell, angle, power) do
@@ -204,7 +204,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # The pick on its chain: it flies straight along the aim and bites the first miner it
+  # The shrimp on its string: it flies straight along the aim and tempts the first flamingo it
   # meets, who is yanked through the air to land at the thrower's feet. Rock stops it.
   def effect(:hook, fx, actor, spell, angle, _power) do
     {ox, oy} = Units.caster_origin(fx.state, actor)
@@ -306,7 +306,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     [-12, -6, 0, 6, 12]
     |> Enum.with_index()
     |> Enum.reduce(%{fx | shake: true}, fn {offset, i}, fx ->
-      meteor(fx, x + offset, i * 5, spell.id, actor, spell)
+      meteor(fx, x + offset, i * 5, spell, actor)
     end)
   end
 
@@ -346,7 +346,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # The anvil falls from the top of the sky and smashes down through whatever is below,
+  # The lawn flamingo falls from the top of the sky and smashes down through whatever is below,
   # blasting at every slam until it sinks or has slammed six times.
   def effect(:anvil, %{target: {x, _}} = fx, actor, spell, _angle, _power) do
     x = clamp(x, 2, @width - 3)
@@ -393,11 +393,11 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     |> Enum.reduce(%{fx | state: %{state | rng: rng}, shake: true}, fn {slot, i}, fx ->
       {r, rng} = :rand.uniform_s(fx.state.rng)
       fx = %{fx | state: %{fx.state | rng: rng}}
-      meteor(fx, 8 + slot * span + (r - 0.5) * span * 0.6, i * 4, spell.id, actor, spell)
+      meteor(fx, 8 + slot * span + (r - 0.5) * span * 0.6, i * 4, spell, actor)
     end)
   end
 
-  @doc "Blows up every blast rune `owner` left, as a cast clients replay."
+  @doc "Blows up every Nest Egg `owner` left, as a cast clients replay."
   def detonate_runes(state, owner) do
     {mine, others} = Enum.split_with(state.runes, &(&1.owner == owner))
     spell = Catalog.spell("blastrune")
@@ -415,10 +415,12 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end)
   end
 
-  @doc "Drops one meteor at column `x`, recording its flight from step `start`."
-  def meteor(fx, x, start, spell_id, actor \\ nil, spell \\ nil) do
-    meteor = spell || Catalog.surge_meteor()
-    drop_bomb(fx, actor, meteor, spell_id, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, start)
+  @doc """
+  Drops one meteor at column `x`, recording its flight from step `start`: a spell's, or
+  with no spell a wild-magic coconut nobody threw.
+  """
+  def meteor(fx, x, start, spell \\ Catalog.surge(), actor \\ nil) do
+    drop_bomb(fx, actor, spell, spell.id, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, start)
   end
 
   # Little bombs flung out of an impact, each with its own blast (the spell's `scatter`).
@@ -474,7 +476,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # A wizard close enough for the hare to go off on; its own caster only once it is clear.
+  # A wizard close enough for the crab to go off on; its own caster only once it is clear.
   defp prey?(state, actor, n, {x, y}) do
     Enum.any?(Map.values(state.units), fn unit ->
       unit.kind == :wizard and Units.alive_unit?(unit) and (unit.id != actor or n >= 3) and
@@ -506,7 +508,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
     if struck?(impact) do
       fx = blast(fx, actor, {x, y}, spell)
-      # A wizard it lands on is flattened once; the anvil carries on down through them.
+      # A wizard it lands on is flattened once; the lawn flamingo carries on down through them.
       struck = if kind == :unit, do: Physics.unit_hit(fx.state, x, y, fn _ -> true end)
       slam(fx, actor, spell, {x, y - 0.5}, start + length(path) - 1, left - 1, struck)
     else
@@ -547,7 +549,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # Bounces off a floor or ceiling when the stone moved into it vertically, else off a wall.
+  # Bounces off a floor or ceiling when the ball moved into it vertically, else off a wall.
   defp reflect(state, {bx, _by}, {_x, y}, {vx, vy}) do
     if Terrain.solid?(state.terrain, floor(bx), floor(y)) do
       {vx * 0.7, if(vy > 0, do: min(-vy * 0.6, -14.0), else: -vy * 0.6)}

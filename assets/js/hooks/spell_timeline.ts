@@ -38,7 +38,7 @@ export type Timeline = {
   grand?: boolean;
   auras: { id: string; kind: string }[];
   flight_steps: number;
-  // A knockout slows the timeline from `slow_at`; the Hallowed Orb holds still for a beat.
+  // A knockout slows the timeline from `slow_at`; the Disco Ball holds still for a beat.
   slow_at: number | null;
   beat: { at: number; ms: number } | null;
   lead_ms: number;
@@ -86,7 +86,7 @@ export function lastStep(timeline: Timeline) {
 // past the timeline's end.
 export function stepAt(timeline: Timeline, elapsed: number, stepMs: number) {
   if (elapsed < timeline.lead_ms) return (elapsed - timeline.lead_ms) / stepMs;
-  // The Hallowed Orb's beat holds still on its impact step.
+  // The Disco Ball's beat holds still on its impact step.
   const { beat } = timeline;
   if (beat && elapsed >= msAt(timeline, beat.at, stepMs) && elapsed < msAt(timeline, beat.at, stepMs) + beat.ms) return beat.at;
   let lo = 0;

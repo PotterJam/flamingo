@@ -22,7 +22,7 @@ defmodule Flamingo.GameModes.Spellslingers.Timeline do
   while a timeline is open are stamped with its id and the step they belong to.
 
   A knockout slows the timeline down for a moment where the knockbacks start
-  (`slow_at`), and the Hallowed Orb's impact holds still for a beat (`beat`); `ms/2`
+  (`slow_at`), and the Disco Ball's impact holds still for a beat (`beat`); `ms/2`
   turns steps into milliseconds with both, the way clients play them.
   """
 

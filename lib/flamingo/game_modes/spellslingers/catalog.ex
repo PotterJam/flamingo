@@ -27,7 +27,20 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
     scatter: nil,
     # How a spell that walks on after landing moves: how many `hops` it has, and its low
     # `hop` and high `leap` as [apex height, distance over flat ground] in cells.
-    walk: nil
+    walk: nil,
+    # How it looks in flight: its sprite's `size` across in pixels, whether a round one
+    # `spin`s as it goes, whether it `faces` the way it flies, and the `heading` (degrees
+    # clockwise from pointing right) its sprite was painted flying along, if any.
+    size: 20,
+    spin: false,
+    faces: false,
+    heading: nil,
+    # How it sounds: its `school` gives its charge, launch and blast one character, and a
+    # `meteor` whistles down from the sky.
+    school: :arcane,
+    meteor: false,
+    # What sets it apart, as the tags its info pane shows.
+    traits: []
   }
 
   # Each spell's id, look and numbers, in the order the panel and the number keys show
@@ -41,6 +54,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :blast,
               color: "#c2410c",
               sprite: 0,
+              school: :fire,
+              size: 22,
+              spin: true,
+              traits: [:wind],
               radius: 11,
               damage: 45,
               knock: 50
@@ -53,6 +70,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :bounce,
               color: "#06b6d4",
               sprite: 1,
+              school: :earth,
+              size: 18,
+              spin: true,
+              traits: [:bounces, :light_wind],
               radius: 10,
               damage: 42,
               knock: 45,
@@ -66,6 +87,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :swarm,
               color: "#e11d48",
               sprite: 2,
+              school: :fire,
+              size: 14,
+              spin: true,
+              traits: [:scatters, :wind],
               radius: 7,
               damage: 22,
               knock: 26,
@@ -83,6 +108,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :egg,
               color: "#eab308",
               sprite: 3,
+              school: :storm,
+              size: 20,
+              spin: true,
+              traits: [:scatters, :wind],
               radius: 9,
               damage: 30,
               knock: 40,
@@ -96,6 +125,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :seeker,
               color: "#14b8a6",
               sprite: 4,
+              school: :storm,
+              size: 22,
+              faces: true,
+              traits: [:homing],
               radius: 9,
               damage: 38,
               knock: 40
@@ -108,6 +141,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :hare,
               color: "#dc2626",
               sprite: 5,
+              school: :arcane,
+              size: 24,
+              faces: true,
+              traits: [:walks, :light_wind],
               radius: 12,
               damage: 55,
               knock: 58,
@@ -122,6 +159,8 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :blast,
               color: "#ec4899",
               sprite: 11,
+              school: :storm,
+              traits: [:straight],
               radius: 4,
               damage: 26,
               knock: 26,
@@ -137,6 +176,8 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :hook,
               color: "#fb7185",
               sprite: 12,
+              school: :earth,
+              traits: [:pulls, :short],
               damage: 12,
               gravity: 0.0,
               wind: 0.0,
@@ -149,6 +190,8 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :tunnel,
               color: "#a16207",
               sprite: 13,
+              school: :earth,
+              traits: [:digs, :short],
               damage: 10,
               gravity: 0.0,
               wind: 0.0,
@@ -163,6 +206,9 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :blastrune,
               color: "#d946ef",
               sprite: 6,
+              school: :fire,
+              size: 22,
+              traits: [:trap],
               radius: 13,
               damage: 60,
               knock: 62
@@ -176,6 +222,11 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :meteors,
               color: "#92400e",
               sprite: 7,
+              school: :fire,
+              meteor: true,
+              size: 26,
+              spin: true,
+              traits: [:anywhere, :scatters],
               radius: 6,
               damage: 26,
               knock: 32
@@ -187,7 +238,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               blurb: "Slap a shelf of nest mud into the air: a bridge, a roof, a perch.",
               effect: :slab,
               color: "#a8a29e",
-              sprite: 14
+              sprite: 14,
+              school: :earth,
+              size: 40,
+              traits: [:builds]
             },
             %{
               id: "broom",
@@ -197,7 +251,9 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
                 "Quick: spread your wings and fly with WASD for 40 cells, then throw from the air. You flutter down when the turn ends, hurt by a long drop.",
               effect: :broom,
               color: "#f472b6",
-              sprite: 10
+              sprite: 10,
+              school: :nature,
+              traits: [:moves, :keeps_turn]
             },
             %{
               id: "blink",
@@ -208,7 +264,9 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
                 "Fly off and touch down at any open spot on the map. You still get your retreat.",
               effect: :blink,
               color: "#f472b6",
-              sprite: 15
+              sprite: 15,
+              school: :arcane,
+              traits: [:moves, :anywhere]
             },
             %{
               id: "holyorb",
@@ -219,6 +277,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :holy,
               color: "#e879f9",
               sprite: 9,
+              school: :arcane,
+              size: 28,
+              spin: true,
+              traits: [:big, :bounces],
               radius: 17,
               damage: 80,
               knock: 80,
@@ -236,6 +298,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :anvil,
               color: "#f472b6",
               sprite: 8,
+              school: :earth,
+              meteor: true,
+              size: 48,
+              traits: [:big, :anywhere, :digs],
               radius: 8,
               damage: 30,
               knock: 34
@@ -250,6 +316,8 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :quake,
               color: "#be185d",
               sprite: 17,
+              school: :earth,
+              traits: [:big, :whole_map, :spares_you],
               damage: 18,
               knock: 30
             },
@@ -262,6 +330,11 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
               effect: :starfall,
               color: "#f97316",
               sprite: 16,
+              school: :arcane,
+              meteor: true,
+              size: 24,
+              heading: 135,
+              traits: [:big, :whole_map, :scatters],
               radius: 6,
               damage: 22,
               knock: 26
@@ -284,8 +357,21 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
 
   @spell_index Map.new(@spells, &{&1.id, &1})
 
-  # A wild-magic coconut: not a spell anyone can pick, so it has no entry above.
-  @surge_meteor %{gravity: 1.0, wind: 1.0, speed: 1.0, radius: 5, damage: 16, knock: 22}
+  # A wild-magic coconut: not a spell anyone can pick, so it is not in the arsenal, but
+  # clients draw and sound it like one.
+  @surge Map.merge(@spell_defaults, %{
+           id: "surge",
+           name: "Coconut storm",
+           color: "#f43f5e",
+           sprite: 7,
+           school: :fire,
+           meteor: true,
+           size: 26,
+           spin: true,
+           radius: 5,
+           damage: 16,
+           knock: 22
+         })
 
   # {spell, starting ammo, turns of its caster's before it unlocks}. Spell crates add ammo.
   @arsenal [
@@ -328,7 +414,7 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
   def map_ids, do: @map_ids
   def arsenal_ids, do: @arsenal_ids
   def starting_ammo, do: @starting_ammo
-  def surge_meteor, do: @surge_meteor
+  def surge, do: @surge
   @doc "How many of its caster's turns must pass before a spell can be cast."
   def unlock(id), do: Map.get(@unlocks, id, 0)
   def grand?(id), do: match?(%{grand: true}, Map.get(@spell_index, id))

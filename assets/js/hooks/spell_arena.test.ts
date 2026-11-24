@@ -178,7 +178,7 @@ test("after casting a picked spell that then cools down, the selection falls bac
   const a = mount();
   a.server("arena_state", state());
   a.server("arena_select", { spell: "fuserune" });
-  // The cast put Fuse Rune out of ammo, so the server moved the selection back to Firebolt.
+  // The cast put Beach Ball out of ammo, so the server moved the selection back to Mud Pie.
   a.server("arena_state", state({ selected_spell: "firebolt" }));
   a.tick(1);
   a.down();

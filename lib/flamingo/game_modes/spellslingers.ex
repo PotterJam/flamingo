@@ -70,7 +70,7 @@ defmodule Flamingo.GameModes.Spellslingers do
       quick_used: false,
       # After a cast the wizard may still move for a few seconds, but not cast.
       retreat: false,
-      # Blast runes waiting for their caster's turn to end.
+      # Nest Eggs waiting for their caster's turn to end.
       runes: [],
       bot_plan: nil,
       # The shot a bot is lining up, shown to everyone before it fires.
@@ -378,7 +378,7 @@ defmodule Flamingo.GameModes.Spellslingers do
   def timeout(%{phase: :arena_aim, retreat: true} = state, :arena_retreat, context),
     do: end_turn(state, context)
 
-  # The caster's blast runes have gone off; the turn ends as usual from here.
+  # The caster's Nest Eggs have gone off; the turn ends as usual from here.
   def timeout(%{phase: :arena_resolve} = state, :arena_runes, context),
     do: finish_turn(state, context)
 
@@ -461,7 +461,8 @@ defmodule Flamingo.GameModes.Spellslingers do
       bot_aim: state.bot_aim,
       sudden_death: state.sudden_death,
       locked: locked(state, viewer),
-      spells: Catalog.spells(),
+      # Everything clients draw and sound: the arsenal, and the wild-magic coconut.
+      spells: Catalog.spells() ++ [Catalog.surge()],
       timeline: state.timeline,
       log: Enum.map(state.log, &Map.take(&1, [:n, :text, :timeline, :ms])),
       physics: %{
@@ -563,7 +564,7 @@ defmodule Flamingo.GameModes.Spellslingers do
     end
   end
 
-  # Ends the current wizard's turn: first their blast runes go off, played out like a
+  # Ends the current wizard's turn: first their Nest Eggs go off, played out like a
   # cast, then the rest of the turn's end.
   defp end_turn(state, context) do
     state = %{state | retreat: false, bot_aim: nil}
