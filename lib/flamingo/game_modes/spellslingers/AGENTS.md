@@ -4,8 +4,8 @@ A map is registered in five places, all keyed by the same id:
 
 - `catalog.ex` `@maps`: id and display name.
 - `terrain.ex` `map_shape/2`: the land, as a function of cell centre.
-- `assets/js/hooks/arena_art.ts` `maps`, plus `priv/static/images/spellslingers/bg_<id>.webp` (backdrop) and `tex_<id>.webp` (ground texture).
-- `assets/js/hooks/spell_arena.ts` `PALETTES`: sky, hills, water, grass, soil, rock.
+- `assets/js/hooks/arena_art.ts` `PALETTES`: sky, hills, water, grass, soil, rock.
+- `priv/static/images/spellslingers/bg_<id>.webp` (backdrop) and `tex_<id>.webp` (ground texture), which `loadArt` in `arena_art.ts` fetches by id.
 
 ## Left and right edges
 

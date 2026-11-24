@@ -1,5 +1,7 @@
 import { createSpellSounds } from "./spell_sounds";
-import { BOOM_CELL, BOOM_FRAMES, CRATE_FRAME, CRATE_SIZE, LAND_RES, SPELL_CELL, WINGTIP, WIZARD, WIZARD_H, WIZARD_W, carveLand, loadArt, paintLand, poseRig, ready, RIG, rigTip, wizardSheet } from "./arena_art";
+import { BOOM_CELL, BOOM_FRAMES, CRATE_FRAME, CRATE_SIZE, LAND_RES, PALETTES, SPELL_CELL, WINGTIP, WIZARD, WIZARD_H, WIZARD_W, carveLand, decodeTerrain, loadArt, paintLand, poseRig, ready, RIG, rigTip, terrainImage, wizardSheet } from "./arena_art";
+import { blocked, flightPreview, predictStep, type Physics, type World } from "./spell_rules";
+import { msAt, pointAt, stepAt, type Segment, type Timeline, type TimelineEvent } from "./spell_timeline";
 
 // Renders the Spellslingers arena: destructible terrain, wizards, crates, blast runes, aiming,
 // and the playback of each cast. The server owns every rule and all physics; this hook
@@ -48,45 +50,6 @@ type Rune = { owner: string; x: number; y: number; spin?: number };
 // The shot a bot is lining up, shown before it fires.
 type BotAim = { spell: string; angle?: number; power?: number; x?: number; y?: number };
 
-type Segment = { path: [number, number][]; start: number; spell: string; radius: number; hit: boolean };
-
-// One thing a timeline does at a moment: `at` is its step, `ms` when it plays after the
-// timeline starts. Each that changes a unit carries the health it leaves.
-type TimelineEvent = {
-  kind: "hit" | "land" | "ko" | "crate" | "tide";
-  at: number;
-  ms: number;
-  id?: string | null;
-  hp?: number;
-  sea?: boolean;
-  crate?: string;
-  level?: number;
-};
-
-// A unit moving along a path (unit cells) from step `start`.
-type Move = { id: string; kind: "knock" | "fall" | "jump" | "blink"; start: number; path: [number, number][] };
-
-// Everything one action does, in order, as the server worked it out: a cast, a step or
-// jump that drops, the end of a turn. Clients play it as given; the server waits
-// `duration_ms` before anything follows.
-type Cast = {
-  id: number;
-  caster_id: string | null;
-  spell: string | null;
-  segments: Segment[];
-  moves: Move[];
-  events: TimelineEvent[];
-  shake: boolean;
-  grand?: boolean;
-  auras: { id: string; kind: string }[];
-  flight_steps: number;
-  // A knockout slows the timeline from `slow_at`; the Hallowed Orb holds still for a beat.
-  slow_at: number | null;
-  beat: { at: number; ms: number } | null;
-  lead_ms: number;
-  duration_ms: number;
-};
-
 type ArenaState = {
   phase: string;
   viewer_id: string;
@@ -106,12 +69,12 @@ type ArenaState = {
   // After a cast the wizard may still move for a few seconds, but not cast.
   retreat?: boolean;
   bot_aim?: BotAim | null;
-  timeline: Cast | null;
+  timeline: Timeline | null;
   players: Record<string, { name: string; color: string }>;
   spells: Spell[];
   my_spells: string[];
   selected_spell: string;
-  physics: { dt: number; gravity: number; max_speed: number; wind_accel: number; playback_speed: number; place_range: number; grand_intro_ms?: number; intro_step_ms?: number; max_climb?: number; egg_radius?: number };
+  physics: Physics;
   // Steps left this turn, for walking ahead of the server.
   walk_left?: number;
 };
@@ -139,7 +102,7 @@ type Ring = { x: number; y: number; r: number; born: number; color: string };
 type Smoke = { x: number; y: number; r: number; vx: number; vy: number; life: number; max: number };
 
 type Animation = {
-  cast: Cast;
+  cast: Timeline;
   // When the timeline started playing; its events' `ms` count from here.
   start: number;
   // Segments that have already burst on impact, and moves already begun.
@@ -167,102 +130,6 @@ interface SpellArenaHook {
 
 // Wild-magic meteors are not a spell, so they have no catalog colour.
 const SURGE_COLOR = "#f43f5e";
-
-type Palette = {
-  sky: [string, string, string];
-  hills: string;
-  water: string;
-  grass: [number, number, number][];
-  soil: [number, number, number][];
-  rock: [number, number, number][];
-};
-
-// Each mine's colours: the sky above the painted backdrop, the crust along the top of
-// the land, the clods a blast throws, and its murky water.
-const PALETTES: Record<string, Palette> = {
-  isles: {
-    sky: ["#a77a9e", "#e3948c", "#f4bd8c"],
-    hills: "#c98a8a",
-    water: "rgba(64, 160, 164, 0.82)",
-    grass: [[150, 178, 82], [108, 138, 58], [72, 98, 42]],
-    soil: [[74, 58, 44], [54, 44, 36]],
-    rock: [[116, 74, 40], [42, 38, 36], [92, 82, 72]],
-  },
-  flamingo: {
-    sky: ["#c9607e", "#e08aa0", "#f0b096"],
-    hills: "#b46a7a",
-    water: "rgba(110, 86, 104, 0.8)",
-    grass: [[222, 160, 158], [184, 116, 120], [140, 82, 90]],
-    soil: [[192, 132, 132], [160, 104, 108]],
-    rock: [[214, 160, 170], [120, 80, 84], [170, 120, 124]],
-  },
-  castles: {
-    sky: ["#c0707a", "#e8906a", "#f6c07a"],
-    hills: "#c9886e",
-    water: "rgba(80, 150, 160, 0.84)",
-    grass: [[150, 172, 90], [110, 132, 64], [76, 96, 46]],
-    soil: [[122, 102, 90], [96, 84, 76]],
-    rock: [[142, 72, 52], [70, 64, 60], [112, 100, 92]],
-  },
-  cavern: {
-    sky: ["#1a1434", "#2a2152", "#3b2c6b"],
-    hills: "#2a2152",
-    water: "rgba(40, 150, 140, 0.72)",
-    grass: [[132, 226, 214], [74, 164, 172], [52, 112, 132]],
-    soil: [[72, 62, 102], [56, 48, 84]],
-    rock: [[52, 44, 74], [40, 34, 60], [104, 222, 210]],
-  },
-  archipelago: {
-    sky: ["#6b857c", "#9fb0a2", "#c9cbb4"],
-    hills: "#7f8f7c",
-    water: "rgba(64, 112, 104, 0.82)",
-    grass: [[156, 150, 82], [116, 118, 58], [84, 90, 44]],
-    soil: [[178, 128, 60], [150, 106, 48]],
-    rock: [[122, 104, 84], [96, 70, 50], [152, 130, 100]],
-  },
-};
-
-function decodeTerrain(encoded: string, width: number, height: number) {
-  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
-  const cells = new Uint8Array(width * height);
-  for (let i = 0; i < cells.length; i++) cells[i] = (bytes[i >> 3] >> (7 - (i & 7))) & 1;
-  return cells;
-}
-
-function hash(x: number, y: number) {
-  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return n - Math.floor(n);
-}
-
-function terrainImage(cells: Uint8Array, width: number, height: number, palette: Palette) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
-  const image = ctx.createImageData(width, height);
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      if (!cells[i]) continue;
-
-      let depth = 0;
-      while (depth < 5 && y - depth - 1 >= 0 && cells[i - (depth + 1) * width]) depth++;
-      const n = hash(x, y);
-      let rgb: [number, number, number];
-
-      if (depth === 0) rgb = palette.grass[n > 0.5 ? 0 : 1];
-      else if (depth === 1) rgb = palette.grass[2];
-      else if (depth < 5) rgb = palette.soil[n > 0.6 ? 0 : 1];
-      else rgb = palette.rock[n > 0.93 ? 2 : n > 0.45 ? 0 : 1];
-
-      image.data.set([...rgb, 255], i * 4);
-    }
-  }
-
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
 
 const SpellArena = {
   mounted(this: SpellArenaHook) {
@@ -594,33 +461,45 @@ const SpellArena = {
       floaters.push({ x: (x + 0.5) * s, y: (y - above) * s, text, color, size, life: max, max });
     };
 
-    // Shows how much each unit's health changed between two states, where it stood.
+    // A unit's health changing on the board: the number pops over it, and a hit makes it
+    // flinch.
+    const showHealth = (unit: Unit, delta: number, now: number) => {
+      if (delta < 0) {
+        floatText(unit, `${delta}`, "#ef4444", delta <= -30 ? 24 : 18);
+        hurtAt.set(unit.id, now);
+      } else if (delta > 0) floatText(unit, `+${delta}`, "#16a34a", 18);
+    };
     // One sound per kind of change, at the size of the biggest hit, so a quake hitting
     // everyone is one thump rather than a pile of them.
-    // Units in `skip` are left to the cast playing, which shows their knockout itself.
-    const announceChanges = (before: ArenaState, after: ArenaState, skip?: Set<string>) => {
+    const soundHealth = (deltas: number[]) => {
+      const worst = Math.max(0, ...deltas.map((d) => -d));
+      if (worst) sounds.hurt(worst);
+      if (deltas.some((d) => d > 0)) sounds.heal();
+    };
+
+    // Shows how much each unit's health changed between two states, where it stood: what
+    // no timeline played (a crate picked up in flight, a player leaving).
+    const announceChanges = (before: ArenaState, after: ArenaState) => {
       const old = new Map(before.units.map((u) => [u.id, u]));
-      let worstHit = 0;
-      let healed = false;
-      let summoned = false;
+      const now = performance.now();
+      const deltas: number[] = [];
+      let joined = false;
       for (const unit of after.units) {
-        if (skip?.has(unit.id)) continue;
         const prev = old.get(unit.id);
         if (!prev) {
-          summoned ||= !unit.dead;
+          joined ||= !unit.dead;
           continue;
         }
         const delta = unit.hp - prev.hp;
-        if (unit.dead && !prev.dead) floatText(prev, "KO!", "#dc2626", 30);
-        else if (delta < 0) floatText(prev, `${delta}`, "#ef4444", delta <= -30 ? 24 : 18);
-        if (delta < 0) hurtAt.set(unit.id, performance.now());
-        else if (delta > 0) floatText(prev, `+${delta}`, "#16a34a", 18);
-        if (delta < 0) worstHit = Math.max(worstHit, -delta);
-        if (delta > 0) healed = true;
+        if (unit.dead && !prev.dead) {
+          floatText(prev, "KO!", "#dc2626", 30);
+          if (delta < 0) hurtAt.set(unit.id, now);
+        } else showHealth(prev, delta, now);
+        deltas.push(delta);
       }
-      if (worstHit) sounds.hurt(worstHit);
-      if (healed) sounds.heal();
-      if (summoned) sounds.summoned();
+      soundHealth(deltas);
+      // Someone new on the board: a player who joined for a rematch.
+      if (joined) sounds.joined();
     };
 
     const show = (state: ArenaState) => {
@@ -667,7 +546,7 @@ const SpellArena = {
 
     // A timeline that moves something, flies something or is a cast holds the controls
     // while it plays; one that only hands over a crate doesn't stop a walk.
-    const blocking = (cast: Cast) => !!cast.spell || cast.segments.length > 0 || cast.moves.length > 0;
+    const blocking = (cast: Timeline) => !!cast.spell || cast.segments.length > 0 || cast.moves.length > 0;
 
     const receive = (state: ArenaState) => {
       const cast = state.timeline;
@@ -691,7 +570,7 @@ const SpellArena = {
           grand = { start: at, name: def?.name ?? "Grand spell", color: def?.color ?? "#fb923c" };
         }
         edgeArmed = false;
-        sounds.cast({ ...cast, spell: cast.spell }, (shown.physics.dt * 1000) / shown.physics.playback_speed);
+        sounds.cast({ ...cast, spell: cast.spell }, stepMs());
         // The staff flares as the spell leaves it.
         const caster = shown.units.find((u) => u.id === cast.caster_id);
         if (caster && cast.segments.length) {
@@ -714,7 +593,6 @@ const SpellArena = {
     const spellById = (id: string) => shown?.spells.find((s) => s.id === id);
     const spellDef = () => spellById(selected);
     const colorOf = (id: string, fallback: string) => (id === "surge" ? SURGE_COLOR : spellById(id)?.color ?? fallback);
-    const isBeam = (id: string) => spellById(id)?.input === "beam";
 
     const myWizard = () => shown?.units.find((u) => u.kind === "wizard" && u.id === shown?.viewer_id && !u.dead);
 
@@ -729,51 +607,18 @@ const SpellArena = {
     // During the retreat after a cast the wizard still moves, but casts nothing more.
     const canCast = () => canAct() && !shown!.retreat;
 
-    // The server's flight step: wind and gravity change the velocity, then it moves.
+    // The board as the mirrored rules read it (see spell_rules.ts).
+    const world = (): World => ({ width: shown!.width, height: shown!.height, water_level: shown!.water_level, wind: shown!.wind, physics: shown!.physics, solid: solidAt });
+
+    // The arc the selected spell would fly at this power, for the aiming dots.
     const previewPath = (power: number, steps: number) => {
       const wizard = myWizard();
       const spell = spellDef();
       if (!shown || !wizard || !spell || !aim || spell.input === "instant") return [];
-      const p = shown.physics;
       // Rounded to the tenths the cast is sent with, so the arc is the one the server flies.
       const sent = (v: number) => Math.round(v * 10) / 10;
-      const speed = (p.max_speed * spell.speed * Math.max(sent(power), 5)) / 100;
-      const rad = (sent(aim.angle) * Math.PI) / 180;
-      const ax = shown.wind * p.wind_accel * spell.wind;
-      const ay = p.gravity * spell.gravity;
-      let vx = Math.cos(rad) * speed;
-      let vy = -Math.sin(rad) * speed;
-      let x = wizard.x + 0.5;
-      let y = wizard.y - 2;
-      // `Physics.unit_hit`: a flamingo stops the shot, except the caster until it is clear of them.
       const alive = shown.units.filter((u) => !u.dead && u.hp > 0);
-      // `Units.hit_parts`: {half width, bottom, top} in cells above the feet.
-      const FLAMINGO_PARTS = [[0.9, -0.2, 2.6], [1.7, 2.6, 5.2], [1.3, 5.2, 8.1]];
-      const hits = (u: Unit, px: number, py: number) => {
-        const dx = Math.abs(px - u.x - 0.5);
-        const up = u.y + 1 - py;
-        const parts = u.kind === "wizard" ? FLAMINGO_PARTS : [[1.6, -0.2, 2.4]];
-        return parts.some(([half, bottom, top]) => dx <= half && up >= bottom && up <= top);
-      };
-      let near: Unit | null = wizard;
-      const points: [number, number][] = [];
-      for (let i = 0; i < steps; i++) {
-        vx += ax * p.dt;
-        vy += ay * p.dt;
-        // The server's sub-steps, so thin walls and flamingos stop the arc where they stop the shot.
-        const n = Math.max(1, Math.ceil((Math.hypot(vx, vy) * p.dt) / 0.5));
-        for (let j = 1; j <= n; j++) {
-          const px = x + (vx * p.dt * j) / n;
-          const py = y + (vy * p.dt * j) / n;
-          if (near && !hits(near, px, py)) near = null;
-          if (px < 0 || px >= shown.width || py >= shown.water_level || solidAt(Math.floor(px), Math.floor(py))) return points;
-          if (alive.some((u) => u !== near && hits(u, px, py))) return points;
-        }
-        x += vx * p.dt;
-        y += vy * p.dt;
-        points.push([x, y]);
-      }
-      return points;
+      return flightPreview(world(), alive, wizard, spell, sent(aim.angle), sent(power), steps);
     };
 
     // ---- Drawing ----
@@ -951,7 +796,7 @@ const SpellArena = {
       from: HTMLCanvasElement | null;
     };
     const anims = new Map<string, Anim>();
-    const animOf = (id: string, t: number) => {
+    const animOf = (id: string) => {
       let a = anims.get(id);
       // Long since settled, so a flamingo first seen standing doesn't shift its feet.
       if (!a) anims.set(id, (a = { pose: "idle", since: -1e9, sq: 0, v: 0, tilt: 0, frame: WIZARD.idle, prev: WIZARD.idle, swapAt: -1e9, wing: 0, head: 0, face: 0, shot: null, from: null }));
@@ -1002,7 +847,7 @@ const SpellArena = {
       const sheet = wizardSheet(img, color);
       const h = SHEET_TALL * s;
       const w = (h * WIZARD_W) / WIZARD_H;
-      const a = animOf(unit.id, t);
+      const a = animOf(unit.id);
       if (a.pose !== pose) {
         a.v += POP[pose] ?? 0;
         a.pose = pose;
@@ -1698,48 +1543,24 @@ const SpellArena = {
       }
     };
 
+    // A flamingo gone from one cell and there at another: a flash at each, and the sound.
+    const blinkFlash = (from: [number, number] | undefined, [x, y]: [number, number]) => {
+      const s = scale();
+      const color = colorOf("blink", "#a855f7");
+      sounds.teleport();
+      if (from) burst((from[0] + 0.5) * s, (from[1] - 1) * s, color, 30, 90);
+      burst((x + 0.5) * s, (y - 1) * s, color, 40, 120);
+      burst((x + 0.5) * s, (y - 1) * s, "#fff", 16, 60);
+    };
+
     const shake = (power: number, ms: number) => {
       shakePower = Math.max(shakePower, power);
       shakeUntil = Math.max(shakeUntil, performance.now() + ms);
     };
 
-    // The timeline's clock, as the server works it out (`Timeline.ms`): how many ms after
-    // it starts step `at` plays, and the step playing `elapsed` ms in.
-    const KO_SLOW = 250;
+    // One step of the simulation as played, and the step the timeline on screen has reached.
     const stepMs = () => (shown!.physics.dt * 1000) / shown!.physics.playback_speed;
-    const unwarp = (played: number) => {
-      const k = KO_SLOW;
-      if (played <= 0.35 * k) return played / 0.35;
-      if (played <= 1.025 * k) {
-        const a = 0.65 / (2 * k);
-        const c = 0.35 * k - played;
-        return k + (-0.35 + Math.sqrt(0.35 * 0.35 - 4 * a * c)) / (2 * a);
-      }
-      return played + 0.975 * k;
-    };
-    const msAt = (cast: Cast, at: number) => {
-      const sm = stepMs();
-      const beat = cast.beat && at > cast.beat.at ? cast.beat.ms : 0;
-      if (cast.slow_at !== null && at > cast.slow_at) return cast.lead_ms + cast.slow_at * sm + beat + unwarp((at - cast.slow_at) * sm);
-      return cast.lead_ms + at * sm + beat;
-    };
-    const lastStep = (cast: Cast) =>
-      Math.max(cast.flight_steps, ...cast.segments.map((g) => g.start + g.path.length - 1), ...cast.moves.map((m) => m.start + m.path.length - 1), ...cast.events.map((e) => e.at));
-    const stepAt = (cast: Cast, elapsed: number) => {
-      if (elapsed < cast.lead_ms) return (elapsed - cast.lead_ms) / stepMs();
-      // The Hallowed Orb's beat holds still on its impact step.
-      if (cast.beat && elapsed >= msAt(cast, cast.beat.at) && elapsed < msAt(cast, cast.beat.at) + cast.beat.ms) return cast.beat.at;
-      let lo = 0;
-      let hi = lastStep(cast) + 1;
-      if (msAt(cast, hi) <= elapsed) return hi + (elapsed - msAt(cast, hi)) / stepMs();
-      for (let i = 0; i < 32; i++) {
-        const mid = (lo + hi) / 2;
-        if (msAt(cast, mid) <= elapsed) lo = mid;
-        else hi = mid;
-      }
-      return lo;
-    };
-    const stepNow = (now: number) => (animation ? stepAt(animation.cast, now - animation.start) : 0);
+    const stepNow = (now: number) => (animation ? stepAt(animation.cast, now - animation.start, stepMs()) : 0);
 
     // The move a unit is part way along right now, with how far along it is and how
     // long since it began, or nil.
@@ -1748,7 +1569,7 @@ const SpellArena = {
       const step = stepNow(now);
       for (const move of animation.cast.moves) {
         if (move.id !== id || step < move.start || step >= move.start + move.path.length - 1) continue;
-        return { move, local: step - move.start, since: now - animation.start - msAt(animation.cast, move.start) };
+        return { move, local: step - move.start, since: now - animation.start - msAt(animation.cast, move.start, stepMs()) };
       }
       return null;
     };
@@ -1760,18 +1581,9 @@ const SpellArena = {
       let at: [number, number] | null = null;
       for (const move of animation.cast.moves) {
         if (move.id !== id || step < move.start) continue;
-        at = pointAt(move.path, Math.min(step - move.start, move.path.length - 1)) as [number, number];
+        at = pointAt(move.path, Math.min(step - move.start, move.path.length - 1));
       }
       return at;
-    };
-
-    const pointAt = (path: [number, number][], index: number) => {
-      const last = path.length - 1;
-      const i = Math.max(0, Math.min(Math.floor(index), last));
-      const f = Math.min(1, Math.max(0, index - i));
-      const [x0, y0] = path[i];
-      const [x1, y1] = path[Math.min(i + 1, last)];
-      return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f];
     };
 
     // Plays the timeline's events it has reached on the board still on screen: health,
@@ -1787,8 +1599,7 @@ const SpellArena = {
       let units = shown.units;
       let crates = shown.crates;
       let water = shown.water_level;
-      let worst = 0;
-      let healed = false;
+      const deltas: number[] = [];
       let knockout = false;
       for (const e of due) {
         const unit = units.find((u) => u.id === e.id);
@@ -1814,17 +1625,10 @@ const SpellArena = {
           knockout = true;
           continue;
         }
-        if (delta < 0) {
-          floatText(unit, `${delta}`, "#ef4444", delta <= -30 ? 24 : 18);
-          hurtAt.set(unit.id, now);
-          worst = Math.max(worst, -delta);
-        } else if (delta > 0) {
-          floatText(unit, `+${delta}`, "#16a34a", 18);
-          healed = true;
-        }
+        showHealth(unit, delta, now);
+        deltas.push(delta);
       }
-      if (worst) sounds.hurt(worst);
-      if (healed) sounds.heal();
+      soundHealth(deltas);
       if (knockout) {
         animation.koAt ??= now;
         shake(10, 900);
@@ -1995,7 +1799,7 @@ const SpellArena = {
     const ORIENT: Record<string, number> = { starfall: (3 * Math.PI) / 4 };
     const SPINS = new Set(["firebolt", "fuserune", "embers", "thunderegg", "meteors", "surge", "holyorb"]);
     const SIZE: Record<string, number> = { firebolt: 22, fuserune: 18, embers: 14, thunderegg: 20, seeker: 22, hexhare: 24, holyorb: 28, anvil: 48, meteors: 26, starfall: 24, surge: 24, blastrune: 22, slab: 40 };
-    const drawProjectile = (segment: Segment, local: number, x: number, y: number, color: string, cast: Cast) => {
+    const drawProjectile = (segment: Segment, local: number, x: number, y: number, color: string) => {
       const s = scale();
       const id = segment.spell === "surge" ? "meteors" : segment.spell;
       const [px, py] = pointAt(segment.path, Math.max(0, local - 0.6));
@@ -2092,12 +1896,11 @@ const SpellArena = {
         ctx.fill();
         ctx.stroke();
       }
-      void cast;
     };
     const now = () => performance.now();
 
     // A flight ending without a blast: a bounce, a hop, a slab or keg set down, a blink.
-    const landed = (segment: Segment, x: number, y: number, color: string, _cast: Cast) => {
+    const landed = (segment: Segment, x: number, y: number, color: string) => {
       const s = scale();
       if (!segment.hit) {
         burst(x * s, y * s, "#bfdbfe", 18, 80);
@@ -2150,7 +1953,7 @@ const SpellArena = {
         if (local < last) {
           const [x, y] = pointAt(segment.path, local);
 
-          drawProjectile(segment, local, x, y, color, cast);
+          drawProjectile(segment, local, x, y, color);
         } else if (!animation!.landed.has(n)) {
           animation!.landed.add(n);
           sounds.land(segment);
@@ -2171,7 +1974,7 @@ const SpellArena = {
             const heavy = segment.spell === "anvil" || segment.spell === "blastrune" || segment.radius >= 10;
             shake(heavy ? 14 : Math.min(10, segment.radius * 1.1), heavy ? 520 : 340);
           } else {
-            landed(segment, x, y, color, cast);
+            landed(segment, x, y, color);
           }
         }
       });
@@ -2204,13 +2007,7 @@ const SpellArena = {
         animation!.begun.add(n);
         // Migrating: a flash where it left and where it arrives.
         if (move.kind === "blink") {
-          const from = drawn.get(move.id);
-          const [x, y] = move.path[0];
-          const color = colorOf("blink", "#a855f7");
-          sounds.teleport();
-          if (from) burst((from[0] + 0.5) * s, (from[1] - 1) * s, color, 30, 90);
-          burst((x + 0.5) * s, (y - 1) * s, color, 40, 120);
-          burst((x + 0.5) * s, (y - 1) * s, "#fff", 16, 60);
+          blinkFlash(drawn.get(move.id), move.path[0]);
         }
         if (move.kind === "jump") sounds.jump();
       });
@@ -2311,7 +2108,7 @@ const SpellArena = {
         if (step < 0 && animation.cast.grand && first) return first.path[first.path.length - 1];
         for (const segment of animation.cast.segments) {
           const local = step - segment.start;
-          if (local >= 0 && local < segment.path.length) return pointAt(segment.path, local) as [number, number];
+          if (local >= 0 && local < segment.path.length) return pointAt(segment.path, local);
         }
       }
       if (animation) {
@@ -2389,11 +2186,7 @@ const SpellArena = {
       // Anything further than a step that no timeline moved (a board shown as it is after
       // a reload, say) is simply there.
       if (Math.hypot(unit.x - prev[0], unit.y - prev[1]) > 6) {
-        sounds.teleport();
-        const color = colorOf("blink", "#a855f7");
-        burst((prev[0] + 0.5) * s, (prev[1] - 1) * s, color, 30, 90);
-        burst((unit.x + 0.5) * s, (unit.y - 1) * s, color, 40, 120);
-        burst((unit.x + 0.5) * s, (unit.y - 1) * s, "#fff", 16, 60);
+        blinkFlash(prev, [unit.x, unit.y]);
         drawn.set(unit.id, [unit.x, unit.y]);
         return { x: unit.x, y: unit.y };
       }
@@ -2579,36 +2372,13 @@ const SpellArena = {
     let lastTime = performance.now();
     let rafId = 0;
 
-    // The server's walking rules, mirrored: a wizard is 3 cells tall, climbs up to
-    // max_climb cells a step (6 on a broomstick), then drops to the ground.
-    const blockedAt = (x: number, y: number) =>
-      !shown || x < 0 || x >= shown.width || solidAt(x, y) || solidAt(x, y - 1) || solidAt(x, y - 2);
-    const predictStep = (from: { x: number; y: number }, dir: number, floating: boolean) => {
-      if (!shown) return null;
-      const x = from.x + dir;
-      const climb = floating ? 6 : shown.physics.max_climb ?? 2;
-      let y: number | null = null;
-      for (let c = 0; c <= climb; c++) {
-        if (!blockedAt(x, from.y - c)) {
-          y = from.y - c;
-          break;
-        }
-      }
-      if (y === null) return null;
-      const top: number = y;
-      if (!floating) while (y + 1 < shown.height && y < shown.water_level && !solidAt(x, y + 1)) y++;
-      // More than a climb's height down is a drop: it waits at the edge for the server.
-      if (y - top > (shown.physics.max_climb ?? 2)) return { x, y: top, drop: true };
-      return { x, y };
-    };
-
     const walkStep = (now: number) => {
       const wizard = myWizard();
       if (!wizard || !canAct() || predicted?.drop) return;
       nextStepAt = now + STEP_MS;
       if (stepsLeft <= 0) return;
       const from = predicted ?? wizard;
-      const to = predictStep(from, heldDir, (wizard.float ?? 0) > 0);
+      const to = predictStep(world(), from, heldDir, (wizard.float ?? 0) > 0);
       if (!to) {
         heldDir = 0;
         if (now - lastBlockedHint > 2500) {
@@ -2634,7 +2404,7 @@ const SpellArena = {
       const start = predicted ?? wizard;
       let at: { x: number; y: number } = start;
       if (heldDir && stepsLeft > 0) {
-        const to = predictStep(at, heldDir, true);
+        const to = predictStep(world(), at, heldDir, true);
         if (to) {
           at = to;
           stepsLeft -= 1;
@@ -2642,7 +2412,7 @@ const SpellArena = {
         }
       }
       const y = at.y - heldV;
-      if (heldV && stepsLeft > 0 && y >= 3 && y < shown.water_level && !blockedAt(at.x, y)) {
+      if (heldV && stepsLeft > 0 && y >= 3 && y < shown.water_level && !blocked(world(), at.x, y)) {
         at = { x: at.x, y };
         stepsLeft -= 1;
         this.pushEvent("rise", { dir: heldV });

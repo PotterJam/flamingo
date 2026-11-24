@@ -1,3 +1,5 @@
+import type { Segment, Timeline } from "./spell_timeline";
+
 // Spellslingers sound effects, synthesized with the Web Audio API so there are no files
 // to load. Each spell belongs to a school that gives its charge, launch and impact one
 // character: fire roars and crackles, earth rumbles, storm zaps, nature chimes, and
@@ -19,8 +21,8 @@ const EXPLODES = new Set(["firebolt", "fuserune", "embers", "thunderegg", "seeke
 // Meteors: wild-magic surges, Meteor Strike, Starfall and the falling anvil.
 const METEORS = new Set(["meteors", "surge", "starfall", "anvil"]);
 
-type Segment = { path: unknown[]; start: number; spell: string; radius: number; hit: boolean };
-type Cast = { spell: string; segments: Segment[]; auras?: { kind: string }[]; grand?: boolean };
+// A timeline that is a cast: one with a spell.
+type Cast = Pick<Timeline, "segments" | "auras" | "grand"> & { spell: string };
 
 // The charge hum: oscillators that rise through a filter, with a noise layer on top.
 const CHARGE: Record<School, { wave: OscillatorType; from: number; to: number; open: [number, number]; noise: [BiquadFilterType, number, number] }> = {
@@ -278,12 +280,6 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
       }
     },
 
-    // Lightning arcing to the next target.
-    zap() {
-      for (let i = 0; i < 6; i++) hiss({ filter: "highpass", from: 2500 + Math.random() * 3000, dur: 0.05, gain: 0.15, at: i * 0.07 });
-      tone({ wave: "square", from: 110, to: 90, dur: 0.45, gain: 0.07, vibrato: 50 });
-    },
-
     // A wizard knocked out, as they land or sink.
     knockout() {
       explosion("inferno", 14);
@@ -319,12 +315,8 @@ export function createSpellSounds(volume: () => number, makeContext: () => BaseA
       hiss({ filter: "bandpass", from: 900, q: 1, dur: 0.12, gain: 0.6 });
     },
     heal: () => chime([659, 880, 1175], 0.06, 0.07, "sine"),
-    blocked() {
-      tone({ from: 523, dur: 0.5, gain: 0.12 });
-      tone({ from: 1390, dur: 0.35, gain: 0.07 });
-      hiss({ filter: "highpass", from: 3000, dur: 0.05, gain: 0.25 });
-    },
-    summoned: () => chime([392, 523, 659], 0.06, 0.08),
+
+    joined: () => chime([392, 523, 659], 0.06, 0.08),
 
     close() {
       if (ctx && "close" in ctx) (ctx as AudioContext).close().catch(() => {});

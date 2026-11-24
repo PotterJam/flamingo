@@ -181,12 +181,6 @@ export const SPELL_CELL = 128;
 export const BOOM_CELL = 256;
 export const BOOM_FRAMES = 8;
 
-type Rgb = [number, number, number];
-
-export type ArtPalette = {
-  grass: Rgb[];
-};
-
 // Images load in the background; until one has, the renderer draws its older look.
 // An arena asks only for its own map's backdrop and ground (`need`), and those and the
 // flamingos come first, at high priority, with their progress for the loading veil.
@@ -371,7 +365,7 @@ export function paintLand(
   width: number,
   height: number,
   texture: HTMLImageElement,
-  pal: ArtPalette,
+  pal: Palette,
   scorches: { x: number; y: number; r: number }[] = [],
 ) {
   const R = LAND_RES;
@@ -518,4 +512,103 @@ export function carveLand(land: HTMLCanvasElement, x: number, y: number, r: numb
   c.arc(x * R, y * R, r * R + t * 0.5, 0, Math.PI * 2);
   c.stroke();
   c.restore();
+}
+
+type Rgb = [number, number, number];
+
+export type Palette = {
+  sky: [string, string, string];
+  hills: string;
+  water: string;
+  grass: Rgb[];
+  soil: Rgb[];
+  rock: Rgb[];
+};
+
+// Each mine's colours: the sky above the painted backdrop, the crust along the top of
+// the land, the clods a blast throws, and its murky water.
+export const PALETTES: Record<string, Palette> = {
+  isles: {
+    sky: ["#a77a9e", "#e3948c", "#f4bd8c"],
+    hills: "#c98a8a",
+    water: "rgba(64, 160, 164, 0.82)",
+    grass: [[150, 178, 82], [108, 138, 58], [72, 98, 42]],
+    soil: [[74, 58, 44], [54, 44, 36]],
+    rock: [[116, 74, 40], [42, 38, 36], [92, 82, 72]],
+  },
+  flamingo: {
+    sky: ["#c9607e", "#e08aa0", "#f0b096"],
+    hills: "#b46a7a",
+    water: "rgba(110, 86, 104, 0.8)",
+    grass: [[222, 160, 158], [184, 116, 120], [140, 82, 90]],
+    soil: [[192, 132, 132], [160, 104, 108]],
+    rock: [[214, 160, 170], [120, 80, 84], [170, 120, 124]],
+  },
+  castles: {
+    sky: ["#c0707a", "#e8906a", "#f6c07a"],
+    hills: "#c9886e",
+    water: "rgba(80, 150, 160, 0.84)",
+    grass: [[150, 172, 90], [110, 132, 64], [76, 96, 46]],
+    soil: [[122, 102, 90], [96, 84, 76]],
+    rock: [[142, 72, 52], [70, 64, 60], [112, 100, 92]],
+  },
+  cavern: {
+    sky: ["#1a1434", "#2a2152", "#3b2c6b"],
+    hills: "#2a2152",
+    water: "rgba(40, 150, 140, 0.72)",
+    grass: [[132, 226, 214], [74, 164, 172], [52, 112, 132]],
+    soil: [[72, 62, 102], [56, 48, 84]],
+    rock: [[52, 44, 74], [40, 34, 60], [104, 222, 210]],
+  },
+  archipelago: {
+    sky: ["#6b857c", "#9fb0a2", "#c9cbb4"],
+    hills: "#7f8f7c",
+    water: "rgba(64, 112, 104, 0.82)",
+    grass: [[156, 150, 82], [116, 118, 58], [84, 90, 44]],
+    soil: [[178, 128, 60], [150, 106, 48]],
+    rock: [[122, 104, 84], [96, 70, 50], [152, 130, 100]],
+  },
+};
+
+export function decodeTerrain(encoded: string, width: number, height: number) {
+  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const cells = new Uint8Array(width * height);
+  for (let i = 0; i < cells.length; i++) cells[i] = (bytes[i >> 3] >> (7 - (i & 7))) & 1;
+  return cells;
+}
+
+function hash(x: number, y: number) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+// The land before its texture has loaded: flat colours by depth.
+export function terrainImage(cells: Uint8Array, width: number, height: number, palette: Palette) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.createImageData(width, height);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (!cells[i]) continue;
+
+      let depth = 0;
+      while (depth < 5 && y - depth - 1 >= 0 && cells[i - (depth + 1) * width]) depth++;
+      const n = hash(x, y);
+      let rgb: Rgb;
+
+      if (depth === 0) rgb = palette.grass[n > 0.5 ? 0 : 1];
+      else if (depth === 1) rgb = palette.grass[2];
+      else if (depth < 5) rgb = palette.soil[n > 0.6 ? 0 : 1];
+      else rgb = palette.rock[n > 0.93 ? 2 : n > 0.45 ? 0 : 1];
+
+      image.data.set([...rgb, 255], i * 4);
+    }
+  }
+
+  ctx.putImageData(image, 0, 0);
+  return canvas;
 }
