@@ -21,3 +21,11 @@ The map itself never visibly ends. The camera can pan `EDGE_VIEW` (14) cells pas
 ## Checking a new map
 
 Start a Spells match on the new arena with one AI flamingo (turn length at most 120 s, or Start does nothing), skip the tour, then pan to each edge (right-drag or sideways trackpad scroll) at the default zoom and zoomed out (scroll). Look at both edges: the land should run on past the dashed line to the screen's edge. Blast land near an edge to check that the continuation updates with the crater. Check the backdrop's parallax at both extremes too: the painting should never run out.
+
+# Adding a spell
+
+A spell is described once, in `catalog.ex` `@spells`: its numbers, how it is aimed, its ammo and unlock in `@arsenal`, and how clients show it (`sprite`, `size`, `spin`, `faces`, `heading`, its sound `school`, its `traits` tags). Clients receive the whole entry, so a spell that flies and blasts like an existing one needs nothing else.
+
+- What it does is its `effect` clause in `spells.ex`. Numbers it needs beyond the common ones go in its catalog entry (see `scatter` and `walk`), not in the clause.
+- A trait tag that does not exist yet is added to `@traits` in `lib/flamingo_web/components/spellslingers_components.ex`.
+- Only a spell with a look or sound of its own needs client code: a branch by id in `drawProjectile` (`spell_arena.ts`) or in `cast`/`land` (`spell_sounds.ts`).

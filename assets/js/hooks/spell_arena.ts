@@ -1,7 +1,10 @@
 import { createSpellSounds, type School } from "./spell_sounds";
-import { BOOM_CELL, BOOM_FRAMES, CRATE_FRAME, CRATE_SIZE, LAND_RES, PALETTES, SPELL_CELL, WINGTIP, WIZARD, WIZARD_H, WIZARD_W, carveLand, decodeTerrain, loadArt, paintLand, poseRig, ready, RIG, rigTip, terrainImage, wizardSheet } from "./arena_art";
+import { CRATE_FRAME, CRATE_SIZE, LAND_RES, PALETTES, SPELL_CELL, WIZARD, carveLand, decodeTerrain, loadArt, paintLand, ready, RIG, rigTip, terrainImage, wizardSheet } from "./arena_art";
+import { drawSight, type AimMode } from "./arena_aim";
+import { createEffects } from "./arena_effects";
+import { SHEET_TALL, createFlamingos, type Pose } from "./arena_flamingo";
 import { blocked, flightPreview, predictStep, type Physics, type World } from "./spell_rules";
-import { msAt, pointAt, stepAt, type Segment, type Timeline, type TimelineEvent } from "./spell_timeline";
+import { msAt, pointAt, stepAt, type Point, type Segment, type Timeline, type TimelineEvent } from "./spell_timeline";
 
 // Renders the Spellslingers arena: destructible terrain, flamingos, crates, Nest Eggs, aiming,
 // and the playback of each cast. The server owns every rule and all physics; this hook
@@ -88,28 +91,6 @@ type ArenaState = {
   // Steps left this turn, for walking ahead of the server.
   walk_left?: number;
 };
-
-type Floater = { x: number; y: number; text: string; color: string; size: number; life: number; max: number };
-
-type Particle = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  max: number;
-  color: string;
-  size: number;
-  chunk?: boolean;
-  // A clod's outline, as radii around it, and how often it has hit the ground.
-  shape?: number[];
-  bounces?: number;
-  rot?: number;
-};
-
-// The leftovers of a blast: a flash ring that races out, and smoke that drifts with the wind.
-type Ring = { x: number; y: number; r: number; born: number; color: string };
-type Smoke = { x: number; y: number; r: number; vx: number; vy: number; life: number; max: number };
 
 type Animation = {
   cast: Timeline;
@@ -296,8 +277,6 @@ const SpellArena = {
     let terrainKey = "";
     let seenTimelineId = -1;
     let animation: Animation | null = null;
-    let particles: Particle[] = [];
-    let floaters: Floater[] = [];
     let selected = "firebolt";
     let serverSelected: string | null = null;
     let aim: { angle: number; power: number } | null = null;
@@ -320,35 +299,19 @@ const SpellArena = {
     let facing = 0;
     let lastBlockedHint = 0;
     let frame = 0;
-    let shakeUntil = 0;
-    let shakePower = 0;
     // A grand spell's moment: when its title card started, and the white flash on impact.
     let grand: { start: number; name: string; color: string } | null = null;
     let flashUntil = 0;
-    // Glowing rims a grand blast leaves behind, cooling over a few seconds.
-    let scars: { x: number; y: number; r: number; born: number }[] = [];
-    let rings: Ring[] = [];
-    // Painted explosions playing out, each its size across in screen pixels.
-    let booms: { x: number; y: number; size: number; born: number; flip: number }[] = [];
-    let smokes: Smoke[] = [];
     // Where blasts have scorched the land, burned into it each time it is repainted.
     let scorches: { x: number; y: number; r: number }[] = [];
-    // A quick zoom punch on impact, decaying back to nothing. It eases up to its size over
-    // PUNCH_RISE ms rather than jumping there in one frame, and a second impact while one
-    // is still showing only tops it up to the bigger of the two instead of stacking.
-    const PUNCH_RISE = 90;
-    let punch = { from: 0, to: 0, at: -1e9 };
-    const punchAt = (now: number) => {
-      const t = Math.max(0, now - punch.at);
-      if (t >= PUNCH_RISE) return punch.to * Math.exp(-(t - PUNCH_RISE) / 110);
-      const k = t / PUNCH_RISE;
-      return punch.from + (punch.to - punch.from) * k * k * (3 - 2 * k);
-    };
-    const kick = (size: number) => {
-      const now = performance.now();
-      const level = punchAt(now);
-      if (size > level) punch = { from: level, to: size, at: now };
-    };
+    // Everything a blast throws up, the numbers that pop over units, and the shake and
+    // zoom punch of an impact (see arena_effects.ts).
+    const { burst, float, ring, scar, blast, shake, shakeOffset, kick, punchAt, drawScars, drawFloaters, drawBooms, drawRings, drawSmoke, drawParticles } = createEffects(ctx, {
+      cell: () => scale(),
+      boom: () => art.boom,
+      solid: (x, y) => solidAt(x, y),
+    });
+    const flamingos = createFlamingos(ctx, { cell: () => scale(), sheet: () => art.wizard, burst });
     // Health bars over units drain to the new value a beat after a hit.
     const bars = new Map<string, { v: number; since: number }>();
     const sounds = createSpellSounds(() => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100, (id) => spellById(id));
@@ -407,7 +370,6 @@ const SpellArena = {
     // How the player throws: "drag" pulls back like a slingshot, "hold" charges over time
     // with an arc preview, and "classic" is Worms Armageddon: a crosshair turned with the
     // up and down arrows, a power bar that fires itself when full, and no arc at all.
-    type AimMode = "drag" | "hold" | "classic";
     const AIM_KEY = "spellslingers_aim_mode";
     const AIM_LABELS: Record<AimMode, string> = { drag: "Drag back to throw", hold: "Hold to charge", classic: "Classic Worms" };
     const AIM_NEXT: Record<AimMode, AimMode> = { drag: "hold", hold: "classic", classic: "drag" };
@@ -431,7 +393,6 @@ const SpellArena = {
     let heldAimSince = 0;
     let nudgedAt: { x: number; y: number } | null = null;
     let pointerClient: { x: number; y: number } | null = null;
-    const CROSSHAIR = 11;
     // Where each unit is drawn. Steps glide toward the server position; jumps of
     // more than a few cells are teleports and flash at both ends.
     const drawn = new Map<string, [number, number]>();
@@ -465,7 +426,7 @@ const SpellArena = {
       const s = scale();
       const max = size > 20 ? 1800 : 1300;
       const [x, y] = drawn.get(unit.id) ?? [unit.x, unit.y];
-      floaters.push({ x: (x + 0.5) * s, y: (y - above) * s, text, color, size, life: max, max });
+      float((x + 0.5) * s, (y - above) * s, text, color, size, max);
     };
 
     // A unit's health changing on the board: the number pops over it, and a hit makes it
@@ -584,12 +545,12 @@ const SpellArena = {
           const s = scale();
           const [cx, cy] = drawn.get(caster.id) ?? [caster.x, caster.y];
           const color = colorOf(cast.spell, "#facc15");
-          const [fx, fy] = rigTip(WIZARD.release, anims.get(caster.id)?.wing ?? RIG[WIZARD.release].wing.angle);
+          const [fx, fy] = rigTip(WIZARD.release, flamingos.wing(caster.id) ?? RIG[WIZARD.release].wing.angle);
           const ox = (cx + 0.5) * s + (faced.get(caster.id) ?? 1) * fx * SHEET_TALL * s;
           const oy = (cy + 1) * s - fy * SHEET_TALL * s;
           burst(ox, oy, color, 22, 110);
           burst(ox, oy, "#fff", 10, 70);
-          rings.push({ x: ox, y: oy, r: 22, born: at + intro, color });
+          ring(ox, oy, 22, at + intro, color);
         }
       } else {
         show(state);
@@ -761,11 +722,7 @@ const SpellArena = {
       ctx.stroke();
     };
 
-    // A flamingo's pose comes from what it is doing; the sheet is painted facing right.
-    type Pose = "idle" | "crouch" | "walk" | "aim" | "cast" | "jump" | "drop" | "land" | "hurt" | "tumble" | "win" | "fly" | "spawn" | "greet";
-    // How tall the sheet's cell is drawn, in cells; a standing flamingo fills about 0.9 of
-    // it. Nameplates sit LABEL_TALL cells above the feet, just over the head tuft.
-    const SHEET_TALL = 8.8;
+    // Nameplates sit LABEL_TALL cells above the feet, just over the head tuft.
     const LABEL_TALL = 8.6;
     // How far each flamingo has walked, which drives its stride so the feet never skate.
     const walked = new Map<string, number>();
@@ -780,40 +737,6 @@ const SpellArena = {
     };
     // When each flamingo last moved along the ground, so a pause between steps isn't a stop.
     const movedAt = new Map<string, number>();
-    // The last frame's length, for the springs below.
-    let frameDt = 16;
-    // Each flamingo's animation: its pose and since when, a squash-and-stretch spring (sq
-    // above 0 stretches it tall, below 0 squashes it wide), an eased tilt, and the frame it
-    // showed last, which fades out over the new one so poses blend instead of snapping.
-    // A rigged frame (see RIG) is drawn into `shot` with its wing and head eased toward
-    // the aim, and `from` keeps the last one to fade out. `face` eases between -1 and 1
-    // so turning around swings the flamingo through edge-on instead of flipping it.
-    type Anim = {
-      pose: Pose;
-      since: number;
-      sq: number;
-      v: number;
-      tilt: number;
-      frame: number;
-      prev: number;
-      swapAt: number;
-      wing: number;
-      head: number;
-      face: number;
-      shot: HTMLCanvasElement | null;
-      from: HTMLCanvasElement | null;
-    };
-    const anims = new Map<string, Anim>();
-    const animOf = (id: string) => {
-      let a = anims.get(id);
-      // Long since settled, so a flamingo first seen standing doesn't shift its feet.
-      if (!a) anims.set(id, (a = { pose: "idle", since: -1e9, sq: 0, v: 0, tilt: 0, frame: WIZARD.idle, prev: WIZARD.idle, swapAt: -1e9, wing: 0, head: 0, face: 0, shot: null, from: null }));
-      return a;
-    };
-    // The kick each pose gives the spring as it starts: a stretch on take-off and on a
-    // throw, a squash on landing and on being hit. It rings out with a little overshoot.
-    const POP: Partial<Record<Pose, number>> = { jump: 2.6, land: -3.6, hurt: -2.4, cast: 2, crouch: -1.6, aim: 0.7, walk: 0.5, idle: -0.6, fly: 1.6, win: 1.6, tumble: 1.2, spawn: 1.4, greet: 0.8 };
-    const BLEND_MS = 90;
     // The way a flamingo is aiming, in degrees above its facing (negative is down).
     const aimLift = (unit: Unit, facing: number) => {
       let deg: number | null = null;
@@ -826,289 +749,6 @@ const SpellArena = {
       const lift = facing > 0 ? deg : 180 - deg;
       return ((lift + 540) % 360) - 180;
     };
-    const drawWizard = (unit: Unit, t: number, facing: number, pose: Pose) => {
-      if (!shown) return;
-      const s = scale();
-      const cx = (unit.x + 0.5) * s;
-      const feet = (unit.y + 1) * s;
-      const color = shown.players[unit.id]?.color ?? "#9ca3af";
-
-      if (unit.dead) {
-        // A gravestone where the flamingo fell.
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#111827";
-        ctx.fillStyle = "#a8a29e";
-        ctx.beginPath();
-        ctx.roundRect(cx - 8, feet - 20, 16, 20, [8, 8, 1, 1]);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#57534e";
-        ctx.fillRect(cx - 1.2, feet - 16, 2.4, 10);
-        ctx.fillRect(cx - 4.5, feet - 13, 9, 2.4);
-        ctx.fillStyle = color;
-        ctx.fillRect(cx - 8, feet - 3, 16, 3);
-        return;
-      }
-
-      const img = art.wizard;
-      if (!ready(img)) return;
-      const sheet = wizardSheet(img, color);
-      const h = SHEET_TALL * s;
-      const w = (h * WIZARD_W) / WIZARD_H;
-      const a = animOf(unit.id);
-      if (a.pose !== pose) {
-        a.v += POP[pose] ?? 0;
-        a.pose = pose;
-        a.since = t;
-      }
-      const since = t - a.since;
-      let frameAt: number = WIZARD.idle;
-      // Squash added on top of the spring, a lift off the ground, a spin, and a shake.
-      let squash = 0;
-      let lift = 0;
-      let spin = 0;
-      let jitter = 0;
-      let tilt = 0;
-      // Where a rigged frame's wing and head turn to, in degrees above level.
-      let wingTo = 0;
-      let headTo = 0;
-      // Each flamingo keeps its own rhythm, so a flock doesn't blink in step.
-      const own = (unit.x * 0.37 + unit.id.length * 1.3) * 1000;
-      const phase = (t + own) / 1000;
-      switch (pose) {
-        case "idle": {
-          // Settles from both feet onto one, breathes, blinks, and now and then preens
-          // or glances over its shoulder.
-          squash = Math.sin(phase * 2.4) * 0.016;
-          const blink = (t + own) % 3900;
-          const preen = (t + own * 3) % 12000;
-          const glance = (t + own * 7) % 9000;
-          if (since < 260) frameAt = WIZARD.stand;
-          else if (preen < 1500) frameAt = WIZARD.preen;
-          else if (glance < 900) frameAt = WIZARD.glance;
-          else if (blink < 140) frameAt = WIZARD.blink;
-          break;
-        }
-        case "crouch":
-          frameAt = WIZARD.crouch;
-          squash = -0.05;
-          break;
-        case "walk":
-          frameAt = WIZARD.walk + (Math.floor((walked.get(unit.id) ?? 0) / 0.7) % 8);
-          // Leans into the strut.
-          tilt = 0.05;
-          break;
-        case "aim": {
-          // The wing points along the aim and the head half follows it.
-          const up = Math.max(-75, Math.min(88, aimLift(unit, facing)));
-          frameAt = WIZARD.aim;
-          wingTo = up;
-          headTo = Math.max(-14, Math.min(20, up * 0.3));
-          squash = Math.sin(phase * 3) * 0.01;
-          if (charge && unit.id === shown.viewer_id) {
-            // Rears back, cocking the wing over its shoulder, and trembles more the
-            // harder it charges.
-            const power = chargePower(t) / 100;
-            wingTo = Math.min(130, up + power * 45);
-            headTo -= power * 6;
-            squash = -power * 0.06;
-            jitter = Math.sin(t / 24) * power * 1.3;
-            tilt = -power * 0.06;
-          }
-          break;
-        }
-        case "cast": {
-          // Flings the wing, then overbalances after it.
-          // The wing whips through to the way the spell left.
-          const el = animation ? t - animation.start - animation.cast.lead_ms : 0;
-          frameAt = el < 170 ? WIZARD.release : WIZARD.follow;
-          const path = animation?.cast.segments[0]?.path;
-          const k = path ? Math.min(3, path.length - 1) : 0;
-          wingTo = path && k > 0 ? Math.max(-75, Math.min(88, (Math.atan2(path[0][1] - path[k][1], Math.abs(path[k][0] - path[0][0])) * 180) / Math.PI)) : a.wing;
-          headTo = Math.max(-14, Math.min(20, wingTo * 0.3));
-          tilt = el < 170 ? 0.04 : 0.07;
-          break;
-        }
-        case "jump": {
-          frameAt = WIZARD.rise;
-          const going = activeMove(unit.id, t);
-          if (going?.move.kind === "jump") {
-            const path = going.move.path;
-            const step = going.local;
-            const i = Math.max(0, Math.min(path.length - 2, Math.floor(step)));
-            const vx = path[i + 1][0] - path[i][0];
-            const vy = path[i + 1][1] - path[i][1];
-            let top = path[0][1];
-            for (const q of path) top = Math.min(top, q[1]);
-            // A long jump is low and far: the flamingo flutters across it.
-            const long = Math.abs(path[path.length - 1][0] - path[0][0]) > (path[0][1] - top) * 2.2;
-            const left = path.length - 1 - step;
-            if (step < 1.2) frameAt = WIZARD.crouch;
-            else if (left < 2.5 && vy > 0) frameAt = WIZARD.fall;
-            else if (long) {
-              const flap = Math.floor(going.since / 85) % 2;
-              frameAt = flap ? WIZARD.flapDown : WIZARD.flapUp;
-              squash = flap ? -0.03 : 0.03;
-              if (frame % 9 === 0) burst(cx - facing * 12, feet - h * 0.45, "#f9a8d4", 1, 18);
-            } else frameAt = vy < -0.15 ? WIZARD.rise : vy > 0.15 ? WIZARD.fall : WIZARD.flapDown;
-            // Noses up on the way up and down on the way down.
-            tilt = Math.atan2(vy, Math.max(0.3, Math.abs(vx))) * 0.3;
-          }
-          break;
-        }
-        case "fly": {
-          // Taking flight: wings beat steadily, feathers drift off behind.
-          frameAt = Math.floor((t + own) / 115) % 2 ? WIZARD.flapDown : WIZARD.flapUp;
-          squash = frameAt === WIZARD.flapDown ? -0.03 : 0.03;
-          lift = frameAt === WIZARD.flapDown ? 1.5 : 0;
-          if (frame % 12 === 0) burst(cx - facing * 14, feet - h * 0.4, "#f9a8d4", 1, 16);
-          break;
-        }
-        case "drop": {
-          // Legs dangling on the way down, with the odd beat of the wings to slow it.
-          const since = activeMove(unit.id, t)?.since ?? 0;
-          const beating = flapping(since);
-          if (beating !== null) {
-            const flap = Math.floor(beating / 90) % 2;
-            frameAt = flap ? WIZARD.flapUp : WIZARD.flapDown;
-            squash = flap ? 0.03 : -0.03;
-            if (frame % 6 === 0) burst(cx - facing * 12, feet - h * 0.45, "#f9a8d4", 1, 18);
-          } else {
-            frameAt = WIZARD.fall;
-            squash = 0.06;
-          }
-          break;
-        }
-        case "land":
-          frameAt = WIZARD.land;
-          break;
-        case "spawn":
-          // Dropping into the arena, stretched by the fall.
-          frameAt = WIZARD.fall;
-          squash = 0.08;
-          break;
-        case "greet":
-          // Looks out at everyone, then turns to the duel.
-          frameAt = t - (spawnAt(unit.id) ?? t) < SPAWN_DROP_MS + 820 ? WIZARD.front : WIZARD.recover;
-          break;
-        case "hurt": {
-          const el = t - (hurtAt.get(unit.id) ?? t);
-          if (el < 320) {
-            frameAt = WIZARD.hurt;
-            jitter = Math.sin(t / 22) * 2.2 * (1 - el / 320);
-          } else {
-            frameAt = WIZARD.dizzy;
-            tilt = Math.sin(t / 110) * 0.12;
-          }
-          break;
-        }
-        case "tumble":
-          // Curled into a ball and rolling the way it was thrown.
-          frameAt = WIZARD.tumble;
-          spin = (t / 90) * facing;
-          break;
-        case "win": {
-          const beat = (t + own) / 380;
-          frameAt = Math.floor(beat) % 2 ? WIZARD.cheer : WIZARD.dance;
-          const hop = Math.abs(Math.sin(beat * Math.PI));
-          lift = hop * 5;
-          squash = (hop - 0.5) * 0.08;
-          break;
-        }
-      }
-
-      // The spring, stepped by this frame's time.
-      const dt = Math.min(frameDt, 40) / 1000;
-      a.v += (-340 * a.sq - 15 * a.v) * dt;
-      a.sq += a.v * dt;
-      a.tilt += (tilt - a.tilt) * (1 - Math.exp(-frameDt / 90));
-      const rigged = !!RIG[frameAt];
-      if (frameAt !== a.frame) {
-        // Walk frames follow each other; anything else blends from the frame before.
-        if (frameAt >= WIZARD.idle || a.frame >= WIZARD.idle) {
-          a.prev = a.frame;
-          a.swapAt = t;
-          if (RIG[a.prev] && a.shot) {
-            a.from ??= document.createElement("canvas");
-            a.from.width = WIZARD_W;
-            a.from.height = WIZARD_H;
-            a.from.getContext("2d")!.drawImage(a.shot, 0, 0);
-          }
-        }
-        // Coming from an unrigged frame, the wing starts where it is painted.
-        if (rigged && !RIG[a.frame]) {
-          a.wing = RIG[frameAt].wing.angle;
-          a.head = 0;
-        }
-        a.frame = frameAt;
-      }
-      // Quick enough to keep up with the pointer, slow enough to smooth its jitter.
-      const ease = 1 - Math.exp(-frameDt / 45);
-      a.wing += (wingTo - a.wing) * ease;
-      a.head += (headTo - a.head) * ease;
-      // Turning gives a little hop of the spring, and edge-on is never quite flat.
-      if (!a.face) a.face = facing;
-      if (Math.abs(a.face) === 1 && a.face !== facing) a.v += 0.6;
-      a.face += Math.max(-frameDt / 65, Math.min(frameDt / 65, facing - a.face));
-      const turnX = Math.sign(a.face || facing) * Math.max(0.3, Math.abs(a.face));
-      const sq = Math.max(-0.3, Math.min(0.3, a.sq + squash));
-      const sy = 1 + sq;
-      const sx = 1 - sq * 0.55;
-
-      // A soft shadow on the ground, smaller as the flamingo leaves it.
-      if (pose !== "jump" && pose !== "tumble" && pose !== "fly" && pose !== "spawn") {
-        ctx.fillStyle = "rgba(0,0,0,0.22)";
-        ctx.beginPath();
-        ctx.ellipse(cx, feet, Math.max(2, h * 0.16 * sx - lift * 0.4), 2, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.save();
-      ctx.translate(cx + jitter, feet - lift);
-      if (spin) {
-        // The ball sits low in its cell; it rolls about its own middle.
-        ctx.translate(0, -h * 0.25);
-        ctx.rotate(spin);
-        ctx.translate(0, h * 0.25);
-      } else if (a.tilt) {
-        ctx.translate(0, -h * 0.4);
-        ctx.rotate(a.tilt * facing);
-        ctx.translate(0, h * 0.4);
-      }
-      ctx.scale(turnX * sx, sy);
-      if (rigged) {
-        a.shot ??= Object.assign(document.createElement("canvas"), { width: WIZARD_W, height: WIZARD_H });
-        ctx.drawImage(poseRig(a.shot, sheet, frameAt, a.wing, a.head), -w / 2, -h, w, h);
-      } else ctx.drawImage(sheet, frameAt * WIZARD_W, 0, WIZARD_W, WIZARD_H, -w / 2, -h, w, h);
-      const blend = (t - a.swapAt) / BLEND_MS;
-      if (blend < 1 && a.prev !== frameAt) {
-        ctx.globalAlpha = 1 - blend;
-        if (RIG[a.prev] && a.from) ctx.drawImage(a.from, -w / 2, -h, w, h);
-        else ctx.drawImage(sheet, a.prev * WIZARD_W, 0, WIZARD_W, WIZARD_H, -w / 2, -h, w, h);
-        ctx.globalAlpha = 1;
-      }
-      ctx.restore();
-
-      // The wing tip swells with light while a throw charges.
-      if (pose === "aim" && charge && unit.id === shown.viewer_id) {
-        const power = chargePower(t) / 100;
-        const [fx, fy] = rigged ? rigTip(frameAt, a.wing) : (WINGTIP[frameAt] ?? WINGTIP[WIZARD.aim]);
-        const ox = cx + jitter + turnX * fx * h * sx;
-        const oy = feet - fy * h * sy;
-        const r = 4 + power * 10 + Math.sin(t / 60) * 1.2;
-        const glow = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
-        const tint = colorOf(charge.spell, "#facc15");
-        glow.addColorStop(0, "rgba(255,255,255,0.95)");
-        glow.addColorStop(0.35, tint);
-        glow.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(ox, oy, r, 0, Math.PI * 2);
-        ctx.fill();
-        if (frame % 4 === 0) burst(ox, oy, tint, 1, 14 + power * 30);
-      }
-    };
-
     const drawCrate = (crate: Crate, t: number) => {
       const img = art.crates;
       if (!ready(img)) return;
@@ -1180,25 +820,6 @@ const SpellArena = {
       }
     };
 
-    // Glowing rims the biggest blasts leave behind, cooling over a few seconds.
-    const drawScars = (t: number) => {
-      const s = scale();
-      for (const scar of scars) {
-        const k = 1 - (t - scar.born) / 5000;
-        if (k <= 0) continue;
-        ctx.strokeStyle = `rgba(251, 146, 60, ${k * 0.9})`;
-        ctx.lineWidth = 3 + 3 * k;
-        ctx.beginPath();
-        ctx.arc(scar.x * s, scar.y * s, scar.r * s, 0, Math.PI * 2);
-        ctx.stroke();
-        if (frame % 3 === 0 && Math.random() < k) {
-          const a = Math.random() * Math.PI * 2;
-          burst((scar.x + Math.cos(a) * scar.r) * s, (scar.y + Math.sin(a) * scar.r) * s, "#fb923c", 1, 20);
-        }
-      }
-      scars = scars.filter((scar) => t - scar.born < 5000);
-    };
-
     // How far a flying wizard leans, eased: forward into sideways flight, nose up when
     // climbing and down when diving. Velocity is in cells per millisecond.
     const velocity = new Map<string, [number, number]>();
@@ -1211,24 +832,6 @@ const SpellArena = {
       const lean = (leans.get(id) ?? 0) + (want - (leans.get(id) ?? 0)) * (1 - Math.exp(-dt / 120));
       leans.set(id, lean);
       return lean;
-    };
-
-    const drawFloaters = (dt: number) => {
-      floaters = floaters.filter((f) => (f.life -= dt) > 0);
-      ctx.textAlign = "center";
-      for (const f of floaters) {
-        const k = 1 - f.life / f.max;
-        const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.6 : 1.2 - Math.min(0.2, (k - 0.12) * 0.5);
-        ctx.globalAlpha = Math.min(1, (f.life / f.max) * 2.5);
-        ctx.font = `900 ${Math.round(f.size * pop)}px ui-sans-serif, system-ui`;
-        const y = f.y - k * 34;
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#111827";
-        ctx.strokeText(f.text, f.x, y);
-        ctx.fillStyle = f.color;
-        ctx.fillText(f.text, f.x, y);
-      }
-      ctx.globalAlpha = 1;
     };
 
     const drawLabels = (unit: Unit) => {
@@ -1292,231 +895,32 @@ const SpellArena = {
       const wizard = myWizard();
       const spell = spellDef();
       if (!shown || !wizard || !aim || !canCast() || !spell || spell.input === "instant") return;
-      const s = scale();
-      const color = spell.color;
-      const ox = (wizard.x + 0.5) * s;
-      const oy = (wizard.y - 2) * s;
-
-      if (spell.input === "place") {
-        const target = placeTarget();
-        if (!target) return;
-        const ok = target.inRange && !target.sinks;
-        ctx.save();
-        ctx.setLineDash([6, 6]);
-        ctx.lineDashOffset = -t / 40;
-        ctx.strokeStyle = "rgba(17,24,39,0.35)";
-        ctx.lineWidth = 2;
-        if (!spell.sky) {
-          ctx.beginPath();
-          ctx.arc(ox, (wizard.y - 1) * s, shown.physics.place_range * s, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.setLineDash([]);
-        const tint = ok ? color : "#ef4444";
-        ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t / 160);
-        ctx.fillStyle = tint;
-        ctx.strokeStyle = "#111827";
-        const px = target.x * s;
-        const py = target.y * s;
-        if (spell.effect === "slab") {
-          // The slab as it will hang: a rounded rock ledge like the painted platforms.
-          ctx.fillStyle = ok ? "#d6a27a" : tint;
-          ctx.lineWidth = Math.max(2, 0.35 * s);
-          ctx.beginPath();
-          ctx.roundRect(px - 7.5 * s, py - 0.6 * s, 15 * s, 2.2 * s, 1.1 * s);
-          ctx.fill();
-          ctx.stroke();
-        } else if (spell.effect === "meteors") {
-          // Five meteors drop straight down these columns: show each streak and the
-          // blast ring where it first meets ground.
-          for (const [i, dx] of [-12, -6, 0, 6, 12].entries()) {
-            const mx = (Math.max(2, Math.min(shown.width - 3, target.x)) + dx + 0.5) * s;
-            const land = dropTo(mx / s, 0) * s;
-            ctx.globalAlpha = 0.35;
-            ctx.setLineDash([4, 6]);
-            ctx.lineDashOffset = t / 25;
-            ctx.beginPath();
-            ctx.moveTo(mx, 0);
-            ctx.lineTo(mx, land);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.globalAlpha = 0.3 + 0.12 * Math.sin(t / 160 + i);
-            ctx.beginPath();
-            ctx.arc(mx, land, (spell.radius ?? 6) * s, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalAlpha = 0.4;
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-          sprite("meteors", px, py, 7 * s, Math.PI / 6);
-        } else if (spell.effect === "anvil") {
-          ctx.fillRect(px - 4 * s, 0, 8 * s, py);
-          ctx.globalAlpha = 1;
-          sprite("anvil", px, py - 4 * s, 9 * s);
-        } else if (spell.effect === "blink") {
-          // A ghost of the wizard where it will land.
-          const rest = dropTo(target.x, target.y);
-          ctx.setLineDash([3, 4]);
-          ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(px, rest * s);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.ellipse(px, (rest + 1) * s - 3.8 * s, 2.2 * s, 3.8 * s, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-          sprite("blink", px, (rest - 2.8) * s, 8 * s, t / 300);
-        }
-        ctx.restore();
-        if (!ok) {
-          ctx.font = "bold 12px ui-sans-serif, system-ui";
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#b91c1c";
-          ctx.fillText(target.inRange ? "Falls in the sea" : "Too far", px, py - 12);
-        }
-        return;
-      }
-
-      const rad = (aim.angle * Math.PI) / 180;
-      const dir = [Math.cos(rad), -Math.sin(rad)];
-
-      if (spell.input === "beam") {
-        // Beams fly straight, so a straight dashed sight line is honest.
-        ctx.save();
-        ctx.setLineDash([8, 6]);
-        ctx.lineDashOffset = -t / 30;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.globalAlpha = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        const reach = Math.min(spell.range ?? 45, 45);
-        ctx.lineTo(ox + dir[0] * reach * s, oy + dir[1] * reach * s);
-        ctx.stroke();
-        ctx.restore();
-      } else if (aimMode === "classic") {
-        // Worms Armageddon: a crosshair at a set distance, and while firing a fan of
-        // dots growing out along the aim, yellow to red. No arc: wind is on the meter only.
-        const cx = ox + dir[0] * CROSSHAIR * s;
-        const cy = oy + dir[1] * CROSSHAIR * s;
-        if (charge) {
-          const power = chargePower(t) / 100;
-          const reach = 1.5 + power * (CROSSHAIR - 1.5);
-          for (let d = 1.5; d <= reach; d += 0.9) {
-            const k = (d - 1.5) / (CROSSHAIR - 1.5);
-            ctx.fillStyle = `hsl(${55 - k * 55}, 95%, 52%)`;
-            ctx.beginPath();
-            ctx.arc(ox + dir[0] * d * s, oy + dir[1] * d * s, (0.35 + k * 0.9) * s, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        ctx.save();
-        ctx.strokeStyle = "#b91c1c";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 0.9 * s, 0, Math.PI * 2);
-        for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          ctx.moveTo(cx + ax * 0.5 * s, cy + ay * 0.5 * s);
-          ctx.lineTo(cx + ax * 1.6 * s, cy + ay * 1.6 * s);
-        }
-        ctx.stroke();
-        ctx.restore();
-      } else if (charge?.pull || (aimMode === "drag" && !charge)) {
-        // Slingshot: the band from where the press began to the pointer, and the arc the
-        // throw will fly at exactly this pull's power, wind included, until it meets
-        // something. Nothing changes until the pull does, so what you see is what flies.
-        const pull = charge?.pull;
-        if (pull) {
-          const [ax, ay] = toCells({ clientX: pull.x0, clientY: pull.y0 });
-          const [bx, by] = toCells({ clientX: pull.x, clientY: pull.y });
-          ctx.save();
-          ctx.strokeStyle = "rgba(17,24,39,0.45)";
-          ctx.lineWidth = 2;
-          ctx.setLineDash([5, 5]);
-          ctx.beginPath();
-          ctx.moveTo(ax * s, ay * s);
-          ctx.lineTo(bx * s, by * s);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = "white";
-          ctx.beginPath();
-          ctx.arc(ax * s, ay * s, 4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        }
-        const live = !!pull && Math.hypot(pull.x - pull.x0, pull.y - pull.y0) >= PULL_DEAD;
-        if (live) {
-          const power = chargePower(t);
-          const path = previewPath(power, 90);
-          const dots = path.filter((_, i) => i % 2 === 1);
-          ctx.fillStyle = `hsl(${120 - power * 1.2}, 90%, 50%)`;
-          ctx.strokeStyle = "rgba(17,24,39,0.55)";
-          ctx.lineWidth = 1;
-          dots.forEach(([x, y], i) => {
-            ctx.globalAlpha = Math.max(0.35, 1 - i / (dots.length * 1.4));
-            ctx.beginPath();
-            ctx.arc(x * s, y * s, 2.8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          });
-          ctx.globalAlpha = 1;
-          // The power, at the end of the band, as a number you can repeat next turn.
-          const [bx, by] = toCells({ clientX: pull!.x, clientY: pull!.y });
-          const label = power >= 100 ? "MAX" : `${Math.round(power)}%`;
-          ctx.font = "bold 12px ui-sans-serif, system-ui";
-          ctx.textAlign = "center";
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = "white";
-          ctx.strokeText(label, bx * s, by * s + 20);
-          ctx.fillStyle = "#111827";
-          ctx.fillText(label, bx * s, by * s + 20);
-        }
-      } else {
-        // The start of the real arc, wind included: longer while charging, never the landing spot.
-        const power = charge ? chargePower(t) : 45;
-        // Every third physics step, so the dots spread out along the arc.
-        const dots = previewPath(power, charge ? 24 : 15).filter((_, i) => i % 3 === 2);
-        dots.forEach(([x, y], i) => {
-          ctx.globalAlpha = (1 - i / (dots.length + 2)) * (charge ? 1 : 0.6);
-          ctx.fillStyle = charge ? `hsl(${120 - power * 1.2}, 90%, 50%)` : color;
-          ctx.strokeStyle = "rgba(17,24,39,0.5)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.arc(x * s, y * s, i === 0 ? 3.5 : 3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        });
-        ctx.globalAlpha = 1;
-      }
-
-      // The banner meter shows power; the arc dots above take its colour. Full power
-      // waits for the release rather than firing itself.
-      // Just under the feet, for the first few throws only; the banner says it too.
-      if (spell.input === "charge" && throwsSeen < 3) {
-        const text =
-          aimMode === "classic"
-            ? charge
-              ? "let go to fire · fires itself when full"
-              : "↑ ↓ aim · hold Space or the mouse to fire"
-            : aimMode === "drag" && !(charge && !charge.pull)
-            ? charge
-              ? "pull further for more power · let go to throw"
-              : "press and drag back to aim"
-            : charge
-              ? "let go to throw · right-click cancels"
-              : "hold to charge";
-        const y = (wizard.y + 1) * s + 14 + Math.sin(t / 200);
-        ctx.font = "bold 11px ui-sans-serif, system-ui";
-        ctx.textAlign = "center";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "white";
-        ctx.strokeText(text, ox, y);
-        ctx.fillStyle = "#111827";
-        ctx.fillText(text, ox, y);
-      }
+      const pull = charge?.pull;
+      drawSight(
+        ctx,
+        {
+          cell: scale(),
+          wizard,
+          spell,
+          angle: aim.angle,
+          mode: aimMode,
+          charging: !!charge,
+          power: charge ? chargePower(t) : 0,
+          pull: pull && {
+            from: toCells({ clientX: pull.x0, clientY: pull.y0 }),
+            to: toCells({ clientX: pull.x, clientY: pull.y }),
+            live: Math.hypot(pull.x - pull.x0, pull.y - pull.y0) >= PULL_DEAD,
+          },
+          target: spell.input === "place" ? placeTarget() : null,
+          placeRange: shown.physics.place_range,
+          width: shown.width,
+          dropTo,
+          arc: previewPath,
+          sprite,
+          teach: throwsSeen < 3,
+        },
+        t,
+      );
     };
 
     const drawTurnMarker = (t: number) => {
@@ -1543,15 +947,6 @@ const SpellArena = {
       ctx.stroke();
     };
 
-    const burst = (x: number, y: number, color: string, count: number, power: number) => {
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const v = Math.random() * power;
-        const max = 400 + Math.random() * 500;
-        particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.3, life: max, max, color, size: 2 + Math.random() * 3 });
-      }
-    };
-
     // A flamingo gone from one cell and there at another: a flash at each, and the sound.
     const blinkFlash = (from: [number, number] | undefined, [x, y]: [number, number]) => {
       const s = scale();
@@ -1560,11 +955,6 @@ const SpellArena = {
       if (from) burst((from[0] + 0.5) * s, (from[1] - 1) * s, color, 30, 90);
       burst((x + 0.5) * s, (y - 1) * s, color, 40, 120);
       burst((x + 0.5) * s, (y - 1) * s, "#fff", 16, 60);
-    };
-
-    const shake = (power: number, ms: number) => {
-      shakePower = Math.max(shakePower, power);
-      shakeUntil = Math.max(shakeUntil, performance.now() + ms);
     };
 
     // One step of the simulation as played, and the step the timeline on screen has reached.
@@ -1667,138 +1057,11 @@ const SpellArena = {
     // A blast lands, all on the same frame: the fireball and ring flash out, the crater
     // opens with a scorched rim, chunks of the land and smoke fly, and the view punches in.
     const impact = (x: number, y: number, radius: number, color: string) => {
-      const s = scale();
-      rings.push({ x: x * s, y: y * s, r: (radius + 2) * s * 1.5, born: performance.now(), color });
-      booms.push({ x: x * s, y: y * s, size: (radius + 3) * s * 2.6, born: performance.now(), flip: Math.random() < 0.5 ? -1 : 1 });
-      kick(Math.min(0.09, 0.015 + radius * 0.006));
       const pal = palette();
-      const land = [...pal.grass.slice(0, 2), ...pal.soil, ...pal.rock.slice(0, 2)];
-      // Clods of the land itself, a cell or two across, thrown out of the hole. They
-      // bounce where they come down and lie there a moment, so the ground visibly went somewhere.
-      for (let i = 0; i < 6 + radius * 2; i++) {
-        const a = -Math.PI * (0.08 + Math.random() * 0.84);
-        const v = 70 + Math.random() * (80 + radius * 20);
-        const [r, g, b] = land[i % land.length];
-        const max = 1800 + Math.random() * 1200;
-        const size = s * (i % 3 === 0 ? 1.4 + Math.random() * 1.2 : 0.6 + Math.random() * 0.7);
-        const shape = Array.from({ length: 6 }, () => 0.7 + Math.random() * 0.45);
-        particles.push({ x: x * s, y: y * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: max, max, color: `rgb(${r},${g},${b})`, size, chunk: true, shape, bounces: 0 });
-      }
-      const wind = shown?.wind ?? 0;
-      for (let i = 0; i < 4 + radius; i++) {
-        const max = 1600 + Math.random() * 1400;
-        smokes.push({
-          x: x * s + (Math.random() - 0.5) * radius * s,
-          y: y * s - Math.random() * radius * s * 0.6,
-          r: 4 + Math.random() * radius * 1.4,
-          vx: wind * 4 + (Math.random() - 0.5) * 10,
-          vy: -10 - Math.random() * 12,
-          life: max,
-          max,
-        });
-      }
+      blast(x, y, radius, color, [...pal.grass.slice(0, 2), ...pal.soil, ...pal.rock.slice(0, 2)], shown?.wind ?? 0);
       scorches.push({ x, y, r: radius });
       if (scorches.length > 80) scorches = scorches.slice(-80);
       carve(x, y, radius);
-    };
-
-    // The painted explosion plays through its frames: a flash, the fireball swelling to
-    // its peak, then breaking up into smoke that drifts off. The frames are very different
-    // drawings 85 ms apart, so each one is mixed into the next on a scratch canvas (added
-    // together, weighted, so the blend stays solid where both are) while the cloud keeps
-    // swelling: one motion instead of a cut every frame.
-    const BOOM_MS = 85;
-    let boomMix: HTMLCanvasElement | null = null;
-    const drawBooms = (now: number) => {
-      booms = booms.filter((b) => now - b.born < BOOM_MS * BOOM_FRAMES);
-      const img = art.boom;
-      if (!ready(img)) return;
-      boomMix ??= Object.assign(document.createElement("canvas"), { width: BOOM_CELL, height: BOOM_CELL });
-      const mix = boomMix.getContext("2d")!;
-      for (const b of booms) {
-        const age = Math.max(0, now - b.born);
-        const at = age / BOOM_MS;
-        const n = Math.min(BOOM_FRAMES - 1, Math.floor(at));
-        const f = n + 1 < BOOM_FRAMES ? at - n : 0;
-        const grow = 0.7 + (1 - (1 - Math.min(1, age / (BOOM_MS * 3))) ** 3) * 0.42 + (0.1 * at) / BOOM_FRAMES;
-        const size = b.size * grow;
-        const fade = at >= 5 ? Math.max(0, 1 - (age - BOOM_MS * 5) / (BOOM_MS * 3)) : 1;
-        mix.globalCompositeOperation = "copy";
-        mix.globalAlpha = 1 - f;
-        mix.drawImage(img, n * BOOM_CELL, 0, BOOM_CELL, BOOM_CELL, 0, 0, BOOM_CELL, BOOM_CELL);
-        if (f > 0) {
-          mix.globalCompositeOperation = "lighter";
-          mix.globalAlpha = f;
-          mix.drawImage(img, (n + 1) * BOOM_CELL, 0, BOOM_CELL, BOOM_CELL, 0, 0, BOOM_CELL, BOOM_CELL);
-        }
-        ctx.save();
-        ctx.translate(b.x, b.y - size * 0.12 * (at / BOOM_FRAMES));
-        ctx.scale(b.flip, 1);
-        ctx.globalAlpha = fade;
-        ctx.drawImage(boomMix, -size / 2, -size / 2, size, size);
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    const drawRings = (now: number) => {
-      rings = rings.filter((ring) => now - ring.born < 320);
-      for (const ring of rings) {
-        const k = Math.max(0, (now - ring.born) / 320);
-        if (k === 0 && now < ring.born) {
-          // The frozen beat: a white-hot core where the blast is about to go off.
-          ctx.fillStyle = "rgba(255,255,255,0.9)";
-          ctx.beginPath();
-          ctx.arc(ring.x, ring.y, ring.r * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-          continue;
-        }
-        // A fireball that swells and burns out, when the painted explosion isn't loaded.
-        if (k < 0.65 && !ready(art.boom)) {
-          const f = k / 0.65;
-          const fr = ring.r * (0.55 + f * 0.55);
-          const g = ctx.createRadialGradient(ring.x, ring.y, 0, ring.x, ring.y, fr);
-          g.addColorStop(0, "#fffbeb");
-          g.addColorStop(0.3, "#fde047");
-          g.addColorStop(0.65, "#f97316");
-          g.addColorStop(1, "rgba(234,88,12,0)");
-          ctx.globalAlpha = 1 - f * f;
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(ring.x, ring.y, fr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1 - k;
-        ctx.fillStyle = "rgba(255,255,255,0.35)";
-        ctx.beginPath();
-        ctx.arc(ring.x, ring.y, ring.r * (0.3 + k * 0.7), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = 4 * (1 - k) + 1;
-        ctx.stroke();
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ring.x, ring.y, ring.r * (0.2 + k * 0.85), 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    const drawSmoke = (dt: number) => {
-      smokes = smokes.filter((m) => (m.life -= dt) > 0);
-      for (const m of smokes) {
-        const k = 1 - m.life / m.max;
-        m.x += m.vx * (dt / 1000);
-        m.y += m.vy * (dt / 1000);
-        m.vy *= 0.995;
-        ctx.globalAlpha = 0.45 * (1 - k) * Math.min(1, k * 8);
-        ctx.fillStyle = k < 0.15 ? "#78716c" : "#a8a29e";
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r * (1 + k * 1.8), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
     };
 
     // How each spell looks in flight: its painted sprite, turned the way it flies (or
@@ -1917,8 +1180,8 @@ const SpellArena = {
       if (segment.spell === "hook") {
         const [ex, ey] = segment.path[segment.path.length - 1];
         burst(ex * s, ey * s, "#fff", 18, 120);
-        rings.push({ x: ex * s, y: ey * s, r: 20, born: performance.now(), color });
-        floaters.push({ x: ex * s, y: (ey - 4) * s, text: "CAN'T RESIST!", color: "#fde047", size: 22, life: 900, max: 900 });
+        ring(ex * s, ey * s, 20, performance.now(), color);
+        float(ex * s, (ey - 4) * s, "CAN'T RESIST!", "#fde047", 22, 900);
         kick(0.04);
         shake(5, 200);
         return;
@@ -1973,7 +1236,7 @@ const SpellArena = {
             burst(x * s, y * s, "#fde047", 90, 300);
             burst(x * s, y * s, color, 70, 260);
             shake(16, 1000);
-            scars.push({ x, y, r: segment.radius + 1, born: now });
+            scar(x, y, segment.radius + 1, now);
             carve(x, y, segment.radius);
           } else if (segment.hit && segment.radius > 0) {
             impact(x, y, segment.radius, color);
@@ -2045,55 +1308,6 @@ const SpellArena = {
         if (next) show(next);
         while (!animation && backlog.length) receive(backlog.shift()!);
       }
-    };
-
-    const drawParticles = (dt: number) => {
-      particles = particles.filter((p) => (p.life -= dt) > 0);
-      const s = scale();
-      for (const p of particles) {
-        const resting = p.chunk && (p.bounces ?? 0) >= 3;
-        if (!resting) {
-          p.vy += (p.chunk ? 420 : 220) * (dt / 1000);
-          p.x += p.vx * (dt / 1000);
-          p.y += p.vy * (dt / 1000);
-          // Clods tumble with their sideways speed, so they stop turning as they settle.
-          p.rot = (p.rot ?? 0) + (p.vx * dt) / 3000;
-        }
-        // A clod that comes down on land bounces, loses most of its speed, and settles.
-        // Not in its first moments: the hole it flew out of may not be carved yet.
-        if (p.chunk && !resting && p.vy > 0 && p.max - p.life > 150) {
-          const foot = p.y + p.size * 0.4;
-          if (solidAt(Math.floor(p.x / s), Math.floor(foot / s))) {
-            p.y -= p.vy * (dt / 1000);
-            p.vy = -p.vy * 0.32;
-            p.vx *= 0.5;
-            p.bounces = Math.abs(p.vy) < 25 ? 3 : (p.bounces ?? 0) + 1;
-          }
-        }
-        // Clods stay solid until their last half second; sparks fade all along.
-        ctx.globalAlpha = p.chunk ? Math.min(1, p.life / 500) : Math.max(0, p.life / p.max);
-        ctx.fillStyle = p.color;
-        if (p.chunk) {
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot ?? 0);
-          const shape = p.shape ?? [1, 1, 1, 1, 1, 1];
-          ctx.beginPath();
-          shape.forEach((k, i) => {
-            const a = (i / shape.length) * Math.PI * 2;
-            ctx.lineTo(Math.cos(a) * k * p.size * 0.5, Math.sin(a) * k * p.size * 0.5);
-          });
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = "#1c1917";
-          ctx.lineWidth = Math.max(1, p.size * 0.14);
-          ctx.stroke();
-          ctx.restore();
-        } else {
-          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-        }
-      }
-      ctx.globalAlpha = 1;
     };
 
     // What the camera should look at: the flying spell, then whoever got knocked,
@@ -2644,20 +1858,12 @@ const SpellArena = {
       // The server has had long enough to confirm the last step; its word stands.
       if (predicted && now - predicted.at > 600) predicted = null;
       const dt = Math.min(64, now - lastTime);
-      frameDt = dt;
       lastTime = now;
 
       ctx.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
       ctx.save();
-      if (now < shakeUntil) {
-        const k = Math.min(1, (shakeUntil - now) / 450);
-        const amp = shakePower * k * k * 0.75;
-        // Slow enough (4 to 7 shakes a second) that 60 frames a second still show it as
-        // a shake rather than the view jumping about.
-        ctx.translate((Math.sin(now / 42) + Math.sin(now / 29) * 0.6) * amp, (Math.cos(now / 37) + Math.sin(now / 23) * 0.6) * amp);
-      } else {
-        shakePower = 0;
-      }
+      const jolt = shakeOffset(now);
+      if (jolt) ctx.translate(jolt[0], jolt[1]);
 
       // The camera moves first so the backdrop follows this frame's view, not the last.
       moveCamera(now, dt);
@@ -2712,7 +1918,7 @@ const SpellArena = {
           return { ...u, ...to };
         }).filter((u) => !unspawned(u.id, now));
 
-        drawScars(now);
+        drawScars(now, frame);
         drawRunes(now);
         for (const crate of shown.crates) drawCrate(crate, now);
 
@@ -2745,7 +1951,25 @@ const SpellArena = {
             ctx.rotate(leanOf(unit.id, faces, dt));
             ctx.translate(-px, -py);
           }
-          drawWizard(unit, now, faces, poseOf(unit, now, moving.has(unit.id), going?.move.kind === "knock"));
+          const mine = unit.id === shown.viewer_id;
+          flamingos.draw(
+            unit,
+            now,
+            faces,
+            poseOf(unit, now, moving.has(unit.id), going?.move.kind === "knock"),
+            {
+              color: shown.players[unit.id]?.color ?? "#9ca3af",
+              walked: walked.get(unit.id) ?? 0,
+              aimLift: aimLift(unit, faces),
+              charging: mine && charge ? { power: chargePower(now) / 100, tint: colorOf(charge.spell, "#facc15") } : null,
+              cast: animation ? { elapsed: now - animation.start - animation.cast.lead_ms, path: animation.cast.segments[0]?.path } : null,
+              move: going ? { kind: going.move.kind, path: going.move.path, local: going.local, since: going.since } : null,
+              beating: flapping(going?.since ?? 0),
+              fronting: now - (spawnAt(unit.id) ?? now) < SPAWN_DROP_MS + 820,
+              hurtFor: now - (hurtAt.get(unit.id) ?? now),
+            },
+            { frame, dt },
+          );
           if (flying) ctx.restore();
         }
         drawWater(now);
@@ -2782,10 +2006,11 @@ const SpellArena = {
     const toCells = (event: { clientX: number; clientY: number }) => {
       const rect = canvas.getBoundingClientRect();
       const s = scale();
-      return [
+      const at: Point = [
         (((event.clientX - rect.left) / rect.width) * W) / (s * zoom) + cam.x,
         (((event.clientY - rect.top) / rect.height) * H) / (s * zoom) + cam.y,
       ];
+      return at;
     };
 
     // A pull's power is its length against a full pull; a held charge's is its time.
