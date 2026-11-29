@@ -8,7 +8,7 @@ defmodule Flamingo.GameModes.Spellslingers.Fx do
   (see `Timeline`), so a hit records the moment clients should show it.
   """
 
-  alias Flamingo.GameModes.Spellslingers.Units
+  alias Flamingo.GameModes.Spellslingers.{Terrain, Units}
 
   defstruct [
     :state,
@@ -16,6 +16,7 @@ defmodule Flamingo.GameModes.Spellslingers.Fx do
     segments: [],
     auras: [],
     hits: [],
+    digs: [],
     impulses: %{},
     shake: false
   ]
@@ -50,6 +51,16 @@ defmodule Flamingo.GameModes.Spellslingers.Fx do
       {%{id: hit.id, at: hit.at, hp: hp}, Map.put(health, hit.id, hp)}
     end)
     |> elem(0)
+  end
+
+  def dig(fx, digs) do
+    state = Terrain.carve(fx.state, Enum.flat_map(digs, &elem(&1, 1)))
+
+    events =
+      for {at, circles} <- digs,
+          do: %{kind: "dig", at: at, circles: Enum.map(circles, &Tuple.to_list/1)}
+
+    %{fx | state: state, digs: Enum.reverse(events) ++ fx.digs}
   end
 
   @doc "Adds a velocity to the knockback a unit will take."

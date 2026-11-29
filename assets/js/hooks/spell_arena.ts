@@ -845,6 +845,7 @@ const SpellArena = {
         const [x, y] = (unit && drawn.get(unit.id)) ?? [unit?.x ?? 0, unit?.y ?? 0];
         if (e.kind === "crate") crates = crates.filter((c) => c.id !== e.crate);
         if (e.kind === "tide" && e.level !== undefined) water = e.level;
+        for (const [cx, cy, r] of e.circles ?? []) carve(cx, cy, r);
         if (!unit || e.hp === undefined) continue;
         const delta = e.hp - unit.hp;
         units = units.map((u) => (u.id === unit.id ? { ...u, hp: e.hp!, dead: u.dead || e.kind === "ko" } : u));

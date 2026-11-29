@@ -5,7 +5,7 @@ export type Segment = { path: Point[]; start: number; spell: string; radius: num
 // One thing a timeline does at a moment: `at` is its step, `ms` when it plays after the
 // timeline starts. Each that changes a unit carries the health it leaves.
 export type TimelineEvent = {
-  kind: "hit" | "land" | "ko" | "crate" | "tide" | "sudden";
+  kind: "hit" | "land" | "ko" | "crate" | "tide" | "sudden" | "dig";
   at: number;
   ms: number;
   id?: string | null;
@@ -13,6 +13,7 @@ export type TimelineEvent = {
   sea?: boolean;
   crate?: string;
   level?: number;
+  circles?: [number, number, number][];
 };
 
 // A unit moving along a path (unit cells) from step `start`.

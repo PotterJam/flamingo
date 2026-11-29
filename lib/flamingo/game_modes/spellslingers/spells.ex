@@ -27,6 +27,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     flight =
       Enum.map(segments, &(&1.start + length(&1.path)))
       |> Enum.concat(Enum.map(fx.hits, &(&1.at + 1)))
+      |> Enum.concat(Enum.map(fx.digs, &(&1.at + 1)))
       |> Enum.max(fn -> 0 end)
 
     hits = for hit <- Fx.reveal(fx, state), do: Map.put(hit, :kind, "hit")
@@ -38,7 +39,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
           t
           | segments: Enum.map(segments, &%{&1 | path: Timeline.round_path(&1.path)}),
             # Events are kept newest first until the timeline closes.
-            events: Enum.reverse(hits) ++ t.events,
+            events: Enum.reverse(hits) ++ fx.digs ++ t.events,
             auras: Enum.reverse(fx.auras),
             shake: fx.shake,
             flight_steps: flight
@@ -238,7 +239,10 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
       end)
       |> Enum.reverse()
 
-    fx = %{fx | state: Terrain.carve(fx.state, Enum.map(points, fn {x, y} -> {x, y, 2.6} end))}
+    fx =
+      points
+      |> Enum.with_index(fn {x, y}, i -> {div(i, 2) + 1, [{x, y, 2.6}]} end)
+      |> then(&Fx.dig(fx, &1))
 
     # The drawn path keeps every other point, so the point the tunnel first
     # reaches a unit at, halved, is the step it passes through them.
@@ -343,7 +347,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
         {%{state | rng: rng}, [{x + 0.5, y + 1.5, 3} | pits]}
       end)
 
-    fx = %{fx | state: Terrain.carve(state, pits), shake: true}
+    fx = Fx.dig(%{fx | state: state, shake: true}, [{state.clock, pits}])
 
     fx.state
     |> Units.living()

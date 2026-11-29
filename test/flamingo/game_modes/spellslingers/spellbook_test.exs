@@ -1,7 +1,7 @@
 defmodule Flamingo.GameModes.Spellslingers.SpellbookTest do
   use ExUnit.Case, async: true
 
-  alias Flamingo.GameModes.Spellslingers.{Catalog, Recipe, Sandbox, Spellbook}
+  alias Flamingo.GameModes.Spellslingers.{Catalog, Recipe, Sandbox, Spellbook, Terrain}
   alias FlamingoWeb.GameModes.Spellslingers.Workshop.SpellDraft
 
   @tag :tmp_dir
@@ -82,6 +82,27 @@ defmodule Flamingo.GameModes.Spellslingers.SpellbookTest do
 
       assert solid_cells(after_cast) < solid_cells(state)
       assert after_cast.units[dummy.id].hp == dummy.hp
+    end
+
+    test "digging opens the land step by step as the spell gets there", %{state: state} do
+      drill =
+        Spellbook.build(%{
+          id: "test",
+          name: "Test",
+          effect: :recipe,
+          color: "#000",
+          sprite: 0,
+          recipe: %{drill: 20, impact: [%{part: :tunnel, length: 20}]}
+        })
+
+      for spell <- [Catalog.spell("tunnel"), drill] do
+        after_cast = Sandbox.cast(state, spell, -30, 70)
+        digs = Enum.filter(after_cast.timeline.events, &(&1.kind == "dig"))
+        circles = for dig <- digs, [x, y, r] <- dig.circles, do: {x, y, r}
+
+        assert Terrain.carve(state, circles).terrain == after_cast.terrain
+        assert length(Enum.uniq_by(digs, & &1.at)) > 5
+      end
     end
 
     test "a placed build adds land", %{state: state, you: you} do

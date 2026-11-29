@@ -171,10 +171,15 @@ defmodule Flamingo.GameModes.Spellslingers.Recipe do
         {fx, {x, y}}
 
       _ ->
-        state = Terrain.carve(fx.state, Enum.map(points, fn {px, py} -> {px, py, 2.2} end))
-        fx = %{fx | state: Units.unbury_all(state)}
+        start = fx.state.clock
+
+        digs =
+          Enum.with_index(points, fn {px, py}, i -> {start + div(i, 3) + 1, [{px, py, 2.2}]} end)
+
+        fx = Fx.dig(fx, digs)
+        fx = %{fx | state: Units.unbury_all(fx.state)}
         path = [{x, y} | Enum.take_every(points, 3)]
-        fx = Spells.add_segment(fx, path, fx.state.clock, spell.id, 0, true)
+        fx = Spells.add_segment(fx, path, start, spell.id, 0, true)
         {fx, List.last(points)}
     end
   end
@@ -190,12 +195,16 @@ defmodule Flamingo.GameModes.Spellslingers.Recipe do
     Physics.explode(fx, actor, pos, p.radius, p.damage, p.knock)
   end
 
-  defp run_part(fx, _actor, _spell, %{part: :crater} = p, {x, y}, _dir),
-    do: %{fx | state: fx.state |> Terrain.carve([{x, y, p.size}]) |> Units.unbury_all()}
+  defp run_part(fx, _actor, _spell, %{part: :crater} = p, {x, y}, _dir) do
+    fx = Fx.dig(fx, [{fx.state.clock, [{x, y, p.size}]}])
+    %{fx | state: Units.unbury_all(fx.state)}
+  end
 
   defp run_part(fx, _actor, _spell, %{part: :tunnel} = p, {x, y}, {dx, dy}) do
-    circles = for i <- 0..p.length, do: {x + dx * i, y + dy * i, p.size * 1.0}
-    %{fx | state: fx.state |> Terrain.carve(circles) |> Units.unbury_all()}
+    start = fx.state.clock
+    digs = for i <- 0..p.length, do: {start + div(i, 2), [{x + dx * i, y + dy * i, p.size * 1.0}]}
+    fx = Fx.dig(fx, digs)
+    %{fx | state: Units.unbury_all(fx.state)}
   end
 
   defp run_part(fx, _actor, _spell, %{part: :build} = p, {x, y}, _dir) do
