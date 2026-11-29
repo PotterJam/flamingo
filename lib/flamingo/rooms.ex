@@ -56,6 +56,9 @@ defmodule Flamingo.Rooms do
 
   def update_lobby(room_id, mode, draft), do: RoomServer.update_lobby(room_id, mode, draft)
 
+  def start_mode_vote(room_id), do: RoomServer.start_mode_vote(room_id)
+  def vote_mode(room_id, mode), do: RoomServer.vote_mode(room_id, mode)
+
   def select_word(room_id, word) do
     RoomServer.select_word(room_id, word)
   end

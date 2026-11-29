@@ -107,6 +107,15 @@ defmodule Flamingo.RoomServerTest do
 
   defp leave_as(room_id, token), do: as_player(token, fn -> Rooms.leave(room_id) end)
 
+  defp start_mode_vote_as(room_id, token),
+    do: as_player(token, fn -> Rooms.start_mode_vote(room_id) end)
+
+  defp vote_mode_as(room_id, token, mode),
+    do: as_player(token, fn -> Rooms.vote_mode(room_id, mode) end)
+
+  defp end_mode_vote(room_id),
+    do: send(room_pid(room_id), {:mode_vote_end, runtime_state(room_id).mode_vote.ref})
+
   defp start_connection(room_id, resume_token) do
     parent = self()
     child_id = make_ref()
@@ -360,6 +369,65 @@ defmodule Flamingo.RoomServerTest do
 
     assert {:error, :invalid_round_count} =
              start_game_as(room_id, Map.fetch!(resume_tokens, p1), %{round_count: 6})
+  end
+
+  test "a mode vote picks the most voted mode among players still in the room", %{
+    room_id: room_id
+  } do
+    [host, bob, cara, drew, eve] =
+      for name <- ~w(Alice Bob Cara Drew Eve) do
+        {:ok, token, _} = join_connected(room_id, name)
+        token
+      end
+
+    assert {:error, :not_host} = start_mode_vote_as(room_id, bob)
+    assert {:error, :no_vote} = vote_mode_as(room_id, bob, :telephone)
+    assert :ok = start_mode_vote_as(room_id, host)
+    assert {:error, :vote_in_progress} = start_mode_vote_as(room_id, host)
+    assert {:error, :vote_in_progress} = start_game_as(room_id, host, %{})
+
+    for {token, mode} <- [
+          {host, :telephone},
+          {bob, :classic},
+          {cara, :classic},
+          {drew, :classic},
+          {drew, :telephone},
+          {eve, :classic}
+        ],
+        do: :ok = vote_mode_as(room_id, token, mode)
+
+    :ok = leave_as(room_id, cara)
+    :ok = leave_as(room_id, eve)
+
+    assert {:ok, %{mode_vote: %{tally: %{telephone: 2, classic: 1}, ballot: :telephone}}} =
+             snapshot_as(room_id, drew)
+
+    end_mode_vote(room_id)
+    assert {:ok, %{game_mode: :telephone, mode_vote: nil}} = snapshot_as(room_id, bob)
+  end
+
+  test "a mode vote keeps the mode when nobody votes and breaks ties at random", %{
+    room_id: room_id
+  } do
+    {:ok, host, _} = join_connected(room_id, "Alice")
+    {:ok, bob, _} = join_connected(room_id, "Bob")
+    :ok = as_player(host, fn -> Rooms.update_lobby(room_id, :teams, %{}) end)
+
+    :ok = start_mode_vote_as(room_id, host)
+    end_mode_vote(room_id)
+    assert {:ok, %{game_mode: :teams}} = snapshot_as(room_id, bob)
+
+    winners =
+      for _ <- 1..20, into: MapSet.new() do
+        :ok = start_mode_vote_as(room_id, host)
+        :ok = vote_mode_as(room_id, host, :classic)
+        :ok = vote_mode_as(room_id, bob, :telephone)
+        end_mode_vote(room_id)
+        {:ok, snapshot} = snapshot_as(room_id, bob)
+        snapshot.game_mode
+      end
+
+    assert MapSet.new([:classic, :telephone]) == winners
   end
 
   test "rejected shared settings leave the lobby ready for a valid start", %{room_id: room_id} do

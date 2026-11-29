@@ -7,6 +7,7 @@ defmodule Flamingo.RoomServer do
 
   @disconnect_grace_ms 60_000
   @idle_shutdown_ms 5 * 60_000
+  @mode_vote_ms 20_000
 
   defstruct [
     :room_id,
@@ -22,6 +23,7 @@ defmodule Flamingo.RoomServer do
     # layer's mode list; the room only keeps them for every viewer to see.
     game_mode: nil,
     settings_draft: %{},
+    mode_vote: nil,
     # Everyone who held a seat during the current game, including leavers, for its record.
     game_seats: %{},
     lifecycle: :lobby,
@@ -47,6 +49,9 @@ defmodule Flamingo.RoomServer do
 
   def update_lobby(id, mode, draft),
     do: call(id, {:update_lobby, self(), mode, draft}, {:error, :not_found})
+
+  def start_mode_vote(id), do: call(id, {:start_mode_vote, self()}, {:error, :not_found})
+  def vote_mode(id, mode), do: call(id, {:vote_mode, self(), mode}, {:error, :not_found})
 
   def return_to_lobby(id), do: call(id, {:return_to_lobby, self()}, {:error, :not_found})
   def select_word(id, word), do: GenServer.call(via(id), {:select_word, self(), word})
@@ -180,6 +185,39 @@ defmodule Flamingo.RoomServer do
     end
   end
 
+  def handle_call({:start_mode_vote, pid}, _, state) do
+    actor = player_id(state, pid)
+
+    cond do
+      is_nil(actor) ->
+        {:reply, {:error, :not_found}, state}
+
+      actor != state.members.host_id ->
+        {:reply, {:error, :not_host}, state}
+
+      state.lifecycle != :lobby ->
+        {:reply, {:error, :game_in_progress}, state}
+
+      state.mode_vote ->
+        {:reply, {:error, :vote_in_progress}, state}
+
+      true ->
+        ref = make_ref()
+        Process.send_after(self(), {:mode_vote_end, ref}, @mode_vote_ms)
+        ends_at = DateTime.add(DateTime.utc_now(), @mode_vote_ms, :millisecond)
+        vote = %{ref: ref, ends_at: ends_at, ballots: %{}}
+        {:reply, :ok, commit(%{state | mode_vote: vote})}
+    end
+  end
+
+  def handle_call({:vote_mode, pid, mode}, _, state) do
+    case {player_id(state, pid), state.mode_vote} do
+      {nil, _} -> {:reply, {:error, :not_found}, state}
+      {_, nil} -> {:reply, {:error, :no_vote}, state}
+      {id, _} -> {:reply, :ok, commit(put_in(state.mode_vote.ballots[id], mode))}
+    end
+  end
+
   def handle_call({:return_to_lobby, pid}, _, state) do
     actor = player_id(state, pid)
 
@@ -274,6 +312,13 @@ defmodule Flamingo.RoomServer do
 
   def handle_info({:game_timeout, _, _, _}, state), do: {:noreply, state}
 
+  def handle_info({:mode_vote_end, ref}, %{mode_vote: %{ref: ref, ballots: ballots}} = state),
+    do:
+      {:noreply,
+       commit(%{state | mode_vote: nil, game_mode: vote_winner(ballots, state.game_mode)})}
+
+  def handle_info({:mode_vote_end, _}, state), do: {:noreply, state}
+
   def handle_info({:remove_player, id, generation}, state) do
     if Map.get(state.disconnect_timers, id) == generation and
          match?({:ok, _}, Members.fetch(state.members, id)) and
@@ -353,6 +398,7 @@ defmodule Flamingo.RoomServer do
 
     with true <- actor == state.members.host_id || {:error, :not_host},
          true <- state.lifecycle == :lobby || {:error, :game_in_progress},
+         true <- is_nil(state.mode_vote) || {:error, :vote_in_progress},
          {:ok, game} <- game_for_start(module, context),
          {:ok, result} <- module.start(game, settings, context) do
       seats = Map.new(Members.ordered_ids(state.members), &{&1, game_seat(state, &1)})
@@ -494,7 +540,10 @@ defmodule Flamingo.RoomServer do
       state
       | members: members,
         connections: connections,
-        disconnect_timers: Map.delete(state.disconnect_timers, id)
+        disconnect_timers: Map.delete(state.disconnect_timers, id),
+        mode_vote:
+          state.mode_vote &&
+            %{state.mode_vote | ballots: Map.delete(state.mode_vote.ballots, id)}
     }
 
     state =
@@ -517,6 +566,7 @@ defmodule Flamingo.RoomServer do
         state
         | game: nil,
           game_module: nil,
+          mode_vote: nil,
           lifecycle: :lobby,
           recording: nil,
           game_seats: %{}
@@ -622,6 +672,7 @@ defmodule Flamingo.RoomServer do
       # The draft may hold custom words, which only the host may see.
       settings_draft: if(id == state.members.host_id, do: state.settings_draft, else: %{}),
       saved_lobby: state.saved_lobby,
+      mode_vote: mode_vote_view(state.mode_vote, id),
       viewer_id: id,
       turn_end_time: nil
     })
@@ -631,6 +682,28 @@ defmodule Flamingo.RoomServer do
     do:
       state.game_module.view(state.game, id, Members.snapshot(state.members))
       |> Map.merge(%{game_mode: state.game_mode, turn_end_time: state.turn_end_time})
+
+  defp mode_vote_view(nil, _id), do: nil
+
+  defp mode_vote_view(vote, id),
+    do: %{
+      ends_at: vote.ends_at,
+      tally: Enum.frequencies(Map.values(vote.ballots)),
+      ballot: vote.ballots[id]
+    }
+
+  defp vote_winner(ballots, current) when ballots == %{}, do: current
+
+  defp vote_winner(ballots, _current) do
+    {_count, tied} =
+      ballots
+      |> Map.values()
+      |> Enum.frequencies()
+      |> Enum.group_by(fn {_mode, count} -> count end, fn {mode, _count} -> mode end)
+      |> Enum.max_by(fn {count, _modes} -> count end)
+
+    Enum.random(tied)
+  end
 
   defp game_for_start(module, context) do
     context.roster.player_order
