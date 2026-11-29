@@ -10,9 +10,9 @@
     size: 22,
     spin: true,
     traits: [:wind],
-    radius: 11,
+    radius: 8,
     damage: 45,
-    knock: 50
+    knock: 25
   },
   %{
     id: "fuserune",
