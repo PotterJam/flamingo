@@ -14,6 +14,7 @@ defmodule FlamingoWeb.LobbyLive do
        player_order: [],
        host_id: nil,
        mode: GameModes.default(),
+       mode_vote: nil,
        settings_form: to_form(%{}, as: :settings),
        saved_lobby: nil,
        saved_lobby_form: nil
@@ -37,6 +38,12 @@ defmodule FlamingoWeb.LobbyLive do
     do: {:noreply, push_navigate(socket, to: ~p"/")}
 
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        host?: assigns.player_id == assigns.host_id,
+        picked: if(assigns.mode_vote, do: assigns.mode_vote.ballot, else: assigns.mode.id())
+      )
+
     ~H"""
     <Layouts.app
       flash={@flash}
@@ -46,45 +53,12 @@ defmodule FlamingoWeb.LobbyLive do
       <link :for={href <- @mode.prefetch(@settings_form.params)} rel="prefetch" href={href} />
       <div class="flex h-screen w-full items-center justify-center px-4 py-8">
         <div class="flex h-full w-full max-w-3xl flex-col items-center justify-center gap-4">
-          <%= if @player_id == @host_id do %>
-            <fieldset class="w-full max-w-2xl">
-              <legend class="sr-only">Game mode</legend>
-              <div
-                id="game-mode-selector"
-                class="flex flex-wrap justify-center gap-2"
-                role="radiogroup"
-              >
-                <.button
-                  :for={mode <- GameModes.all()}
-                  type="button"
-                  id={"game-mode-#{mode.id()}"}
-                  variant="raised"
-                  size="sm"
-                  rounded
-                  phx-click="select_game_mode"
-                  phx-value-mode={mode.id()}
-                  role="radio"
-                  aria-checked={to_string(mode == @mode)}
-                  class={[
-                    "min-w-24 font-bold whitespace-nowrap",
-                    if(mode == @mode,
-                      do: mode.theme().selected,
-                      else: ["bg-gray-200", mode.theme().hover]
-                    )
-                  ]}
-                >
-                  {mode.title()}
-                </.button>
-              </div>
-            </fieldset>
-            <p
-              id="game-mode-description"
-              class="min-h-6 max-w-lg px-3 text-center text-xs text-gray-700"
-              aria-live="polite"
-            >
-              {@mode.description()}
-            </p>
-          <% end %>
+          <.mode_picker
+            :if={@host? and !@mode_vote}
+            mode={@mode}
+            mode_vote={@mode_vote}
+            picked={@picked}
+          />
           <.card class="flex h-[65%] w-full flex-row gap-0 bg-white p-0">
             <div class="flex flex-1 flex-col gap-4 border-r-2 border-border p-4">
               <h2 class="text-xl font-bold">Players</h2>
@@ -101,105 +75,37 @@ defmodule FlamingoWeb.LobbyLive do
                 <% end %>
               </ul>
             </div>
-            <%= if @player_id == @host_id do %>
-              <div class="flex h-full min-h-0 w-full flex-[3] flex-col overflow-hidden">
-                <.form
-                  for={@settings_form}
-                  phx-change="update_settings"
-                  phx-submit="start_game"
-                  class="min-h-0 flex-1 overflow-y-auto p-4"
-                  id="settings-form"
+            <%= cond do %>
+              <% @mode_vote -> %>
+                <div
+                  id="mode-vote-panel"
+                  class="flex flex-[3] flex-col items-center justify-center gap-4 overflow-y-auto p-4"
                 >
-                  {@mode.settings(%{form: @settings_form})}
-                </.form>
-                <div class="flex w-full shrink-0 flex-col gap-4 border-t-2 border-border p-4">
-                  <div :if={@saved_lobby} id="saved-lobby-share">
-                    <label class="text-sm">Saved lobby</label>
-                    <div class="flex flex-row items-center justify-between gap-2">
-                      <p id="saved-lobby-name" class="min-w-0 truncate font-bold">{@saved_lobby}</p>
-                      <.button
-                        variant="outline"
-                        class="shrink-0 text-xs"
-                        on_confirm_click={
-                          JS.dispatch("phx:copy",
-                            detail: %{text: url(~p"/saved-lobby/#{@saved_lobby}")}
-                          )
-                        }
-                        id="copy-link-button"
-                      >
-                        Copy link
-                      </.button>
-                    </div>
-                  </div>
+                  <.mode_picker mode={@mode} mode_vote={@mode_vote} picked={@picked} />
+                </div>
+              <% @host? -> %>
+                <div class="flex h-full min-h-0 w-full flex-[3] flex-col overflow-hidden">
                   <.form
-                    :if={!@saved_lobby && @saved_lobby_form}
-                    for={@saved_lobby_form}
-                    id="save-lobby-form"
-                    phx-change="validate_saved_lobby"
-                    phx-submit="save_lobby"
+                    for={@settings_form}
+                    phx-change="update_settings"
+                    phx-submit="start_game"
+                    class="min-h-0 flex-1 overflow-y-auto p-4"
+                    id="settings-form"
                   >
-                    <label for="saved-lobby-name-input" class="text-sm">Lobby name</label>
-                    <div class="mt-1 flex flex-row flex-wrap items-start gap-x-1 gap-y-2">
-                      <div class="min-w-0 flex-[1_1_10rem] [&>.fieldset]:py-0">
-                        <.input
-                          field={@saved_lobby_form[:name]}
-                          id="saved-lobby-name-input"
-                          placeholder="thursday-crew"
-                          maxlength="30"
-                          autocomplete="off"
-                          phx-debounce="200"
-                          phx-mounted={JS.focus()}
-                        />
-                      </div>
-                      <div class="ml-auto flex flex-wrap justify-end gap-1">
-                        <.button
-                          type="button"
-                          variant="ghost"
-                          class="h-10 text-xs"
-                          phx-click="cancel_saving_lobby"
-                          id="cancel-save-lobby-button"
-                        >
-                          Cancel
-                        </.button>
-                        <.button
-                          type="submit"
-                          variant="outline"
-                          class="h-10 text-xs"
-                          disabled={!@saved_lobby_form.source.valid?}
-                          id="confirm-save-lobby-button"
-                        >
-                          Save
-                        </.button>
-                      </div>
-                    </div>
+                    {@mode.settings(%{form: @settings_form})}
                   </.form>
-                  <div :if={!@saved_lobby && !@saved_lobby_form} id="room-share">
-                    <label class="text-sm">Room name</label>
-                    <div class="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <p class="font-bold">{@room_id}</p>
-                      <div class="ml-auto flex flex-wrap justify-end gap-1 whitespace-nowrap">
-                        <.button
-                          :if={@current_scope}
-                          variant="ghost"
-                          class="inline-flex items-center gap-1 text-xs"
-                          phx-click="start_saving_lobby"
-                          id="save-lobby-button"
-                        >
-                          <.icon name={:bookmark} class="size-3.5" /> Save lobby
-                        </.button>
-                        <.button
-                          variant="ghost"
-                          class="text-xs"
-                          on_confirm_click={JS.dispatch("phx:copy", detail: %{text: @room_id})}
-                          id="copy-name-button"
-                        >
-                          Copy name
-                        </.button>
+                  <div class="flex w-full shrink-0 flex-col gap-4 border-t-2 border-border p-4">
+                    <div :if={@saved_lobby} id="saved-lobby-share">
+                      <label class="text-sm">Saved lobby</label>
+                      <div class="flex flex-row items-center justify-between gap-2">
+                        <p id="saved-lobby-name" class="min-w-0 truncate font-bold">{@saved_lobby}</p>
                         <.button
                           variant="outline"
-                          class="text-xs"
+                          class="shrink-0 text-xs"
                           on_confirm_click={
-                            JS.dispatch("phx:copy", detail: %{text: url(~p"/join/#{@room_id}")})
+                            JS.dispatch("phx:copy",
+                              detail: %{text: url(~p"/saved-lobby/#{@saved_lobby}")}
+                            )
                           }
                           id="copy-link-button"
                         >
@@ -207,22 +113,98 @@ defmodule FlamingoWeb.LobbyLive do
                         </.button>
                       </div>
                     </div>
+                    <.form
+                      :if={!@saved_lobby && @saved_lobby_form}
+                      for={@saved_lobby_form}
+                      id="save-lobby-form"
+                      phx-change="validate_saved_lobby"
+                      phx-submit="save_lobby"
+                    >
+                      <label for="saved-lobby-name-input" class="text-sm">Lobby name</label>
+                      <div class="mt-1 flex flex-row flex-wrap items-start gap-x-1 gap-y-2">
+                        <div class="min-w-0 flex-[1_1_10rem] [&>.fieldset]:py-0">
+                          <.input
+                            field={@saved_lobby_form[:name]}
+                            id="saved-lobby-name-input"
+                            placeholder="thursday-crew"
+                            maxlength="30"
+                            autocomplete="off"
+                            phx-debounce="200"
+                            phx-mounted={JS.focus()}
+                          />
+                        </div>
+                        <div class="ml-auto flex flex-wrap justify-end gap-1">
+                          <.button
+                            type="button"
+                            variant="ghost"
+                            class="h-10 text-xs"
+                            phx-click="cancel_saving_lobby"
+                            id="cancel-save-lobby-button"
+                          >
+                            Cancel
+                          </.button>
+                          <.button
+                            type="submit"
+                            variant="outline"
+                            class="h-10 text-xs"
+                            disabled={!@saved_lobby_form.source.valid?}
+                            id="confirm-save-lobby-button"
+                          >
+                            Save
+                          </.button>
+                        </div>
+                      </div>
+                    </.form>
+                    <div :if={!@saved_lobby && !@saved_lobby_form} id="room-share">
+                      <label class="text-sm">Room name</label>
+                      <div class="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <p class="font-bold">{@room_id}</p>
+                        <div class="ml-auto flex flex-wrap justify-end gap-1 whitespace-nowrap">
+                          <.button
+                            :if={@current_scope}
+                            variant="ghost"
+                            class="inline-flex items-center gap-1 text-xs"
+                            phx-click="start_saving_lobby"
+                            id="save-lobby-button"
+                          >
+                            <.icon name={:bookmark} class="size-3.5" /> Save lobby
+                          </.button>
+                          <.button
+                            variant="ghost"
+                            class="text-xs"
+                            on_confirm_click={JS.dispatch("phx:copy", detail: %{text: @room_id})}
+                            id="copy-name-button"
+                          >
+                            Copy name
+                          </.button>
+                          <.button
+                            variant="outline"
+                            class="text-xs"
+                            on_confirm_click={
+                              JS.dispatch("phx:copy", detail: %{text: url(~p"/join/#{@room_id}")})
+                            }
+                            id="copy-link-button"
+                          >
+                            Copy link
+                          </.button>
+                        </div>
+                      </div>
+                    </div>
+                    <.button
+                      variant="default"
+                      type="submit"
+                      form="settings-form"
+                      disabled={map_size(@players) < @mode.min_players()}
+                      id="start-game-button"
+                    >
+                      Start Game
+                    </.button>
                   </div>
-                  <.button
-                    variant="default"
-                    type="submit"
-                    form="settings-form"
-                    disabled={map_size(@players) < @mode.min_players()}
-                    id="start-game-button"
-                  >
-                    Start Game
-                  </.button>
                 </div>
-              </div>
-            <% else %>
-              <div class="my-auto flex-[3] text-center">
-                The host is configuring the game
-              </div>
+              <% true -> %>
+                <div class="my-auto flex-[3] text-center">
+                  The host is configuring the game
+                </div>
             <% end %>
           </.card>
         </div>
@@ -232,11 +214,101 @@ defmodule FlamingoWeb.LobbyLive do
     """
   end
 
+  attr :mode, :atom, required: true
+  attr :mode_vote, :map, required: true
+  attr :picked, :atom, required: true
+
+  defp mode_picker(assigns) do
+    ~H"""
+    <fieldset class="flex w-full max-w-2xl flex-wrap justify-center gap-2">
+      <legend class="sr-only">Game mode</legend>
+      <div
+        :if={@mode_vote}
+        id="mode-vote-timer"
+        class="flex basis-full items-center justify-center gap-1 text-sm font-bold"
+      >
+        <.icon name={:timer} class="size-4" />
+        <span class="sr-only">Vote ends in</span>
+        <span
+          id="mode-vote-countdown"
+          phx-hook="CountdownTimer"
+          phx-update="ignore"
+          data-end-time={DateTime.to_iso8601(@mode_vote.ends_at)}
+          class="tabular-nums"
+        >
+        </span>
+      </div>
+      <div id="game-mode-selector" class="contents" role="radiogroup">
+        <.button
+          :for={mode <- GameModes.all()}
+          type="button"
+          id={"game-mode-#{mode.id()}"}
+          variant="raised"
+          size="sm"
+          rounded
+          phx-click={if(@mode_vote, do: "vote_mode", else: "select_game_mode")}
+          phx-value-mode={mode.id()}
+          role="radio"
+          aria-checked={to_string(mode.id() == @picked)}
+          class={[
+            "relative min-w-24 font-bold whitespace-nowrap",
+            if(mode.id() == @picked,
+              do: mode.theme().selected,
+              else: ["bg-gray-200", mode.theme().hover]
+            )
+          ]}
+        >
+          {mode.title()}
+          <span
+            :if={@mode_vote[:tally][mode.id()]}
+            id={"game-mode-votes-#{mode.id()}"}
+            class="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full border-2 border-border bg-white text-xs"
+          >
+            {@mode_vote.tally[mode.id()]}
+          </span>
+        </.button>
+      </div>
+      <.button
+        :if={!@mode_vote}
+        type="button"
+        id="start-mode-vote"
+        variant="neutral"
+        size="sm"
+        rounded
+        phx-click="start_mode_vote"
+        class="inline-flex min-w-24 items-center justify-center gap-1 font-bold whitespace-nowrap"
+      >
+        <.icon name={:vote} class="size-4" /> Start vote
+      </.button>
+    </fieldset>
+    <p
+      id="game-mode-description"
+      class="min-h-6 max-w-lg px-3 text-center text-xs text-gray-700"
+      aria-live="polite"
+    >
+      {if(@mode_vote,
+        do: "Vote for the next game. Ties are picked at random.",
+        else: @mode.description()
+      )}
+    </p>
+    """
+  end
+
   def handle_event("select_game_mode", %{"mode" => value}, socket) do
     case GameModes.from_param(value) do
       nil -> {:noreply, socket}
       mode -> {:noreply, socket |> assign(:mode, mode) |> sync_lobby()}
     end
+  end
+
+  def handle_event("start_mode_vote", _params, socket) do
+    Rooms.start_mode_vote(socket.assigns.room_id)
+    {:noreply, socket}
+  end
+
+  def handle_event("vote_mode", %{"mode" => value}, socket) do
+    if mode = GameModes.from_param(value), do: Rooms.vote_mode(socket.assigns.room_id, mode.id())
+    {:noreply, socket}
   end
 
   def handle_event("update_settings", %{"settings" => params}, socket),
@@ -316,6 +388,7 @@ defmodule FlamingoWeb.LobbyLive do
   defp apply_snapshot(socket, snapshot) do
     initial? = is_nil(socket.assigns.player_id)
     old_count = map_size(socket.assigns.players)
+    closed_vote = if is_nil(snapshot.mode_vote), do: socket.assigns.mode_vote
 
     if snapshot.saved_lobby && snapshot.saved_lobby != socket.assigns.saved_lobby &&
          socket.assigns.current_scope do
@@ -337,8 +410,21 @@ defmodule FlamingoWeb.LobbyLive do
         player_order: snapshot.player_order,
         host_id: snapshot.host_id,
         mode: GameModes.get(snapshot.game_mode),
+        mode_vote: snapshot.mode_vote,
         saved_lobby: snapshot.saved_lobby
       )
+
+    socket =
+      cond do
+        is_nil(closed_vote) ->
+          socket
+
+        closed_vote.tally == %{} ->
+          put_flash(socket, :success, "No votes. Staying on #{socket.assigns.mode.title()}.")
+
+        true ->
+          put_flash(socket, :success, "#{socket.assigns.mode.title()} won the vote.")
+      end
 
     socket =
       if initial?,

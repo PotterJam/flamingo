@@ -109,6 +109,30 @@ defmodule FlamingoWeb.LobbyLiveTest do
     refute has_element?(game, "#team-players-2 li", "Late player")
   end
 
+  test "players vote on the next mode and everyone sees the result", context do
+    %{conn: conn, host: host, room_id: room_id, server: server} = context
+    {:ok, guest_token, _} = Rooms.join(room_id, "Bob")
+    {:ok, guest, _} = live(conn, ~p"/game/#{room_id}?resume_token=#{guest_token}")
+    refute has_element?(guest, "#game-mode-selector")
+
+    host |> element("#start-mode-vote") |> render_click()
+    refute has_element?(host, "#start-game-button")
+    host |> element("#mode-vote-panel #game-mode-telephone") |> render_click()
+    guest |> element("#mode-vote-panel #game-mode-classic") |> render_click()
+    guest |> element("#mode-vote-panel #game-mode-telephone") |> render_click()
+    assert has_element?(host, "#game-mode-votes-telephone", "2")
+    refute has_element?(host, "#game-mode-votes-classic")
+    assert has_element?(guest, "#game-mode-telephone[aria-checked='true']")
+
+    send(server, {:mode_vote_end, :sys.get_state(server).mode_vote.ref})
+    _ = :sys.get_state(server)
+
+    assert has_element?(host, "#game-mode-telephone[aria-checked='true']")
+    assert has_element?(host, "#start-game-button")
+    assert has_element?(guest, "#flash-success", "Telephone won the vote.")
+    refute has_element?(guest, "#game-mode-selector")
+  end
+
   test "a guest's forged start event leaves the room unchanged", context do
     %{conn: conn, room_id: room_id, token: token} = context
     {:ok, guest_token, _} = Rooms.join(room_id, "Bob")
