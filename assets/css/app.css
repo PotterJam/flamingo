@@ -657,3 +657,12 @@
   background-image: url("/images/spellslingers/paper.webp");
   background-size: 320px;
 }
+
+/* Developer workshop (/dev/workshop) */
+.workshop-sheet.is-current { background: var(--color-pink-300); }
+.workshop-view { background: repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.workshop-view[data-bg="sky"] { background: linear-gradient(#fbcfe8, #fde68a); }
+.workshop-view[data-bg="dark"] { background: #1e1b4b; }
+.workshop-frame { flex: none; cursor: pointer; border: 2px solid transparent; border-radius: 4px; background: repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+.workshop-frame:hover { border-color: var(--color-border); }
+.workshop-frame.is-current { border-color: var(--color-border); background-color: var(--color-pink-300); }

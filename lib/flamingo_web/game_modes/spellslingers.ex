@@ -47,6 +47,23 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
     </div>
     <div class="mb-4 space-y-1">
       <.input
+        field={@form[:spell_book]}
+        type="select"
+        label="Spells"
+        options={[{"Standard", "standard"}, {"Standard + community", "community"}]}
+        id="arena-spell-book-select"
+      />
+      <.link
+        href={~p"/spells"}
+        target="_blank"
+        id="arena-make-spell"
+        class="text-xs font-bold underline hover:text-amber-700"
+      >
+        Make your own spell
+      </.link>
+    </div>
+    <div class="mb-4 space-y-1">
+      <.input
         field={@form[:bots]}
         type="select"
         label="AI flamingos"
@@ -79,6 +96,14 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
         _ -> 0
       end
 
-    {:ok, %{turn_length: SettingsFields.parse_turn_length(params), arena_map: arena, bots: bots}}
+    book = if params["spell_book"] == "community", do: "community", else: "standard"
+
+    {:ok,
+     %{
+       turn_length: SettingsFields.parse_turn_length(params),
+       arena_map: arena,
+       bots: bots,
+       spell_book: book
+     }}
   end
 end

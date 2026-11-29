@@ -56,6 +56,7 @@ defmodule Flamingo.GameModes.Spellslingers do
       crate_count: 0,
       # Ammo left of each limited arsenal spell, by wizard.
       ammo: %{},
+      community: [],
       turn_order: [],
       current_id: nil,
       turn_number: 0,
@@ -147,13 +148,23 @@ defmodule Flamingo.GameModes.Spellslingers do
     turn_length = Map.get(settings, :turn_length, state.turn_length)
     arena_map = Map.get(settings, :arena_map, "random")
     bots = Map.get(settings, :bots, 0)
+    book = Map.get(settings, :spell_book, "standard")
 
     with true <- context.actor_id == roster.host_id || {:error, :not_host},
          true <- (is_integer(bots) and bots in 0..@max_bots) || {:error, :invalid_bots},
          true <- length(order) + bots >= 2 || {:error, :not_enough_players},
          true <-
            turn_length in GameSettings.turn_length_range() || {:error, :invalid_turn_length},
-         true <- arena_map in ["random" | Catalog.map_ids()] || {:error, :invalid_arena_map} do
+         true <- arena_map in ["random" | Catalog.map_ids()] || {:error, :invalid_arena_map},
+         true <- book in ["standard", "community"] || {:error, :invalid_spell_book} do
+      community = if book == "community", do: Catalog.community(), else: []
+
+      ammo =
+        for spell <- community,
+            spell.ammo != :infinite,
+            into: Catalog.starting_ammo(),
+            do: {spell.id, spell.ammo}
+
       bot_ids = for n <- 1..bots//1, do: "bot-#{n}"
 
       # Tests pass a fixed seed; real games roll their own.
@@ -205,7 +216,8 @@ defmodule Flamingo.GameModes.Spellslingers do
           turn_number: 0,
           sudden_after: length(turn_order) * 8,
           wind: wind,
-          ammo: Map.new(turn_order, &{&1, Catalog.starting_ammo()}),
+          ammo: Map.new(turn_order, &{&1, ammo}),
+          community: community,
           damage_dealt: Map.new(turn_order, &{&1, 0}),
           rng: rng,
           settings: Map.delete(settings, :seed)
@@ -294,7 +306,7 @@ defmodule Flamingo.GameModes.Spellslingers do
     with :ok <- check_turn(state, actor),
          :ok <- check_settled(state, context),
          true <- not state.retreat || {:error, :retreating},
-         {:ok, spell} <- Catalog.fetch_spell(spell_id),
+         {:ok, spell} <- fetch_spell(state, spell_id),
          :ok <- check_ready(state, actor, spell.id),
          true <- not spell.place || {:error, :place_only},
          true <- not (spell.quick and state.quick_used) || {:error, :quick_used},
@@ -310,7 +322,7 @@ defmodule Flamingo.GameModes.Spellslingers do
     with :ok <- check_turn(state, actor),
          :ok <- check_settled(state, context),
          true <- not state.retreat || {:error, :retreating},
-         {:ok, spell} <- Catalog.fetch_spell(spell_id),
+         {:ok, spell} <- fetch_spell(state, spell_id),
          true <- spell.place || {:error, :unknown_spell},
          :ok <- check_ready(state, actor, spell.id),
          true <- (x >= 0 and x < @width and y >= 0 and y < @height) || {:error, :invalid_aim},
@@ -452,14 +464,14 @@ defmodule Flamingo.GameModes.Spellslingers do
       units: state.units |> Map.values() |> Enum.sort_by(& &1.id),
       crates: state.crates,
       runes: state.runes,
-      my_spells: Catalog.arsenal_ids(),
+      my_spells: arsenal(state),
       ammo: Map.get(state.ammo, viewer, %{}),
       quick_used: state.quick_used,
       retreat: state.retreat,
       bot_aim: state.bot_aim,
       sudden_death: state.sudden_death,
       locked: locked(state, viewer),
-      spells: Catalog.spells() ++ [Catalog.surge()],
+      spells: Catalog.spells() ++ state.community ++ [Catalog.surge()],
       timeline: state.timeline,
       log: Enum.map(state.log, &Map.take(&1, [:n, :text, :timeline, :ms])),
       physics: %{
@@ -780,7 +792,7 @@ defmodule Flamingo.GameModes.Spellslingers do
 
   # Spells cast on picking go at once; anything aimed is shown first (see `timeout/3`).
   defp apply_bot_move({{:cast, spell, angle, power}, state}, bot, context) do
-    if Catalog.spell(spell).input == "instant" do
+    if match?({:ok, %{input: "instant"}}, fetch_spell(state, spell)) do
       with {:error, _} <- command(state, bot, {:cast, spell, angle, power}, context),
            do: end_turn(state, context)
     else
@@ -806,7 +818,23 @@ defmodule Flamingo.GameModes.Spellslingers do
   end
 
   defp unlock_left(state, actor, spell_id),
-    do: max(Catalog.unlock(spell_id) - Map.get(state.turns_taken, actor, 0), 0)
+    do: max(unlock(state, spell_id) - Map.get(state.turns_taken, actor, 0), 0)
+
+  defp arsenal(state), do: Catalog.arsenal_ids() ++ Enum.map(state.community, & &1.id)
+
+  defp fetch_spell(state, id) do
+    case Enum.find(state.community, &(&1.id == id)) do
+      nil -> Catalog.fetch_spell(id)
+      spell -> {:ok, spell}
+    end
+  end
+
+  defp unlock(state, id) do
+    case Enum.find(state.community, &(&1.id == id)) do
+      nil -> Catalog.unlock(id)
+      spell -> spell.unlock
+    end
+  end
 
   defp ammo_left(state, actor, spell_id),
     do: state.ammo |> Map.get(actor, %{}) |> Map.get(spell_id, :infinite)
@@ -815,7 +843,7 @@ defmodule Flamingo.GameModes.Spellslingers do
 
   # Spells still locked for a player, with how many of their turns are left.
   defp locked(state, viewer) do
-    for id <- Catalog.arsenal_ids(),
+    for id <- arsenal(state),
         (n = unlock_left(state, viewer, id)) > 0,
         into: %{},
         do: {id, n}
@@ -892,14 +920,21 @@ defmodule Flamingo.GameModes.Spellslingers do
     count = state.timeline_count
 
     state =
-      Spells.run(
-        state,
-        actor,
-        spell.id,
-        target,
-        &Spells.effect(spell.effect, &1, actor, spell, angle, power),
-        spell.grand
-      )
+      try do
+        Spells.run(
+          state,
+          actor,
+          spell.id,
+          target,
+          &Spells.effect(spell.effect, &1, actor, spell, angle, power),
+          spell.grand
+        )
+      rescue
+        error ->
+          if String.starts_with?(spell.id, "idea_"),
+            do: Spells.run(state, actor, spell.id, target, &Spells.fizzle/1),
+            else: reraise(error, __STACKTRACE__)
+      end
 
     # Quick spells leave the turn open for walking and one more cast, once they have played.
     if spell.quick,

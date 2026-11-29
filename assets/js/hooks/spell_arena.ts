@@ -37,6 +37,7 @@ type Spell = {
   sky?: boolean;
   // Its frame in the spells sheet, and how far a beam reaches (null: across the map).
   sprite: number;
+  icon?: string | null;
   range?: number | null;
   size?: number;
   spin?: boolean;
@@ -742,16 +743,31 @@ const SpellArena = {
       ctx.drawImage(img, CRATE_FRAME[crate.type] * CRATE_SIZE, 0, CRATE_SIZE, CRATE_SIZE, cx - size / 2, feet - size, size, size);
     };
 
+    const icons = new Map<string, HTMLImageElement>();
+    const iconImage = (url: string) => {
+      if (typeof Image === "undefined") return null;
+      let img = icons.get(url);
+      if (!img) {
+        img = new Image();
+        img.src = url;
+        icons.set(url, img);
+      }
+      return img;
+    };
+
     // A spell's painted sprite, centred on (x, y), `size` across, turned by `angle`.
     const sprite = (id: string, x: number, y: number, size: number, angle = 0, flip = 1) => {
-      const img = art.spells;
-      const n = spellById(id)?.sprite;
-      if (!ready(img) || n === undefined) return false;
+      const def = spellById(id);
+      const own = def?.icon ? iconImage(def.icon) : null;
+      const img = own ?? art.spells;
+      const n = def?.sprite;
+      if (!ready(img) || (!own && n === undefined)) return false;
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(flip, 1);
       ctx.rotate(angle);
-      ctx.drawImage(img, n * SPELL_CELL, 0, SPELL_CELL, SPELL_CELL, -size / 2, -size / 2, size, size);
+      if (own) ctx.drawImage(own, -size / 2, -size / 2, size, size);
+      else ctx.drawImage(img, n! * SPELL_CELL, 0, SPELL_CELL, SPELL_CELL, -size / 2, -size / 2, size, size);
       ctx.restore();
       return true;
     };

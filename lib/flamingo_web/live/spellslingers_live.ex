@@ -32,6 +32,7 @@ defmodule FlamingoWeb.SpellslingersLive do
        locked: %{},
        final_result: nil,
        my_spells: [],
+       spells: Spellslingers.spells(),
        ammo: %{},
        turn_end_time: nil,
        selected_spell: "firebolt",
@@ -71,7 +72,7 @@ defmodule FlamingoWeb.SpellslingersLive do
     assigns =
       assign(assigns,
         can_act?: my_turn?(assigns) and assigns.phase == :arena_aim,
-        selected_def: Spellslingers.spell(assigns.selected_spell),
+        selected_def: spell(assigns.spells, assigns.selected_spell),
         floating?: floating?(assigns),
         wizards: wizards(assigns),
         tuning?: assigns.dev_tools? and assigns.tuning != %{},
@@ -164,7 +165,7 @@ defmodule FlamingoWeb.SpellslingersLive do
               participation={@participation}
               quick_used={@quick_used}
               selected_spell={@selected_spell}
-              my_spells={@my_spells}
+              my_spells={Enum.map(@my_spells, &spell(@spells, &1))}
             />
             <.help_panel />
             <.drawer
@@ -228,7 +229,7 @@ defmodule FlamingoWeb.SpellslingersLive do
   end
 
   def handle_event("select_spell", %{"spell" => spell}, socket) do
-    quick? = Enum.any?(Spellslingers.spells(), &(&1.id == spell and &1.input == "instant"))
+    quick? = Enum.any?(socket.assigns.spells, &(&1.id == spell and &1.input == "instant"))
 
     cond do
       # A spell that is locked or spent can't be picked, even from the keyboard.
@@ -416,7 +417,7 @@ defmodule FlamingoWeb.SpellslingersLive do
     selected =
       if Map.has_key?(snapshot.locked, picked) or picked not in snapshot.my_spells or
            Map.get(snapshot.ammo, picked) == 0 or
-           (quick_used and match?(%{quick: true}, Spellslingers.spell(picked))),
+           (quick_used and match?(%{quick: true}, spell(snapshot.spells, picked))),
          do: "firebolt",
          else: picked
 
@@ -442,6 +443,7 @@ defmodule FlamingoWeb.SpellslingersLive do
         quick_used: quick_used,
         final_result: snapshot.final_result,
         my_spells: snapshot.my_spells,
+        spells: snapshot.spells,
         ammo: snapshot.ammo,
         turn_end_time: Map.get(snapshot, :turn_end_time),
         tuning: snapshot.tuning,
@@ -527,6 +529,9 @@ defmodule FlamingoWeb.SpellslingersLive do
       Map.new(snapshot.players, fn {id, p} -> {id, %{name: p.name, color: p.color}} end)
     )
   end
+
+  defp spell(spells, id),
+    do: Enum.find(spells, &(&1.id == id)) || Spellslingers.spell("firebolt")
 
   defp floating?(assigns) do
     Enum.any?(assigns.units, &(&1.id == assigns.viewer_id and Map.get(&1, :float, 0) > 0))

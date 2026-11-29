@@ -46,6 +46,7 @@ defmodule FlamingoWeb.Router do
     live_session :require_authenticated_user,
       on_mount: [{FlamingoWeb.UserAuth, :require_authenticated}] do
       live "/users/settings", UserLive.Settings, :edit
+      live "/spells", GameModes.Spellslingers.Workshop.SpellsLive, :player
     end
   end
 
@@ -64,6 +65,8 @@ defmodule FlamingoWeb.Router do
       live "/game/:room_id/telephone", TelephoneLive
       live "/game/:room_id/spellslingers", SpellslingersLive
       live "/drawing", DrawingLive
+      live "/dev/workshop", GameModes.Spellslingers.Workshop.SpellsLive, :workshop
+      live "/dev/workshop/sprites", GameModes.Spellslingers.Workshop.SpritesLive
       live "/users/log-in", UserLive.Login, :new
     end
 

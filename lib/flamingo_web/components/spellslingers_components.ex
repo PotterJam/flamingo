@@ -422,7 +422,7 @@ defmodule FlamingoWeb.SpellslingersComponents do
   attr :participation, :any, required: true
   attr :quick_used, :any, required: true
   attr :selected_spell, :any, required: true
-  attr :my_spells, :list, required: true
+  attr :my_spells, :list, required: true, doc: "the spells carried, in hotkey order"
 
   # Tab or right-click slides in every spell you carry, Worms style: a paper tray of
   # wells, a colour stripe under each way of casting, and under the tray the pointed-at
@@ -455,10 +455,10 @@ defmodule FlamingoWeb.SpellslingersComponents do
         <div class="flex w-[332px] flex-wrap gap-x-1 gap-y-[9px]">
           <div
             :for={{label, color, spells} <- @spell_rows}
-            class="flex flex-col gap-[3px]"
+            class="flex max-w-full flex-col gap-[3px]"
             title={label}
           >
-            <div class="flex gap-1">
+            <div class="flex flex-wrap gap-1">
               <button
                 :for={{spell, index} <- spells}
                 type="button"
@@ -532,8 +532,17 @@ defmodule FlamingoWeb.SpellslingersComponents do
   attr :spell, :map, required: true
   attr :class, :any, default: nil
 
-  # A spell's painted picture, cut from the spells sprite sheet.
-  defp spell_sprite(assigns) do
+  def spell_sprite(%{spell: %{icon: icon}} = assigns) when is_binary(icon) do
+    ~H"""
+    <span
+      class={["block bg-contain bg-center bg-no-repeat", @class]}
+      style={"background-image: url(#{@spell.icon})"}
+      aria-hidden="true"
+    />
+    """
+  end
+
+  def spell_sprite(assigns) do
     assigns = assign(assigns, :count, @sprite_count)
 
     ~H"""
@@ -893,6 +902,8 @@ defmodule FlamingoWeb.SpellslingersComponents do
     spares_you: {:shield, "Spares you", "Hurts everyone except you.", :big}
   }
 
+  def trait_labels, do: for({key, {_, label, _, _}} <- @traits, do: {key, label}) |> Enum.sort()
+
   attr :spell, :map, required: true
   attr :shown?, :boolean, required: true
   attr :ammo, :map, required: true
@@ -938,10 +949,15 @@ defmodule FlamingoWeb.SpellslingersComponents do
         if(@shown?, do: "visible", else: "invisible")
       ]}
     >
-      <div class="flex h-9 items-center gap-1.5 rounded-[9px] bg-gray-900/90 pr-1.5 pl-2.5 text-white">
-        <b class="min-w-0 truncate text-[15px] font-black">{@spell.name}</b>
+      <div class="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[9px] bg-gray-900/90 py-1 pr-1.5 pl-2.5 text-white">
+        <b class={[
+          "min-w-0 truncate text-[15px] font-black",
+          if(String.length(@spell.name) > 16, do: "basis-full", else: "mr-auto")
+        ]}>
+          {@spell.name}
+        </b>
         <span
-          class="ml-auto inline-flex h-[21px] shrink-0 items-center gap-1 rounded-full px-2 text-[10.5px] font-black whitespace-nowrap text-gray-900"
+          class="inline-flex h-[21px] shrink-0 items-center gap-1 rounded-full px-2 text-[10.5px] font-black whitespace-nowrap text-gray-900"
           style={"background: #{@color}"}
         >
           <.icon name={@how_icon} class="size-3" /> {@how_text}
@@ -1007,7 +1023,7 @@ defmodule FlamingoWeb.SpellslingersComponents do
   end
 
   defp pips(value, _max) when value in [0, nil], do: nil
-  defp pips(value, max), do: max(1, round(value / max * 5))
+  defp pips(value, max), do: value |> Kernel./(max) |> Kernel.*(5) |> round() |> max(1) |> min(5)
 
   # The turn banner's reminder of how the selected spell is cast.
   defp cast_hint(%{input: "charge"}), do: "set the power, then let go"
@@ -1051,16 +1067,14 @@ defmodule FlamingoWeb.SpellslingersComponents do
   defp kit_group(_spell), do: :instant
 
   # Spells in hotkey order, one group per way of casting and one for the big ones.
-  defp spell_rows(ids) do
-    spells = ids |> my_spells() |> Enum.with_index(1)
+  defp spell_rows(spells) do
+    spells = Enum.with_index(spells, 1)
 
     for {group, {label, color}} <- @kit_groups,
         row = Enum.filter(spells, fn {spell, _} -> kit_group(spell) == group end),
         row != [],
         do: {label, color, row}
   end
-
-  defp my_spells(ids), do: Enum.map(ids, &Spellslingers.spell/1)
 
   defp player_name(players, id), do: get_in(players, [id, :name]) || "Someone"
   defp player_color(players, id), do: get_in(players, [id, :color]) || "#9ca3af"

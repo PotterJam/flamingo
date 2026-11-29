@@ -5,6 +5,8 @@ defmodule Flamingo.Application do
 
   use Application
 
+  require Logger
+
   @impl true
   def start(_type, _args) do
     children = [
@@ -21,7 +23,17 @@ defmodule Flamingo.Application do
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Flamingo.Supervisor]
-    Supervisor.start_link(children, opts)
+
+    with {:ok, pid} <- Supervisor.start_link(children, opts) do
+      load_spell_ideas()
+      {:ok, pid}
+    end
+  end
+
+  defp load_spell_ideas do
+    Flamingo.GameModes.Spellslingers.SpellIdeas.publish()
+  rescue
+    error -> Logger.warning("Couldn't load spell ideas: #{Exception.message(error)}")
   end
 
   # Tell Phoenix to update the endpoint configuration

@@ -29,3 +29,11 @@ A spell is described once, in `catalog.ex` `@spells`: its numbers, how it is aim
 - What it does is its `effect` clause in `spells.ex`. Numbers it needs beyond the common ones go in its catalog entry (see `scatter` and `walk`), not in the clause.
 - A trait tag that does not exist yet is added to `@traits` in `lib/flamingo_web/components/spellslingers_components.ex`.
 - Only a spell with a look or sound of its own needs client code: a branch by id in `drawProjectile` (`spell_arena.ts`) or in `cast`/`land` (`spell_sounds.ts`).
+
+# Spells
+
+Every spell is one entry in `spellbook.exs` (fields and defaults in `Spellbook`), which `Catalog` compiles in. Edit it by hand or in the spell workshop at `/dev/workshop` (Flamingo.DevTools players), which rewrites the file and recompiles on Save, so comments in it are lost. A spell's `effect` is a hand-written `Spells.effect/6` clause, or `:recipe` for one built from parts (`Recipe`): a new kind of part goes in `Recipe.parts/0` and a `run_part/6` clause, and the workshop's form picks it up from there. Try a spell in the workshop's practice arena (`Sandbox`) before a match.
+
+## Players' spell ideas
+
+Signed-in players build spells at `/spells` (the workshop's editor and practice arena, without its dev extras) and submit up to 10 ideas (`Flamingo.GameModes.Spellslingers.SpellIdeas`, table `spell_ideas`). A maker's change sends theirs back for review. Devs review them in `/dev/workshop`: Save changes, Enable, Disable, Reject (deletes) or Copy to spellbook. Enabled ideas form the community book (`Catalog.community/0`, in `:persistent_term`, refreshed by `SpellIdeas.publish/0` on every change and at boot), named "<spell> by <maker>". A duel only carries them when the host picks "Standard + community", which adds them to the arsenal as they were at the start; standard duels never change. Like map ideas, this relies on the app running on one machine.
