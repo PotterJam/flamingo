@@ -1,5 +1,6 @@
 import { createSpellSounds, type School } from "./spell_sounds";
-import { CRATE_FRAME, CRATE_SIZE, LAND_RES, PALETTES, SPELL_CELL, WIZARD, carveLand, decodeTerrain, loadArt, paintLand, ready, RIG, rigTip, terrainImage, wizardSheet } from "./arena_art";
+import { CRATE_FRAME, CRATE_SIZE, SPELL_CELL, WIZARD, decodeTerrain, loadArt, ready, RIG, rigTip, wizardSheet } from "./arena_art";
+import { EDGE_VIEW, createLand, lookOf, type Look } from "./arena_land";
 import { drawSight, type AimMode } from "./arena_aim";
 import { createEffects } from "./arena_effects";
 import { SHEET_TALL, createFlamingos, type Pose } from "./arena_flamingo";
@@ -62,6 +63,7 @@ type ArenaState = {
   player_order?: string[];
   participation: string;
   map_id: string;
+  look?: Look | null;
   wind: number;
   width: number;
   height: number;
@@ -227,15 +229,8 @@ const SpellArena = {
     // that arrived while it played; each of those plays in turn.
     let pending: ArenaState | null = null;
     const backlog: ArenaState[] = [];
-    let terrainCanvas: HTMLCanvasElement | null = null;
-    // Pixels per cell in terrainCanvas: the painted land once its texture has loaded,
-    // one flat pixel per cell until then.
-    let terrainRes = 1;
-    let landDirty = false;
-    const art = loadArt((name) => {
-      // Only this arena's own ground changes how its land is painted.
-      if (name === `tex_${shown?.map_id}`) landDirty = true;
-    });
+    // Only this arena's own ground changes how its land is painted.
+    const art = loadArt((name) => ground.loaded(name));
     // A veil covers the arena until its art is in (or VEIL_MAX_MS passes, for art that
     // never arrives), and the server hears once per duel that this page is ready.
     const veil = document.getElementById("arena-veil");
@@ -385,15 +380,8 @@ const SpellArena = {
     // Where each unit is drawn. Steps glide toward the server position; jumps of
     // more than a few cells are teleports and flash at both ends.
     const drawn = new Map<string, [number, number]>();
-    let cells: Uint8Array | null = null;
-    let ceiling = false;
-    const solidAt = (x: number, y: number) =>
-      !!shown && !!cells && x >= 0 && x < shown.width && y >= 0 && y < shown.height && cells[y * shown.width + x] === 1;
+    const solidAt = (x: number, y: number) => !!shown && ground.solid(x, y);
 
-    // Cells past the world's left and right edges the camera may show, and how far the
-    // land is drawn on past them: further than any view reaches, so it never ends on screen.
-    const EDGE_VIEW = 14;
-    const EDGE_FADE = 22;
     const clampCam = () => {
       if (!shown) return;
       // A little past the left and right edges shows the land carrying on beyond the
@@ -407,7 +395,8 @@ const SpellArena = {
       const maxY = shown.height + dockPad - VIEW_H;
       cam.y = Math.max(Math.min(-8, maxY), Math.min(maxY, cam.y));
     };
-    const palette = () => PALETTES[shown?.map_id ?? "isles"] ?? PALETTES.isles;
+    const ground = createLand(ctx, art, () => ({ W, H, cell: CELL, zoom, zoomMin: ZOOM_MIN, x: cam.x, y: cam.y, viewW: VIEW_W, viewH: VIEW_H, pad: dockPad }));
+    const palette = () => ground.palette();
 
     // Numbers pop just over the unit; hints start higher (`above` cells), over its
     // name and turn arrow, so they never print on top of them.
@@ -456,7 +445,7 @@ const SpellArena = {
 
     const show = (state: ArenaState) => {
       if (shown && shown.units !== state.units) announceChanges(shown, state);
-      const key = state.terrain + state.map_id;
+      const key = state.terrain + state.map_id + JSON.stringify(state.look ?? null);
       // A new turn brings a fresh step budget; within a turn, steps already taken
       // here and not yet confirmed stay spent, and steps the server adds (a broomstick's
       // fuel) are added here too.
@@ -480,15 +469,8 @@ const SpellArena = {
       if (sky) sky.style.background = palette().sky[0];
       if (key !== terrainKey) {
         terrainKey = key;
-        const next = decodeTerrain(state.terrain, state.width, state.height);
         // The craters a cast carved here already match the server's land: keep the paint.
-        const same = !!cells && cells.length === next.length && next.every((v, i) => v === cells![i]);
-        cells = next;
-        // A world whose top row is mostly rock (the cavern) has a ceiling to continue upward.
-        let top = 0;
-        for (let x = 0; x < state.width; x++) top += cells[x];
-        ceiling = top > state.width / 2;
-        if (!same) landDirty = true;
+        ground.set(decodeTerrain(state.terrain, state.width, state.height), state.width, state.height, lookOf(state));
       }
       if (state.timeline) seenTimelineId = state.timeline.id;
       castLocked = false;
@@ -571,138 +553,6 @@ const SpellArena = {
     };
 
     // ---- Drawing ----
-    const drawBackground = (t: number) => {
-      const pal = palette();
-      const backdrop = art.backdrops[shown?.map_id ?? ""];
-      if (shown && ready(backdrop)) {
-        // The painting is a far layer: it slides a tenth as far as the world when the
-        // camera pans and grows a little when it zooms, both around the view's middle,
-        // so the distance reads as distance. It is sized so it never runs out, even
-        // zoomed all the way in at the edge of the world.
-        const DEPTH = 0.1;
-        const grow = (zoom / ZOOM_MIN) ** 0.2;
-        const k = Math.max(W / backdrop.naturalWidth, H / backdrop.naturalHeight) * 1.08 * grow;
-        const bw = backdrop.naturalWidth * k;
-        const bh = backdrop.naturalHeight * k;
-        const slideX = (cam.x + VIEW_W / 2 - shown.width / 2) * CELL * zoom * DEPTH;
-        const slideY = (cam.y + VIEW_H / 2 - shown.height / 2) * CELL * zoom * DEPTH;
-        const x = Math.max(W - bw, Math.min(0, (W - bw) / 2 - slideX));
-        const y = Math.max(H - bh, Math.min(0, (H - bh) / 2 - slideY));
-        ctx.drawImage(backdrop, x, y, bw, bh);
-        if (shown.map_id === "cavern") {
-          for (let i = 0; i < 40; i++) {
-            ctx.globalAlpha = 0.3 + 0.3 * Math.sin(t / 700 + i);
-            ctx.fillStyle = i % 3 === 0 ? "#67e8f9" : "#c4b5fd";
-            ctx.fillRect((i * 137) % W, (i * 89) % H, 2, 2);
-          }
-          ctx.globalAlpha = 1;
-        }
-        return;
-      }
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, pal.sky[0]);
-      sky.addColorStop(0.7, pal.sky[1]);
-      sky.addColorStop(1, pal.sky[2]);
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
-
-      const cavern = shown?.map_id === "cavern";
-
-      if (cavern) {
-        for (let i = 0; i < 40; i++) {
-          ctx.globalAlpha = 0.3 + 0.3 * Math.sin(t / 700 + i);
-          ctx.fillStyle = i % 3 === 0 ? "#67e8f9" : "#c4b5fd";
-          ctx.fillRect((i * 137) % W, (i * 89) % H, 2, 2);
-        }
-        ctx.globalAlpha = 1;
-      } else {
-        ctx.fillStyle = shown?.map_id === "castles" ? "rgba(254, 240, 138, 0.9)" : "rgba(255, 237, 213, 0.9)";
-        ctx.beginPath();
-        ctx.arc(W * 0.82, H * (shown?.map_id === "castles" ? 0.42 : 0.18), 34, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = pal.hills;
-      ctx.beginPath();
-      ctx.moveTo(0, H - 190);
-      for (let x = 0; x <= W; x += 40) ctx.lineTo(x, H - 250 + Math.sin(x * 0.011) * 40 + Math.sin(x * 0.031) * 14);
-      ctx.lineTo(W, H);
-      ctx.lineTo(0, H);
-      ctx.fill();
-
-      if (cavern) return;
-      const wind = shown?.wind ?? 0;
-      ctx.fillStyle = "rgba(255,255,255,0.8)";
-      for (let i = 0; i < 5; i++) {
-        const drift = (t / 1000) * (6 + wind * 6);
-        const x = ((((i * 233 + drift) % (W + 200)) + W + 200) % (W + 200)) - 100;
-        const y = 40 + ((i * 71) % 110);
-        for (const [dx, dy, r] of [[0, 0, 18], [18, -8, 22], [40, 0, 16]]) {
-          ctx.beginPath();
-          ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    };
-
-    // Dashed lines mark how far a wizard can walk. Only a knock carries anyone past
-    // them, and then nothing stops the fall until the sea.
-    const drawEdgeLines = () => {
-      if (!shown) return;
-      const top = (cam.y - 2) * CELL;
-      const bottom = shown.water_level * CELL;
-      ctx.save();
-      ctx.lineCap = "round";
-      for (const x of [0, shown.width * CELL]) {
-        // The same width and dashes on screen at any zoom.
-        for (const [color, width] of [["rgba(28,25,23,0.45)", 8], ["rgba(255,255,255,0.9)", 4]] as const) {
-          ctx.setLineDash([18 / zoom, 14 / zoom]);
-          ctx.lineDashOffset = -top;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = width / zoom;
-          ctx.beginPath();
-          ctx.moveTo(x, top);
-          ctx.lineTo(x, bottom);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-    };
-
-    const drawWater = (t: number) => {
-      if (!shown) return;
-      const s = scale();
-      const top = shown.water_level * s;
-      ctx.fillStyle = palette().water;
-      ctx.beginPath();
-      const worldW = shown.width * s;
-      const x0 = -EDGE_FADE * s;
-      const x1 = worldW + EDGE_FADE * s;
-      const bottom = (shown.height + dockPad + 4) * s;
-      ctx.moveTo(x0, bottom);
-      for (let x = x0; x <= x1; x += 10) ctx.lineTo(x, top + Math.sin(x * 0.04 + t / 400) * 3);
-      ctx.lineTo(x1, bottom);
-      ctx.fill();
-      // Deeper down the sea turns opaque, so rock under it and open water read as one
-      // sea instead of lighter and darker blocks with hard seams between them.
-      const deep = ctx.createLinearGradient(0, top + 0.5 * s, 0, top + 4 * s);
-      deep.addColorStop(0, "rgba(0,0,0,0)");
-      deep.addColorStop(1, palette().water.replace(/[\d.]+\)$/, "1)"));
-      ctx.fillStyle = deep;
-      ctx.fillRect(x0, top + 0.5 * s, x1 - x0, bottom - top);
-      // A lighter band of rolling swell just under the surface.
-      ctx.fillStyle = "rgba(255,255,255,0.13)";
-      ctx.beginPath();
-      for (let x = x0; x <= x1; x += 10) ctx.lineTo(x, top + 2 * s + Math.sin(x * 0.025 - t / 650) * 3);
-      for (let x = x1; x >= x0; x -= 10) ctx.lineTo(x, top + 3.2 * s + Math.sin(x * 0.03 - t / 500) * 3);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.85)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      for (let x = x0; x <= x1; x += 10) ctx.lineTo(x, top + Math.sin(x * 0.04 + t / 400) * 3);
-      ctx.stroke();
-    };
-
     const LABEL_TALL = 8.6;
     // How far each flamingo has walked, which drives its stride so the feet never skate.
     const walked = new Map<string, number>();
@@ -1031,18 +881,7 @@ const SpellArena = {
     // whole cast to finish. The painted land is cut in place: repainting it all takes a
     // few hundred milliseconds, a visible freeze right on the hit. When the server's land
     // arrives it matches these cells, so it is not repainted either.
-    const carve = (cx: number, cy: number, r: number) => {
-      if (!shown || !cells) return;
-      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(shown.height - 1, Math.ceil(cy + r)); y++) {
-        for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(shown.width - 1, Math.ceil(cx + r)); x++) {
-          if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) cells[y * shown.width + x] = 0;
-        }
-      }
-      if (terrainCanvas && terrainRes === LAND_RES) {
-        carveLand(terrainCanvas, cx, cy, r);
-        if (cx - r < EDGE_FADE || cx + r > shown.width - EDGE_FADE || (ceiling && cy - r < 24)) buildEdges();
-      } else landDirty = true;
-    };
+    const carve = (cx: number, cy: number, r: number) => ground.carve(cx, cy, r);
 
     // A blast lands, all on the same frame: the fireball and ring flash out, the crater
     // opens with a scorched rim, chunks of the land and smoke fly, and the view punches in.
@@ -1633,75 +1472,6 @@ const SpellArena = {
     const floating = () => (myWizard()?.float ?? 0) > 0;
     const moveStep = (now: number) => (floating() ? flyStep(now) : heldDir ? walkStep(now) : undefined);
 
-    // The land carries on past each edge as its own mirror image, so the world's left
-    // and right ends don't look cut off; a cave's ceiling carries on above, fading into
-    // solid rock.
-    let edges: { left: HTMLCanvasElement; right: HTMLCanvasElement; top: HTMLCanvasElement | null } | null = null;
-    const buildEdges = () => {
-      if (!shown || !terrainCanvas) return;
-      const R = terrainRes;
-      const n = EDGE_FADE * R;
-      const h = shown.height * R;
-      const strip = (w: number, hh: number, paint: (c: CanvasRenderingContext2D) => void, fade: (c: CanvasRenderingContext2D) => CanvasGradient) => {
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = hh;
-        const c = canvas.getContext("2d")!;
-        paint(c);
-        c.globalCompositeOperation = "destination-in";
-        c.fillStyle = fade(c);
-        c.fillRect(0, 0, w, hh);
-        return canvas;
-      };
-      const land = terrainCanvas;
-      const mirror = (c: CanvasRenderingContext2D, from: number) => {
-        c.translate(n, 0);
-        c.scale(-1, 1);
-        c.drawImage(land, from, 0, n, h, 0, 0, n, h);
-        c.setTransform(1, 0, 0, 1, 0, 0);
-      };
-      // The mirrored land runs on at full strength, so the edge column meets its own
-      // reflection and the ground and sea carry on seamlessly past the dashed line.
-      const shore = (side: "left" | "right") => {
-        const canvas = document.createElement("canvas");
-        canvas.width = n;
-        canvas.height = h;
-        mirror(canvas.getContext("2d")!, side === "left" ? 0 : land.width - n);
-        return canvas;
-      };
-      const left = shore("left");
-      const right = shore("right");
-      let top: HTMLCanvasElement | null = null;
-      if (ceiling) {
-        const rows = 24 * R;
-        top = strip(land.width, rows, (c) => {
-          c.translate(0, rows);
-          c.scale(1, -1);
-          c.drawImage(land, 0, 0, land.width, rows, 0, 0, land.width, rows);
-        }, (c) => {
-          const g = c.createLinearGradient(0, rows, 0, 0);
-          g.addColorStop(0, "rgba(0,0,0,1)");
-          g.addColorStop(1, "rgba(0,0,0,0)");
-          return g;
-        });
-      }
-      edges = { left, right, top };
-    };
-
-    const buildLand = () => {
-      if (!shown || !cells) return;
-      landDirty = false;
-      const texture = art.textures[shown.map_id];
-      if (ready(texture)) {
-        terrainCanvas = paintLand(cells, shown.width, shown.height, texture, palette(), scorches);
-        terrainRes = LAND_RES;
-      } else {
-        terrainCanvas = terrainImage(cells, shown.width, shown.height, palette());
-        terrainRes = 1;
-      }
-      buildEdges();
-    };
-
     const poseOf = (unit: Unit, now: number, moving: boolean, knocked: boolean): Pose => {
       if (!shown) return "idle";
       if (shown.phase === "game_ended") return "win";
@@ -1806,13 +1576,13 @@ const SpellArena = {
 
     const syncVeil = (now: number) => {
       if (!shown) return;
-      const progress = art.need(shown.map_id);
+      const progress = art.need(lookOf(shown));
       if (veilFill) veilFill.style.width = `${Math.max(4, progress * 100)}%`;
       if (veilMap !== shown.map_id && (progress >= 1 || now - veilSince > VEIL_MAX_MS)) {
         veilMap = shown.map_id;
         // Every flamingo's coloured sheet is made now, behind the veil, not on its first frame.
         if (ready(art.wizard)) for (const p of Object.values(shown.players)) wizardSheet(art.wizard, p.color);
-        if (landDirty) buildLand();
+        if (ground.dirty) ground.build(scorches);
       }
       const lift = veilMap === shown.map_id;
       if (lift !== lifted) {
@@ -1831,7 +1601,7 @@ const SpellArena = {
     const render = (now: number) => {
       frame++;
       syncVeil(now);
-      if (landDirty) buildLand();
+      if (ground.dirty) ground.build(scorches);
       if ((heldDir || heldV) && now >= nextStepAt) moveStep(now);
       if (aimMode === "classic") {
         // The crosshair is out from the start of the turn, even before the mouse moves.
@@ -1853,7 +1623,7 @@ const SpellArena = {
 
       // The camera moves first so the backdrop follows this frame's view, not the last.
       moveCamera(now, dt);
-      drawBackground(now);
+      ground.drawBackground(now, shown?.wind ?? 0);
       const zoomPunch = punchAt(now);
       ctx.save();
       ctx.translate(W / 2, H / 2);
@@ -1862,23 +1632,8 @@ const SpellArena = {
       ctx.scale(zoom, zoom);
       ctx.translate(-cam.x * CELL, -cam.y * CELL);
 
-      if (shown && terrainCanvas) {
-        ctx.imageSmoothingEnabled = terrainRes > 1;
-        if (edges?.top && cam.y < 0) {
-          // Rock carries on above the cave: its top rows mirrored, deepening into solid rock.
-          const rows = 24;
-          const rock = palette().rock[1];
-          ctx.fillStyle = `rgb(${rock[0]}, ${rock[1]}, ${rock[2]})`;
-          ctx.fillRect(-EDGE_FADE * CELL, (cam.y - 2) * CELL, (shown.width + EDGE_FADE * 2) * CELL, (2 - cam.y) * CELL);
-          ctx.drawImage(edges.top, 0, -rows * CELL, shown.width * CELL, rows * CELL);
-        }
-        if (edges) {
-          ctx.drawImage(edges.left, -EDGE_FADE * CELL, 0, EDGE_FADE * CELL, shown.height * CELL);
-          ctx.drawImage(edges.right, shown.width * CELL, 0, EDGE_FADE * CELL, shown.height * CELL);
-        }
-        ctx.drawImage(terrainCanvas, 0, 0, shown.width * CELL, shown.height * CELL);
-        ctx.imageSmoothingEnabled = true;
-        drawEdgeLines();
+      if (shown && ground.drawLand()) {
+        ground.drawEdgeLines(shown.water_level);
         const caster = animation?.cast.caster_id;
         const first = animation?.cast.segments[0]?.path;
         const throwDir = first && first.length > 1 ? Math.sign(first[first.length - 1][0] - first[0][0]) : 0;
@@ -1958,7 +1713,7 @@ const SpellArena = {
           );
           if (flying) ctx.restore();
         }
-        drawWater(now);
+        ground.drawWater(now, shown.water_level);
         for (const unit of units) drawLabels(unit);
         drawTurnMarker(now);
         drawAim(now);

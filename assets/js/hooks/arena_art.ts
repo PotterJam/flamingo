@@ -222,14 +222,10 @@ export function loadArt(onLoad: (name: string) => void) {
     boom: null as HTMLImageElement | null,
     backdrops: {} as Record<string, HTMLImageElement | null>,
     textures: {} as Record<string, HTMLImageElement | null>,
-    // Starts loading what an arena on `map` needs before it is shown, and says how much
-    // of it is in, from 0 to 1.
-    need(map: string) {
-      if (!(map in art.backdrops)) {
-        art.backdrops[map] = load(`bg_${map}`, "high");
-        art.textures[map] = load(`tex_${map}`, "high");
-      }
-      const parts = ["wizard", `bg_${map}`, `tex_${map}`].flatMap((n) => progress.get(n) ?? []);
+    need({ backdrop, texture }: { backdrop: string; texture: string }) {
+      if (!(backdrop in art.backdrops)) art.backdrops[backdrop] = load(`bg_${backdrop}`, "high");
+      if (!(texture in art.textures)) art.textures[texture] = load(`tex_${texture}`, "high");
+      const parts = ["wizard", `bg_${backdrop}`, `tex_${texture}`].flatMap((n) => progress.get(n) ?? []);
       if (parts.every((p) => p.done)) {
         if (!art.crates) {
           art.crates = load("crates", "low");
