@@ -1,7 +1,8 @@
 defmodule Flamingo.GameModes.Spellslingers.SpellbookTest do
   use ExUnit.Case, async: true
 
-  alias Flamingo.GameModes.Spellslingers.{Catalog, Sandbox, Spellbook}
+  alias Flamingo.GameModes.Spellslingers.{Catalog, Recipe, Sandbox, Spellbook}
+  alias FlamingoWeb.GameModes.Spellslingers.Workshop.SpellDraft
 
   @tag :tmp_dir
   test "writing the spellbook and reading it back gives the same spells", %{tmp_dir: dir} do
@@ -18,6 +19,42 @@ defmodule Flamingo.GameModes.Spellslingers.SpellbookTest do
     assert Catalog.starting_ammo()["thunderegg"] == 1
     refute Map.has_key?(Catalog.starting_ammo(), "firebolt")
     assert Catalog.unlock("starfall") == 6
+  end
+
+  test "every spell, recipe part and workshop combination casts in the sandbox" do
+    state = Sandbox.new("isles", 7)
+    [dummy | _] = for {"bot-" <> _, u} <- state.units, do: u
+    blank = SpellDraft.blank([])
+    casts = for {_, cast} <- SpellDraft.casts(blank), do: cast
+
+    built =
+      for {_, effect} <- SpellDraft.effects(), cast <- casts do
+        {"#{effect} #{cast}",
+         SpellDraft.apply(blank, %{"effect" => "#{effect}", "cast" => cast}, [], [])}
+      end
+
+    parts =
+      for part <- Recipe.part_ids(), cast <- casts do
+        spell = SpellDraft.apply(blank, %{"cast" => cast}, [], [])
+        {"#{part} part #{cast}", %{spell | recipe: %{impact: [%{part: part}]}}}
+      end
+
+    book = for spell <- Catalog.spells(), do: {spell.id, spell}
+
+    failures =
+      for {label, spell} <- book ++ built ++ parts,
+          error = cast_error(state, spell, dummy),
+          do: {label, error}
+
+    assert [] == failures
+  end
+
+  defp cast_error(state, spell, dummy) do
+    target = if spell.place, do: {dummy.x * 1.0, dummy.y - 2.0}
+    Sandbox.cast(state, spell, 60, 70, target)
+    nil
+  rescue
+    error -> Exception.message(error)
   end
 
   describe "recipe spells" do

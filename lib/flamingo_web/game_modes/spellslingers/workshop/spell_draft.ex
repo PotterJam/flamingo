@@ -22,6 +22,8 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellDraft do
     starfall: "Rain bombs over the whole map"
   ]
 
+  @spot_effects [:meteors, :slab, :blink, :anvil]
+
   @casts [
     {"Thrown lob", "charge"},
     {"Straight beam", "beam"},
@@ -61,7 +63,12 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellDraft do
   ]
 
   def effects, do: Enum.map(@effects, fn {id, label} -> {"#{id} · #{label}", id} end)
-  def casts, do: @casts
+
+  def casts(%{effect: effect}) when effect in @spot_effects,
+    do: Enum.filter(@casts, fn {_, cast} -> cast in ["place", "sky"] end)
+
+  def casts(_spell), do: @casts
+
   def schools, do: @schools
   def numbers, do: @numbers
   def flags, do: @flags
@@ -138,6 +145,7 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellDraft do
     |> put_traits(params["traits"], traits)
     |> put_cast(params["cast"], cast_of(spell))
     |> put_effect(params["effect"])
+    |> put_spot()
     |> put_scatter(params["scatter"])
     |> put_walk(params["walk"])
     |> put_recipe(params["recipe"])
@@ -249,6 +257,11 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellDraft do
         %{spell | effect: atom}
     end
   end
+
+  defp put_spot(%{effect: effect, place: false} = spell) when effect in @spot_effects,
+    do: put_cast(spell, "sky", nil)
+
+  defp put_spot(spell), do: spell
 
   defp put_scatter(%{scatter: %{} = scatter} = spell, %{} = params) do
     speeds =

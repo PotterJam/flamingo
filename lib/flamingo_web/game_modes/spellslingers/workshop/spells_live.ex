@@ -223,7 +223,7 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellsLive do
                   field={@form[:cast]}
                   type="select"
                   label="Cast"
-                  options={SpellDraft.casts()}
+                  options={SpellDraft.casts(@spell)}
                   class={@select}
                 />
                 <.input
