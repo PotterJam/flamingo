@@ -76,24 +76,19 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     Fx.at(%{fx | segments: [segment | fx.segments]}, start + length(path) - 1)
   end
 
-  # Whether a flight ended on land or a unit, where it can go off, rather than in the
-  # sea or off the map.
   defp struck?({kind, _pos}), do: kind in [:terrain, :unit]
 
-  # Records a flight that blasts `radius` wide if it struck anything.
   defp add_flight(fx, path, start, spell_id, radius, impact) do
     hit? = struck?(impact)
     add_segment(fx, path, start, spell_id, if(hit?, do: radius, else: 0), hit?)
   end
 
-  # Flies a bomb from `origin` at step `start` and blasts wherever it strikes.
   defp drop_bomb(fx, actor, spell, spell_id, origin, velocity, start) do
     {path, impact} = Physics.fly(fx.state, origin, velocity, spell, nil)
     fx = add_flight(fx, path, start, spell_id, spell.radius, impact)
     if struck?(impact), do: blast(fx, actor, elem(impact, 1), spell), else: fx
   end
 
-  # A thrown spell that simply goes off where it lands.
   defp throw_and_blast(fx, actor, spell, angle, power, steer \\ nil) do
     case throw_spell(fx, actor, spell, angle, power, steer) do
       {fx, {kind, pos}, _} when kind in [:terrain, :unit] -> blast(fx, actor, pos, spell)
@@ -101,8 +96,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # The throw that flies a hooked flamingo on a short arc to land just in front of the
-  # thrower, on the side it came from.
   defp pull(state, unit, caster) do
     g = state.tuning.gravity
     side = if unit.x >= caster.x, do: 1, else: -1
@@ -124,13 +117,11 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   def effect(:blast, fx, actor, spell, angle, power),
     do: throw_and_blast(fx, actor, spell, angle, power)
 
-  # A Beach Ball bounces three times and bursts on its fourth landing.
   def effect(:bounce, fx, actor, spell, angle, power) do
     origin = Units.caster_origin(fx.state, actor)
     bounce(fx, actor, spell, origin, Physics.launch(spell, angle, power), actor, 0, 3)
   end
 
-  # The Disco Ball bounces once, then the sky holds its breath.
   def effect(:holy, fx, actor, spell, angle, power) do
     origin = Units.caster_origin(fx.state, actor)
     fx = bounce(fx, actor, spell, origin, Physics.launch(spell, angle, power), actor, 0, 1)
@@ -179,8 +170,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     throw_and_blast(fx, actor, spell, angle, power, steer)
   end
 
-  # The crab lands, then hops on the way it was thrown until it reaches a wizard, runs
-  # out of hops or falls in the sea. A wall turns it round once.
   def effect(:hare, fx, actor, spell, angle, power) do
     case throw_spell(fx, actor, spell, angle, power) do
       {fx, {kind, {x, y}}, steps} when kind in [:terrain, :unit] ->
@@ -204,8 +193,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # The shrimp on its string: it flies straight along the aim and tempts the first flamingo it
-  # meets, who is yanked through the air to land at the thrower's feet. Rock stops it.
   def effect(:hook, fx, actor, spell, angle, _power) do
     {ox, oy} = Units.caster_origin(fx.state, actor)
     oy = oy + 1.5
@@ -346,8 +333,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # The lawn flamingo falls from the top of the sky and smashes down through whatever is below,
-  # blasting at every slam until it sinks or has slammed six times.
   def effect(:anvil, %{target: {x, _}} = fx, actor, spell, _angle, _power) do
     x = clamp(x, 2, @width - 3)
     start = {x, Terrain.sky_row(fx.state, floor(x)) - 6.0}
@@ -423,7 +408,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     drop_bomb(fx, actor, spell, spell.id, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, start)
   end
 
-  # Little bombs flung out of an impact, each with its own blast (the spell's `scatter`).
   defp scatter(
          fx,
          actor,
@@ -476,7 +460,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # A wizard close enough for the crab to go off on; its own caster only once it is clear.
   defp prey?(state, actor, n, {x, y}) do
     Enum.any?(Map.values(state.units), fn unit ->
       unit.kind == :wizard and Units.alive_unit?(unit) and (unit.id != actor or n >= 3) and
@@ -508,7 +491,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
     if struck?(impact) do
       fx = blast(fx, actor, {x, y}, spell)
-      # A wizard it lands on is flattened once; the lawn flamingo carries on down through them.
       struck = if kind == :unit, do: Physics.unit_hit(fx.state, x, y, fn _ -> true end)
       slam(fx, actor, spell, {x, y - 0.5}, start + length(path) - 1, left - 1, struck)
     else
@@ -549,7 +531,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  # Bounces off a floor or ceiling when the ball moved into it vertically, else off a wall.
   defp reflect(state, {bx, _by}, {_x, y}, {vx, vy}) do
     if Terrain.solid?(state.terrain, floor(bx), floor(y)) do
       {vx * 0.7, if(vy > 0, do: min(-vy * 0.6, -14.0), else: -vy * 0.6)}

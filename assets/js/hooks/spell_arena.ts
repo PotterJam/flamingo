@@ -3,14 +3,8 @@ import { CRATE_FRAME, CRATE_SIZE, LAND_RES, PALETTES, SPELL_CELL, WIZARD, carveL
 import { drawSight, type AimMode } from "./arena_aim";
 import { createEffects } from "./arena_effects";
 import { SHEET_TALL, createFlamingos, type Pose } from "./arena_flamingo";
-import { blocked, flightPreview, predictStep, type Physics, type World } from "./spell_rules";
+import { blocked, flightPreview, predictStep, type Physics } from "./spell_rules";
 import { msAt, pointAt, stepAt, type Point, type Segment, type Timeline, type TimelineEvent } from "./spell_timeline";
-
-// Renders the Spellslingers arena: destructible terrain, flamingos, crates, Nest Eggs, aiming,
-// and the playback of each cast. The server owns every rule and all physics; this hook
-// only draws its snapshots, animates the flight and knockback paths the server computed,
-// and turns pointer and keyboard input into commands.
-
 
 type Unit = {
   id: string;
@@ -44,14 +38,10 @@ type Spell = {
   // Its frame in the spells sheet, and how far a beam reaches (null: across the map).
   sprite: number;
   range?: number | null;
-  // How it looks in flight: its sprite's size across in pixels, whether it spins as it
-  // goes, whether it faces the way it flies, and the heading (degrees clockwise from
-  // pointing right) its sprite was painted flying along.
   size?: number;
   spin?: boolean;
   faces?: boolean;
   heading?: number | null;
-  // How it sounds (see spell_sounds.ts).
   school?: School;
   meteor?: boolean;
 };
@@ -304,8 +294,6 @@ const SpellArena = {
     let flashUntil = 0;
     // Where blasts have scorched the land, burned into it each time it is repainted.
     let scorches: { x: number; y: number; r: number }[] = [];
-    // Everything a blast throws up, the numbers that pop over units, and the shake and
-    // zoom punch of an impact (see arena_effects.ts).
     const { burst, float, ring, scar, blast, shake, shakeOffset, kick, punchAt, drawScars, drawFloaters, drawBooms, drawRings, drawSmoke, drawParticles } = createEffects(ctx, {
       cell: () => scale(),
       boom: () => art.boom,
@@ -429,8 +417,6 @@ const SpellArena = {
       float((x + 0.5) * s, (y - above) * s, text, color, size, max);
     };
 
-    // A unit's health changing on the board: the number pops over it, and a hit makes it
-    // flinch.
     const showHealth = (unit: Unit, delta: number, now: number) => {
       if (delta < 0) {
         floatText(unit, `${delta}`, "#ef4444", delta <= -30 ? 24 : 18);
@@ -445,8 +431,6 @@ const SpellArena = {
       if (deltas.some((d) => d > 0)) sounds.heal();
     };
 
-    // Shows how much each unit's health changed between two states, where it stood: what
-    // no timeline played (a crate picked up in flight, a player leaving).
     const announceChanges = (before: ArenaState, after: ArenaState) => {
       const old = new Map(before.units.map((u) => [u.id, u]));
       const now = performance.now();
@@ -466,7 +450,6 @@ const SpellArena = {
         deltas.push(delta);
       }
       soundHealth(deltas);
-      // Someone new on the board: a player who joined for a rematch.
       if (joined) sounds.joined();
     };
 
@@ -539,7 +522,6 @@ const SpellArena = {
         }
         edgeArmed = false;
         sounds.cast({ ...cast, spell: cast.spell }, stepMs());
-        // The wingtip flares as the spell leaves it.
         const caster = shown.units.find((u) => u.id === cast.caster_id);
         if (caster && cast.segments.length) {
           const s = scale();
@@ -575,10 +557,8 @@ const SpellArena = {
     // During the retreat after a cast the wizard still moves, but casts nothing more.
     const canCast = () => canAct() && !shown!.retreat;
 
-    // The board as the mirrored rules read it (see spell_rules.ts).
-    const world = (): World => ({ width: shown!.width, height: shown!.height, water_level: shown!.water_level, wind: shown!.wind, physics: shown!.physics, solid: solidAt });
+    const world = () => ({ width: shown!.width, height: shown!.height, water_level: shown!.water_level, wind: shown!.wind, physics: shown!.physics, solid: solidAt });
 
-    // The arc the selected spell would fly at this power, for the aiming dots.
     const previewPath = (power: number, steps: number) => {
       const wizard = myWizard();
       const spell = spellDef();
@@ -722,15 +702,11 @@ const SpellArena = {
       ctx.stroke();
     };
 
-    // Nameplates sit LABEL_TALL cells above the feet, just over the head tuft.
     const LABEL_TALL = 8.6;
     // How far each flamingo has walked, which drives its stride so the feet never skate.
     const walked = new Map<string, number>();
     const faced = new Map<string, number>();
     const landedAt = new Map<string, number>();
-    // A dropping flamingo beats its wings on the server's rhythm (`Physics.flapping?`),
-    // which is where its fall brakes. `since` is how long it has been dropping; this is
-    // how long ago its beats began, while it is in one, or null.
     const flapping = (since: number) => {
       const flap = shown?.physics.flap;
       return flap && since > flap.first && (since - flap.first) % flap.every < flap.ms ? since - flap.first : null;
@@ -947,7 +923,6 @@ const SpellArena = {
       ctx.stroke();
     };
 
-    // A flamingo gone from one cell and there at another: a flash at each, and the sound.
     const blinkFlash = (from: [number, number] | undefined, [x, y]: [number, number]) => {
       const s = scale();
       const color = colorOf("blink", "#a855f7");
@@ -957,7 +932,6 @@ const SpellArena = {
       burst((x + 0.5) * s, (y - 1) * s, "#fff", 16, 60);
     };
 
-    // One step of the simulation as played, and the step the timeline on screen has reached.
     const stepMs = () => (shown!.physics.dt * 1000) / shown!.physics.playback_speed;
     const stepNow = (now: number) => (animation ? stepAt(animation.cast, now - animation.start, stepMs()) : 0);
 
@@ -1068,7 +1042,6 @@ const SpellArena = {
     // spinning, or hopping), with a trail; beams and swings are drawn as what they are.
     // Sprites painted heading somewhere turn to fly that way (the shrimp falls down and
     // to the left); round ones spin as they go; the fly and the crab face the way they go.
-    // Which a spell does, and its size, is in the server's catalog.
     const drawProjectile = (segment: Segment, local: number, x: number, y: number, color: string) => {
       const s = scale();
       const id = segment.spell;
@@ -1170,7 +1143,6 @@ const SpellArena = {
     };
     const now = () => performance.now();
 
-    // A flight ending without a blast: a bounce, a hop, a shelf or egg set down, a blink.
     const landed = (segment: Segment, x: number, y: number, color: string) => {
       const s = scale();
       if (!segment.hit) {
@@ -1738,8 +1710,6 @@ const SpellArena = {
       return "idle";
     };
 
-    // A bot lines up its shot where everyone can see it: the arc grows out from its wingtip
-    // (or a crosshair settles on the spot) before it lets fly.
     let botAimSince = 0;
     let botAimKey = "";
     const botFacing = (unit: Unit) => {

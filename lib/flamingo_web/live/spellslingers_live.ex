@@ -38,9 +38,6 @@ defmodule FlamingoWeb.SpellslingersLive do
        quick_used: false,
        retreat?: false,
        sudden_death?: false,
-       # What the HUD and chronicle show while the arena plays the server's timelines,
-       # and snapshots that change the turn or end the duel, held until the arena has
-       # played what came before them.
        playback: Playback.new(),
        queued: [],
        sent: %{},
@@ -231,7 +228,6 @@ defmodule FlamingoWeb.SpellslingersLive do
   end
 
   def handle_event("select_spell", %{"spell" => spell}, socket) do
-    # Quick spells and aimless ones (Flock Stomp) need no aim: picking one casts it.
     quick? = Enum.any?(Spellslingers.spells(), &(&1.id == spell and &1.input == "instant"))
 
     cond do
@@ -363,8 +359,6 @@ defmodule FlamingoWeb.SpellslingersLive do
   def handle_info({:room_snapshot, snapshot}, socket),
     do: {:noreply, route_snapshot(socket, snapshot)}
 
-  # A timeline's moment has come: its health or line shows, and once every timeline has
-  # played, any turn change or result waiting on them follows.
   def handle_info({:timeline, id, moment}, socket) do
     if Playback.playing?(socket.assigns.playback, id) do
       socket = play(socket, Playback.moment(socket.assigns.playback, id, moment))
@@ -401,7 +395,6 @@ defmodule FlamingoWeb.SpellslingersLive do
     end
   end
 
-  # Takes on what the playback now shows, and sets the timers for its next moments.
   defp play(socket, {playback, timers}) do
     for {ms, {id, moment}} <- timers,
         do: Process.send_after(self(), {:timeline, id, moment}, ms)
@@ -462,7 +455,6 @@ defmodule FlamingoWeb.SpellslingersLive do
         do: update(socket, :playback, &Playback.rematch/1),
         else: socket
 
-    # Health and chronicle lines from a new timeline show as it plays, not yet.
     %{playback: playback, units: units} = socket.assigns
 
     socket =

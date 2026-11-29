@@ -1,11 +1,5 @@
-// A Spellslingers timeline as the server records it (`Timeline` in
-// lib/flamingo/game_modes/spellslingers/timeline.ex), and its clock: which step plays at
-// which millisecond. The arena draws from these; nothing here touches the canvas.
-
 export type Point = [number, number];
 
-// A spell's flight (in cells) from step `start`; it blasts `radius` wide where it ends
-// when it `hit` something.
 export type Segment = { path: Point[]; start: number; spell: string; radius: number; hit: boolean };
 
 // One thing a timeline does at a moment: `at` is its step, `ms` when it plays after the
@@ -38,18 +32,14 @@ export type Timeline = {
   grand?: boolean;
   auras: { id: string; kind: string }[];
   flight_steps: number;
-  // A knockout slows the timeline from `slow_at`; the Disco Ball holds still for a beat.
   slow_at: number | null;
   beat: { at: number; ms: number } | null;
   lead_ms: number;
   duration_ms: number;
 };
 
-// A knockout's knockbacks open at 0.35 speed for KO_SLOW_MS, then ease back to full
-// speed over the next KO_SLOW_MS (the server's `@ko_slow_ms`).
 const KO_SLOW_MS = 250;
 
-// How long the slowed-down stretch takes to play `played` ms of the simulation.
 function unwarp(played: number) {
   const k = KO_SLOW_MS;
   if (played <= 0.35 * k) return played / 0.35;
@@ -61,8 +51,6 @@ function unwarp(played: number) {
   return played + 0.975 * k;
 }
 
-// When step `at` plays, in ms after the timeline starts, as the server works it out
-// (`Timeline.ms`). `stepMs` is how long one step takes on screen.
 export function msAt(timeline: Timeline, at: number, stepMs: number) {
   const beat = timeline.beat && at > timeline.beat.at ? timeline.beat.ms : 0;
   if (timeline.slow_at !== null && at > timeline.slow_at) {
@@ -71,7 +59,6 @@ export function msAt(timeline: Timeline, at: number, stepMs: number) {
   return timeline.lead_ms + at * stepMs + beat;
 }
 
-// The last step anything in the timeline happens at.
 export function lastStep(timeline: Timeline) {
   return Math.max(
     timeline.flight_steps,
@@ -81,12 +68,8 @@ export function lastStep(timeline: Timeline) {
   );
 }
 
-// The step playing `elapsed` ms after the timeline started: `msAt` the other way round.
-// It is negative while a grand spell's title card plays, and carries on at full speed
-// past the timeline's end.
 export function stepAt(timeline: Timeline, elapsed: number, stepMs: number) {
   if (elapsed < timeline.lead_ms) return (elapsed - timeline.lead_ms) / stepMs;
-  // The Disco Ball's beat holds still on its impact step.
   const { beat } = timeline;
   if (beat && elapsed >= msAt(timeline, beat.at, stepMs) && elapsed < msAt(timeline, beat.at, stepMs) + beat.ms) return beat.at;
   let lo = 0;
@@ -100,7 +83,6 @@ export function stepAt(timeline: Timeline, elapsed: number, stepMs: number) {
   return lo;
 }
 
-// Where a path is at a (fractional) step along it, holding at either end.
 export function pointAt(path: Point[], index: number): Point {
   const last = path.length - 1;
   const i = Math.max(0, Math.min(Math.floor(index), last));

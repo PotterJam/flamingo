@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
 import { blocked, flightPreview, predictStep, type World } from "./spell_rules";
 
-// The board these numbers were taken from on the server: flat ground with its surface at
-// row 80, a pit 5 deep at columns 90..92, a wall 3 high at columns 120..121, wind 3, and
-// flamingos standing at columns 100 (the caster), 140 and 80.
 const world: World = {
   width: 300,
   height: 110,
@@ -18,15 +15,10 @@ const mudPie = { speed: 1, wind: 1, gravity: 1 };
 const beachBall = { speed: 1, wind: 0.3, gravity: 1 };
 const quill = { speed: 1.6, wind: 0, gravity: 0 };
 
-// Each row is a throw and what the server's `Physics.fly` flew for it: how many points
-// before the impact, and the first, middle and last of them.
 const FLIGHTS: [typeof mudPie, number, number, number, [number, number][]][] = [
   [mudPie, 45, 60, 44, [[101.8314, 76.7371], [133.0649, 64.3356], [166.3462, 79.949]]],
-  // Thrown the other way, against the wind.
   [mudPie, 170, 35.5, 12, [[99.4169, 77.8685], [93.0796, 78.3561], [88.0098, 80.4344]]],
-  // Over the head of the flamingo at column 140.
   [beachBall, 20, 80, 30, [[102.8478, 77.2071], [138.3409, 72.6099], [171.9355, 80.6615]]],
-  // Dead straight into the wall, and into the flamingo at column 80.
   [quill, 0, 100, 3, [[105.492, 78], [110.484, 78], [115.476, 78]]],
   [quill, 180, 100, 3, [[95.508, 78], [90.516, 78], [85.524, 78]]],
 ];
@@ -48,12 +40,10 @@ test("the arc shows no more steps than asked for", () => {
 
 test("a step climbs two cells, stops at three, and at the map's sides", () => {
   expect(predictStep(world, { x: 100, y: 80 }, 1, false)).toEqual({ x: 101, y: 80 });
-  // The wall is 3 high from either side.
   expect(predictStep(world, { x: 119, y: 80 }, 1, false)).toBeNull();
   expect(predictStep(world, { x: 122, y: 80 }, -1, false)).toBeNull();
   expect(predictStep(world, { x: 0, y: 80 }, -1, false)).toBeNull();
   expect(predictStep(world, { x: 299, y: 80 }, 1, false)).toBeNull();
-  // A ledge 2 high is climbed, and walked back down.
   const ledge: World = { ...world, solid: (x, y) => y > 80 || (x >= 110 && y > 78) };
   expect(predictStep(ledge, { x: 109, y: 80 }, 1, false)).toEqual({ x: 110, y: 78 });
   expect(predictStep(ledge, { x: 110, y: 78 }, -1, false)).toEqual({ x: 109, y: 80 });

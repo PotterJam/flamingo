@@ -284,8 +284,6 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
     arc(:knock, state, unit, start, velocity, [{unit.x * 1.0, unit.y * 1.0}], 0)
   end
 
-  # Flies a unit through the air a step at a time, a jump or a knock, until it meets
-  # the land (it stops just short), falls in the sea, or has flown 300 steps.
   defp arc(_kind, _state, unit, pos, _v, path, 300), do: land(unit, pos, path)
 
   defp arc(kind, state, unit, {x, y}, {vx, vy}, path, n) do
@@ -294,7 +292,6 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
 
     case arc_step(kind, state, unit, {x, y}, {vx, vy}, substeps) do
       {:gone, {px, py}} ->
-        # Only a knock carries a unit past the map's sides.
         x = if kind == :jump, do: px |> floor() |> clamp(0, @width - 1), else: floor(px)
         unit = %{unit | x: x, y: state.water_level}
         {unit, Enum.reverse([{px - 0.5, py - 0.5} | path])}

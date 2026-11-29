@@ -8,7 +8,6 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
   defp line(n, text, timeline \\ nil, ms \\ nil),
     do: %{n: n, text: text, timeline: timeline, ms: ms}
 
-  # A cast that hits "b" for 40 at 300 ms and knocks it out at 900 ms, over 1500 ms.
   defp cast(id) do
     %{
       id: id,
@@ -24,7 +23,6 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
   defp texts(playback), do: Enum.map(playback.log, & &1.text)
   defp shown(playback, unit), do: Map.take(Playback.shown(playback, unit), [:hp, :dead])
 
-  # A page that has mounted on a quiet board and then receives the cast's snapshot.
   defp taken do
     before = [unit("a", 150), unit("b", 80)]
     {playback, []} = Playback.take(Playback.new(), [], nil, [line(1, "The duel begins!")], true)
@@ -52,12 +50,9 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
     {playback, timers} = taken()
 
     refute Playback.idle?(playback)
-    # The cast's own line shows at once; the knockout's waits for its moment.
     assert texts(playback) == ["A uses Mud Pie.", "The duel begins!"]
-    # The snapshot's board already has "b" at 0, but the HUD still shows what it did.
     assert shown(playback, %{unit("b", 0) | dead: true}) == %{hp: 80, dead: false}
     assert shown(playback, unit("a", 150)) == %{hp: 150, dead: false}
-    # An arena that never says it started is given the timeline's length and 5 s more.
     assert timers == [{6500, {7, :unplayed}}]
   end
 
@@ -66,7 +61,6 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
     {playback, timers} = Playback.start(playback, 7)
     dead = %{unit("b", 0) | dead: true}
 
-    # Every moment is 100 ms behind the arena; the crate changes no health, so it has none.
     assert Enum.map(timers, &elem(&1, 0)) == [400, 1000, 1000, 1600]
     [hit, ko, said, done] = Enum.map(timers, &elem(&1, 1))
 
@@ -83,7 +77,6 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
 
     {playback, []} = Playback.moment(playback, 7, elem(done, 1))
     assert Playback.idle?(playback)
-    # Nothing is held any more: the HUD shows the board as it is.
     assert shown(playback, unit("b", 5)) == %{hp: 5, dead: false}
   end
 
@@ -120,7 +113,6 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
     assert Playback.idle?(playback)
     assert texts(playback) == ["B is defeated!", "A uses Mud Pie.", "The duel begins!"]
     assert shown(playback, unit("b", 0)) == %{hp: 0, dead: false}
-    # Its moments, still on their way, show nothing more.
     event = {:event, %{kind: "hit", id: "b", hp: 40, ms: 300}}
     assert {playback, []} == Playback.moment(playback, 7, event)
   end
@@ -131,7 +123,6 @@ defmodule FlamingoWeb.SpellslingersPlaybackTest do
 
     assert Playback.idle?(fresh)
     assert fresh.log == []
-    # A snapshot repeating the last duel's timeline and lines plays nothing again.
     {again, []} = Playback.take(fresh, [], cast(7), [line(2, "A uses Mud Pie.")], false)
     assert again.log == []
   end

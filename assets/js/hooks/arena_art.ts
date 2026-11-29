@@ -1,8 +1,3 @@
-// Painted art for the Spellslingers arena: the per-arena backdrop and ground texture,
-// the flamingo sprite sheet, and the land itself, traced smooth from the
-// server's cell grid and painted with an outline, a grass lip and darker depths.
-// Physics never looks at any of this; it stays on the cells.
-
 const BASE = "/images/spellslingers";
 
 // Flamingo sheet frames, left to right, each WIZARD_W x WIZARD_H with the feet centred on
@@ -582,7 +577,6 @@ function hash(x: number, y: number) {
   return n - Math.floor(n);
 }
 
-// The land before its texture has loaded: flat colours by depth.
 export function terrainImage(cells: Uint8Array, width: number, height: number, palette: Palette) {
   const canvas = document.createElement("canvas");
   canvas.width = width;

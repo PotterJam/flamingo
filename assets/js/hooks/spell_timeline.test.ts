@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { lastStep, msAt, pointAt, stepAt, type Timeline } from "./spell_timeline";
 
-// One step as played: the server's @dt (0.04 s) at its @playback_speed (2.2).
 const STEP_MS = 40 / 2.2;
 
 const timeline = (attrs: Partial<Timeline>): Timeline => ({
@@ -21,12 +20,9 @@ const timeline = (attrs: Partial<Timeline>): Timeline => ({
   ...attrs,
 });
 
-// Each row is a timeline and [step, ms] pairs printed by the server's `Timeline.ms/2`,
-// so the two clocks cannot drift apart unnoticed.
 const SERVER: [Partial<Timeline>, [number, number][]][] = [
   [{}, [[0, 0], [1, 18], [10, 182], [37.5, 682]]],
   [{ lead_ms: 1300 }, [[0, 1300], [20, 1664]]],
-  // A knockout slows the knockbacks: slow, easing, then full speed again.
   [{ slow_at: 12 }, [[12, 218], [13, 270], [15, 374], [20, 584], [26, 716], [27, 735], [40, 971], [90, 1880]]],
   [{ lead_ms: 1300, beat: { at: 30, ms: 140 } }, [[30, 1845], [31, 2004], [50, 2349]]],
   [{ lead_ms: 1300, beat: { at: 30, ms: 140 }, slow_at: 44 }, [[30, 1845], [44, 2240], [45, 2292], [60, 2775], [100, 3502]]],

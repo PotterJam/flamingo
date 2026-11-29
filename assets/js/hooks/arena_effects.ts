@@ -1,8 +1,3 @@
-// What the Spellslingers arena throws up around the action: sparks and clods of land,
-// the painted explosion, its ring and smoke, glowing scars, the numbers that pop over
-// units, and the shake and zoom punch of an impact. It owns all of them and draws them
-// in screen pixels on the arena's canvas; it knows nothing of the game.
-
 import { BOOM_CELL, BOOM_FRAMES, ready } from "./arena_art";
 
 type Floater = { x: number; y: number; text: string; color: string; size: number; life: number; max: number };
@@ -29,9 +24,6 @@ type Smoke = { x: number; y: number; r: number; vx: number; vy: number; life: nu
 
 type Rgb = [number, number, number];
 
-// `cell` is how many pixels a cell of the world is drawn across, `boom` the painted
-// explosion sheet once it has loaded, and `solid` whether a cell is land, for clods to
-// bounce on.
 export function createEffects(
   ctx: CanvasRenderingContext2D,
   env: { cell: () => number; boom: () => HTMLImageElement | null | undefined; solid: (x: number, y: number) => boolean },
@@ -44,7 +36,6 @@ export function createEffects(
   // Painted explosions playing out, each its size across in screen pixels.
   let booms: { x: number; y: number; size: number; born: number; flip: number }[] = [];
   let smokes: Smoke[] = [];
-  // Glowing rims a grand blast leaves behind (in cells), cooling over a few seconds.
   let scars: { x: number; y: number; r: number; born: number }[] = [];
   let shakeUntil = 0;
   let shakePower = 0;
@@ -75,13 +66,10 @@ export function createEffects(
     }
   };
 
-
-  // Text that pops at (x, y) and drifts up for `life` ms.
   const float = (x: number, y: number, text: string, color: string, size: number, life: number) => {
     floaters.push({ x, y, text, color, size, life, max: life });
   };
 
-  // A flash ring racing out from (x, y) from the moment `born`.
   const ring = (x: number, y: number, r: number, born: number, color: string) => {
     rings.push({ x, y, r, born, color });
   };
@@ -95,7 +83,6 @@ export function createEffects(
     shakeUntil = Math.max(shakeUntil, performance.now() + ms);
   };
 
-  // How far the view is jolted this frame, or null when nothing is shaking it.
   const shakeOffset = (now: number): [number, number] | null => {
     if (now >= shakeUntil) {
       shakePower = 0;
@@ -108,8 +95,6 @@ export function createEffects(
     return [(Math.sin(now / 42) + Math.sin(now / 29) * 0.6) * amp, (Math.cos(now / 37) + Math.sin(now / 23) * 0.6) * amp];
   };
 
-  // A blast at cell (x, y): the fireball and ring flash out, clods in the colours of
-  // the `land` and smoke on the `wind` fly, and the view punches in.
   const blast = (x: number, y: number, radius: number, color: string, land: Rgb[], wind: number) => {
   const s = scale();
   rings.push({ x: x * s, y: y * s, r: (radius + 2) * s * 1.5, born: performance.now(), color });

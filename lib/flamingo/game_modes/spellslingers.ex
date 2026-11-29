@@ -70,7 +70,6 @@ defmodule Flamingo.GameModes.Spellslingers do
       quick_used: false,
       # After a cast the wizard may still move for a few seconds, but not cast.
       retreat: false,
-      # Nest Eggs waiting for their caster's turn to end.
       runes: [],
       bot_plan: nil,
       # The shot a bot is lining up, shown to everyone before it fires.
@@ -378,7 +377,6 @@ defmodule Flamingo.GameModes.Spellslingers do
   def timeout(%{phase: :arena_aim, retreat: true} = state, :arena_retreat, context),
     do: end_turn(state, context)
 
-  # The caster's Nest Eggs have gone off; the turn ends as usual from here.
   def timeout(%{phase: :arena_resolve} = state, :arena_runes, context),
     do: finish_turn(state, context)
 
@@ -461,7 +459,6 @@ defmodule Flamingo.GameModes.Spellslingers do
       bot_aim: state.bot_aim,
       sudden_death: state.sudden_death,
       locked: locked(state, viewer),
-      # Everything clients draw and sound: the arsenal, and the wild-magic coconut.
       spells: Catalog.spells() ++ [Catalog.surge()],
       timeline: state.timeline,
       log: Enum.map(state.log, &Map.take(&1, [:n, :text, :timeline, :ms])),
@@ -564,8 +561,6 @@ defmodule Flamingo.GameModes.Spellslingers do
     end
   end
 
-  # Ends the current wizard's turn: first their Nest Eggs go off, played out like a
-  # cast, then the rest of the turn's end.
   defp end_turn(state, context) do
     state = %{state | retreat: false, bot_aim: nil}
 
@@ -912,8 +907,6 @@ defmodule Flamingo.GameModes.Spellslingers do
       else: play_out(state, :arena_resolve, 500)
   end
 
-  # Holds the duel in :arena_resolve while clients play the timeline just recorded, then
-  # `pause` ms more, before the `then` timeout carries on. A bot's next move waits too.
   defp play_out(state, then, pause) do
     ok(%{state | phase: :arena_resolve}, [
       :cancel_hint_timeout,

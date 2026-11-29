@@ -1098,7 +1098,6 @@ defmodule Flamingo.GameModes.SpellslingersTest do
       assert_in_delta dy, y, 1.0e-9
     end
 
-    # A throw goes along its aim, faster for more power and never slower than power 5.
     spell = %{speed: 1.0}
     {vx, vy} = Physics.launch(spell, 30, 50)
     assert_in_delta :math.atan2(-vy, vx) * 180 / :math.pi(), 30, 1.0e-9

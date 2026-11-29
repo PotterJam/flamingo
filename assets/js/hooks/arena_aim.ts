@@ -1,45 +1,24 @@
-// Draws what a player aims with in the Spellslingers arena: the ghost of a placed spell,
-// a beam's sight line, the classic crosshair with its power fan, the slingshot's band
-// and arc, the charge arc's dots, and the hint under the flamingo's feet. The arena says
-// what is being aimed and how; nothing here reads the game or the pointer.
-
 import type { Point } from "./spell_timeline";
 
-// How the player throws: "drag" pulls back like a slingshot, "hold" charges over time
-// with a dotted arc, and "classic" is Worms: a crosshair, and a bar that fires when full.
 export type AimMode = "drag" | "hold" | "classic";
 
-// How far from the flamingo the classic crosshair sits, in cells.
 const CROSSHAIR = 11;
 
 export type Sight = {
-  // Pixels a cell of the world is drawn across.
   cell: number;
-  // The flamingo aiming, by the cell its feet are in, and the spell it has picked.
   wizard: { x: number; y: number };
   spell: { input: string; effect: string; color: string; sky?: boolean; radius?: number; range?: number | null };
-  // The aim, in degrees anticlockwise from pointing right.
   angle: number;
   mode: AimMode;
-  // Whether a throw is charging, and its power so far, from 0 to 100.
   charging: boolean;
   power: number;
-  // A slingshot pull, in cells, from where the press began to the pointer; `live` once
-  // it is long enough to throw.
   pull: { from: Point; to: Point; live: boolean } | null;
-  // Where a placed spell would go, whether that is within range, and whether a
-  // flamingo landing there would end up in the sea.
   target: { x: number; y: number; inRange: boolean; sinks: boolean } | null;
   placeRange: number;
-  // How wide the world is, in cells.
   width: number;
-  // The row something dropped from (x, y) comes to rest on.
   dropTo: (x: number, y: number) => number;
-  // The flight a throw at `power` would take, a point a step.
   arc: (power: number, steps: number) => Point[];
-  // Draws a spell's painted sprite.
-  sprite: (id: string, x: number, y: number, size: number, angle?: number) => unknown;
-  // Whether to spell out how to throw, for a player's first few.
+  sprite: (id: string, x: number, y: number, size: number, angle?: number) => boolean;
   teach: boolean;
 };
 

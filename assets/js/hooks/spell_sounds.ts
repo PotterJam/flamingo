@@ -1,17 +1,9 @@
 import type { Segment, Timeline } from "./spell_timeline";
 
-// Spellslingers sound effects, synthesized with the Web Audio API so there are no files
-// to load. Each spell belongs to a school (in the server's catalog) that gives its
-// charge, launch and impact one character: fire roars and crackles, earth rumbles,
-// storm zaps, nature chimes, and arcane shimmers. Every sound follows the site-wide volume and is silent at zero.
-
 export type School = "fire" | "earth" | "storm" | "nature" | "arcane";
 
-// What a spell's sounds need of its catalog entry: its school, whether it whistles down
-// from the sky, and its blast's radius (a spell with one lands with an explosion).
 type Voice = { school?: School; meteor?: boolean; radius: number };
 
-// A timeline that is a cast: one with a spell.
 type Cast = Pick<Timeline, "segments" | "auras" | "grand"> & { spell: string };
 
 // The charge hum: oscillators that rise through a filter, with a noise layer on top.
@@ -216,7 +208,6 @@ export function createSpellSounds(volume: () => number, voiceOf: (spell: string)
         tone({ wave: "sawtooth", from: 2000, to: 300, dur: 0.28, gain: 0.13 });
         hiss({ filter: "highpass", from: 4000, to: 1500, dur: 0.25, gain: 0.2 });
       } else if (spell === "blastrune" && cast.segments.every((x) => x.radius === 0)) {
-        // The egg laid and starting to fizz.
         hiss({ filter: "highpass", from: 3000, to: 5000, dur: 1.2, gain: 0.15 });
       } else if (spell !== "surge") {
         const school = schoolOf(spell);
@@ -249,7 +240,6 @@ export function createSpellSounds(volume: () => number, voiceOf: (spell: string)
     land(segment: Segment) {
       const { spell, hit, radius } = segment;
       if ((spell === "fuserune" || spell === "hexhare") && hit && radius === 0) {
-        // A beach ball bouncing, or a crab hopping, off the ground.
         tone({ wave: "triangle", from: 500, to: 260, dur: 0.1, gain: 0.25 });
         hiss({ filter: "bandpass", from: 1200, q: 2, dur: 0.08, gain: 0.3 });
       } else if ((spell === "holyorb" || spell === "anvil") && hit && radius > 0) {
@@ -298,7 +288,6 @@ export function createSpellSounds(volume: () => number, voiceOf: (spell: string)
       hiss({ from: 700, to: 200, dur: 0.12, gain: 0.3 });
     },
 
-    // Health changing on the board, from spells, falls or crates.
     hurt(amount: number) {
       const k = Math.min(1, amount / 40);
       tone({ wave: "square", from: 260 - k * 80, to: 110 - k * 30, dur: 0.18 + k * 0.12, gain: 0.12 + k * 0.08 });

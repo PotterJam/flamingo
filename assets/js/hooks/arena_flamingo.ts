@@ -1,44 +1,25 @@
-// Draws a Spellslingers flamingo and keeps its animation: which frame of the sheet its
-// pose shows, the squash-and-stretch spring, the blend between frames, the wing and head
-// easing toward the aim, and the turn through edge-on. The arena says where each
-// flamingo is and what it is doing; nothing here reads the game.
-
 import { RIG, WINGTIP, WIZARD, WIZARD_H, WIZARD_W, poseRig, ready, rigTip, wizardSheet } from "./arena_art";
 import type { Point } from "./spell_timeline";
 
 // A flamingo's pose comes from what it is doing; the sheet is painted facing right.
 export type Pose = "idle" | "crouch" | "walk" | "aim" | "cast" | "jump" | "drop" | "land" | "hurt" | "tumble" | "win" | "fly" | "spawn" | "greet";
 
-// How tall the sheet's cell is drawn, in cells; a standing flamingo fills about 0.9 of it.
 export const SHEET_TALL = 8.8;
 
-// A flamingo with its feet in cell (x, y), fractions and all.
 type Body = { id: string; x: number; y: number; dead: boolean };
 
-// What a pose needs to know of the flamingo's moment.
 export type Doing = {
-  // Its player's colour.
   color: string;
-  // How far it has walked, in cells, which drives its stride so the feet never skate.
   walked: number;
-  // Where it aims, in degrees above its facing (negative is down).
   aimLift: number;
-  // The throw it is charging: its power from 0 to 1 and the spell's colour.
   charging: { power: number; tint: string } | null;
-  // The cast it has just thrown: ms since it left the wing, and its flight.
   cast: { elapsed: number; path?: Point[] } | null;
-  // The move it is part way along: how many steps in, and ms since it began.
   move: { kind: string; path: Point[]; local: number; since: number } | null;
-  // How long ago its wings began to beat while it drops, or null between beats.
   beating: number | null;
-  // Whether, just dropped in, it is still looking out at everyone.
   fronting: boolean;
-  // How long ago it was last hurt, in ms.
   hurtFor: number;
 };
 
-// `cell` is how many pixels a cell of the world is drawn across, `sheet` the flamingo
-// sprite sheet once it has loaded, and `burst` throws sparks (the feathers it sheds).
 export function createFlamingos(
   ctx: CanvasRenderingContext2D,
   env: {
@@ -361,7 +342,6 @@ export function createFlamingos(
     }
   };
 
-  // Where a flamingo's wing points now, in degrees, once it has been drawn.
   const wing = (id: string) => anims.get(id)?.wing;
 
   return { draw, wing };

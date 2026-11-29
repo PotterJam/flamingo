@@ -1,11 +1,5 @@
-// The server's rules the arena runs ahead of it: where a thrown spell will fly, for the
-// aiming arc, and where a held walk steps next, so a flamingo moves the moment a key
-// goes down. The server stays the authority (`Physics.fly`, `Units.step`); anything
-// these get wrong is corrected by its next snapshot. Nothing here touches the canvas.
-
 import type { Point } from "./spell_timeline";
 
-// The engine's numbers, as each snapshot carries them (`physics` in `Spellslingers.view`).
 export type Physics = {
   dt: number;
   gravity: number;
@@ -17,11 +11,9 @@ export type Physics = {
   intro_step_ms?: number;
   max_climb?: number;
   egg_radius?: number;
-  // A dropping flamingo beats its wings for `ms` every `every` ms from `first`, braking.
   flap?: { first: number; every: number; ms: number };
 };
 
-// The board a rule is asked about: its size, sea and wind, and which cells are land.
 export type World = {
   width: number;
   height: number;
@@ -31,14 +23,12 @@ export type World = {
   solid: (x: number, y: number) => boolean;
 };
 
-// A unit standing with its feet in cell (x, y).
 export type Body = { x: number; y: number; kind?: string };
 
 // `Units.hit_parts`: {half width, bottom, top} in cells above the feet.
 const FLAMINGO_PARTS = [[0.9, -0.2, 2.6], [1.7, 2.6, 5.2], [1.3, 5.2, 8.1]];
 const OTHER_PARTS = [[1.6, -0.2, 2.4]];
 
-// Whether a point is on the unit as drawn (`Units.distance_to` of 0).
 function onUnit(unit: Body, px: number, py: number) {
   const dx = Math.abs(px - unit.x - 0.5);
   const up = unit.y + 1 - py;
@@ -46,12 +36,6 @@ function onUnit(unit: Body, px: number, py: number) {
   return parts.some(([half, bottom, top]) => dx <= half && up >= bottom && up <= top);
 }
 
-// The points a spell thrown by `caster` at `angle` degrees and `power` flies through, a
-// point a step for up to `steps` steps, stopping short of whatever it would strike: the
-// map's sides, the sea, land, or one of `units` (the living ones), the caster only once
-// the spell is clear of them. This is the server's flight step (`Physics.fly`): wind and
-// gravity change the velocity, then it moves, in sub-steps so thin walls and flamingos
-// stop the arc where they stop the shot.
 export function flightPreview(
   world: World,
   units: Body[],
@@ -90,16 +74,10 @@ export function flightPreview(
   return points;
 }
 
-// Whether a wizard, 3 cells tall, has no room to stand with its feet in (x, y)
-// (`Units.blocked?`). The map's sides count as walls.
 export function blocked(world: World, x: number, y: number) {
   return x < 0 || x >= world.width || world.solid(x, y) || world.solid(x, y - 1) || world.solid(x, y - 2);
 }
 
-// Where one step sideways takes a wizard (`Units.step`): it climbs up to max_climb cells
-// (6 in flight), then, on foot, walks down to the ground. Null when the way is too steep.
-// More than a climb's height down is a drop: the step stops at the edge (`drop`), and the
-// fall is the server's to play.
 export function predictStep(world: World, from: { x: number; y: number }, dir: number, floating: boolean) {
   const x = from.x + dir;
   const maxClimb = world.physics.max_climb ?? 2;

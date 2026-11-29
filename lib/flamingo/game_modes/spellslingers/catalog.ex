@@ -22,24 +22,14 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
     grand: false,
     # How far a beam reaches, in cells; nil reaches across the map.
     range: nil,
-    # What a spell that bursts into smaller bombs flings out: each bomb's sideways
-    # `speeds` and upward `lift`, and where a `bomb` differs from the spell itself.
     scatter: nil,
-    # How a spell that walks on after landing moves: how many `hops` it has, and its low
-    # `hop` and high `leap` as [apex height, distance over flat ground] in cells.
     walk: nil,
-    # How it looks in flight: its sprite's `size` across in pixels, whether a round one
-    # `spin`s as it goes, whether it `faces` the way it flies, and the `heading` (degrees
-    # clockwise from pointing right) its sprite was painted flying along, if any.
     size: 20,
     spin: false,
     faces: false,
     heading: nil,
-    # How it sounds: its `school` gives its charge, launch and blast one character, and a
-    # `meteor` whistles down from the sky.
     school: :arcane,
     meteor: false,
-    # What sets it apart, as the tags its info pane shows.
     traits: []
   }
 
@@ -357,8 +347,6 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
 
   @spell_index Map.new(@spells, &{&1.id, &1})
 
-  # A wild-magic coconut: not a spell anyone can pick, so it is not in the arsenal, but
-  # clients draw and sound it like one.
   @surge Map.merge(@spell_defaults, %{
            id: "surge",
            name: "Coconut storm",

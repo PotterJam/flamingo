@@ -13,20 +13,12 @@ defmodule FlamingoWeb.SpellslingersPlayback do
   `moment/3` when it fires.
   """
 
-  # A timeline's health and lines show this long after their moment, so the HUD never
-  # runs ahead of the arena's frame.
   @hud_lag_ms 100
-  # How long past everything still playing a page waits for its arena to say it began
-  # a timeline before playing it anyway.
   @unplayed_ms 5000
 
   defstruct timeline_id: nil,
-            # Timelines the arena has still to finish playing, by id, each with the
-            # chronicle lines it has still to show and whether it has started.
             playing: %{},
-            # Health the HUD holds back, by unit: %{hp, dead}.
             held: %{},
-            # The chronicle, newest first, and the number of the line handled last.
             log: [],
             log_seq: 0
 
@@ -104,7 +96,6 @@ defmodule FlamingoWeb.SpellslingersPlayback do
     if playing?(playback, id), do: play(playback, id, moment), else: {playback, []}
   end
 
-  # An event plays: its health shows in the HUD.
   defp play(playback, _id, {:event, %{id: unit} = event}) do
     shown = %{hp: event.hp, dead: event.kind == "ko"}
     {%{playback | held: Map.put(playback.held, unit, shown)}, []}
@@ -117,7 +108,6 @@ defmodule FlamingoWeb.SpellslingersPlayback do
 
   defp play(playback, id, :unplayed), do: start(playback, id)
 
-  # Once every timeline has played here, the HUD shows the board as it is.
   defp play(playback, id, :done) do
     playing = Map.delete(playback.playing, id)
     held = if playing == %{}, do: %{}, else: playback.held
