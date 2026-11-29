@@ -26,6 +26,7 @@ defmodule Flamingo.Application do
 
     with {:ok, pid} <- Supervisor.start_link(children, opts) do
       load_spell_ideas()
+      load_map_ideas()
       {:ok, pid}
     end
   end
@@ -34,6 +35,12 @@ defmodule Flamingo.Application do
     Flamingo.GameModes.Spellslingers.SpellIdeas.publish()
   rescue
     error -> Logger.warning("Couldn't load spell ideas: #{Exception.message(error)}")
+  end
+
+  defp load_map_ideas do
+    Flamingo.GameModes.Spellslingers.MapIdeas.publish()
+  rescue
+    error -> Logger.warning("Couldn't load map ideas: #{Exception.message(error)}")
   end
 
   # Tell Phoenix to update the endpoint configuration

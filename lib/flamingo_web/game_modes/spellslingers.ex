@@ -2,6 +2,7 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
   use FlamingoWeb.GameMode
 
   alias Flamingo.GameModes.Spellslingers, as: Engine
+  alias Flamingo.GameModes.Spellslingers.Maps
   alias FlamingoWeb.GameModes.SettingsFields
 
   def id, do: :spellslingers
@@ -29,10 +30,6 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
 
   @bot_range 1..Engine.max_bots()
 
-  @arena_options [
-    {"Random arena", "random"} | Enum.map(Engine.maps(), fn {id, name} -> {name, id} end)
-  ]
-
   def settings(assigns) do
     ~H"""
     <SettingsFields.turn_length form={@form} label="Turn length(s)" />
@@ -44,6 +41,14 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
         options={arena_options()}
         id="arena-map-select"
       />
+      <.link
+        href={~p"/maps"}
+        target="_blank"
+        id="arena-make-map"
+        class="text-xs font-bold underline hover:text-amber-700"
+      >
+        Make your own arena
+      </.link>
     </div>
     <div class="mb-4 space-y-1">
       <.input
@@ -79,11 +84,14 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
     arena =
       if params["arena_map"] in Enum.map(Engine.maps(), &elem(&1, 0)), do: params["arena_map"]
 
-    images = ["wizard" | if(arena, do: ["bg_#{arena}", "tex_#{arena}"], else: [])]
+    look = arena && (Maps.get(arena) || %{look: %{backdrop: arena, texture: arena}}).look
+    images = ["wizard" | if(look, do: ["bg_#{look.backdrop}", "tex_#{look.texture}"], else: [])]
     Enum.map(images, &~p"/images/spellslingers/#{&1 <> ".webp"}")
   end
 
-  defp arena_options, do: @arena_options
+  defp arena_options,
+    do: [{"Random arena", "random"} | Enum.map(Engine.maps(), fn {id, name} -> {name, id} end)]
+
   defp bot_options, do: [{"None", "0"} | Enum.map(@bot_range, &{"#{&1}", "#{&1}"})]
 
   def parse_settings(params) do

@@ -68,6 +68,12 @@ config :flamingo, FlamingoWeb.Endpoint,
 # Enable dev routes, including signing in as a test user without Google
 config :flamingo, dev_routes: true
 
+config :flamingo, :dev_tool_emails, [
+  "jamesrpotter1@gmail.com",
+  "james@gearset.com",
+  "test-user@flamingo.dev"
+]
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 

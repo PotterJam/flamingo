@@ -44,6 +44,7 @@ defmodule FlamingoWeb.SpellslingersLive do
        sent: %{},
        tuning: %{},
        tuned?: false,
+       test_map?: false,
        surging?: false,
        dev_tools?: Flamingo.DevTools.allowed?(socket.assigns[:current_scope])
      )}
@@ -141,7 +142,7 @@ defmodule FlamingoWeb.SpellslingersLive do
               surging?={@surging?}
               turn_end_time={@turn_end_time}
             />
-            <.menu hud_box={@hud_box} tuned?={@tuned?} tuning?={@tuning?} />
+            <.menu hud_box={@hud_box} tuned?={@tuned?} tuning?={@tuning?} test_map?={@test_map?} />
             <.hud
               can_act?={@can_act?}
               current_id={@current_id}
@@ -182,6 +183,7 @@ defmodule FlamingoWeb.SpellslingersLive do
               phase={@phase}
               players={@players}
               viewer_id={@viewer_id}
+              test_map?={@test_map?}
             />
           </div>
 
@@ -442,6 +444,7 @@ defmodule FlamingoWeb.SpellslingersLive do
         locked: snapshot.locked,
         quick_used: quick_used,
         final_result: snapshot.final_result,
+        test_map?: Map.get(snapshot, :test_map?, false),
         my_spells: snapshot.my_spells,
         spells: snapshot.spells,
         ammo: snapshot.ammo,
@@ -515,6 +518,7 @@ defmodule FlamingoWeb.SpellslingersLive do
           :crates,
           :my_spells,
           :map_id,
+          :look,
           :quick_used,
           :runes,
           :retreat,

@@ -80,6 +80,7 @@ defmodule FlamingoWeb.SpellslingersComponents do
   attr :hud_box, :string, required: true
   attr :tuned?, :any, required: true
   attr :tuning?, :any, required: true
+  attr :test_map?, :boolean, default: false
 
   # Esc opens this: help, the full chronicle, sound, full screen and the way out.
   def menu(assigns) do
@@ -165,6 +166,14 @@ defmodule FlamingoWeb.SpellslingersComponents do
       <div class="px-2 py-1.5">
         <Layouts.sound_volume class="shrink-0" slider_class="w-36" />
       </div>
+      <.link
+        :if={@test_map?}
+        navigate={~p"/maps"}
+        id="arena-back-to-editor"
+        class="flex items-center gap-2 rounded-sm border-t-2 border-border px-2 py-1.5 hover:bg-amber-100"
+      >
+        <.icon name={:map} class="size-4" /> Back to map editor
+      </.link>
       <.link
         navigate={~p"/"}
         id="arena-leave"
@@ -663,6 +672,7 @@ defmodule FlamingoWeb.SpellslingersComponents do
   attr :phase, :any, required: true
   attr :players, :any, required: true
   attr :viewer_id, :any, required: true
+  attr :test_map?, :boolean, default: false
 
   def results(assigns) do
     ~H"""
@@ -698,7 +708,20 @@ defmodule FlamingoWeb.SpellslingersComponents do
           <.button id="arena-rematch" class="inline-flex items-center gap-2" phx-click="rematch">
             <.icon name={:rotate_ccw} class="size-4" /> Rematch
           </.button>
-          <.button id="arena-return-to-lobby" variant="neutral" phx-click="return_to_lobby">
+          <.button
+            :if={@test_map?}
+            id="arena-back-to-editor-results"
+            variant="neutral"
+            navigate={~p"/maps"}
+          >
+            Back to map editor
+          </.button>
+          <.button
+            :if={!@test_map?}
+            id="arena-return-to-lobby"
+            variant="neutral"
+            phx-click="return_to_lobby"
+          >
             Back to lobby
           </.button>
         </div>
