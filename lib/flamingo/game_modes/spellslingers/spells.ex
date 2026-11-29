@@ -6,13 +6,17 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
   use Flamingo.GameModes.Spellslingers.Rules
 
-  alias Flamingo.GameModes.Spellslingers.{Catalog, Fx, Physics, Rng, Terrain, Timeline, Units}
+  alias Flamingo.GameModes.Spellslingers.{
+    Catalog,
+    Fx,
+    Physics,
+    Recipe,
+    Rng,
+    Terrain,
+    Timeline,
+    Units
+  }
 
-  @doc """
-  Runs a cast: `effects` gets a fresh `Fx` and returns it with the cast's
-  effects applied. Then everyone knocked flies, everyone comes down and lands,
-  and the whole of it is recorded as the state's `timeline` for clients to play.
-  """
   def run(state, caster, spell_id, target, effects, grand \\ false) do
     opened = Timeline.open(state, caster_id: caster, spell: spell_id, grand: grand)
     fx = effects.(Fx.new(opened, target))
@@ -71,19 +75,19 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     {add_flight(fx, path, 0, spell.id, spell.radius, impact), impact, length(path)}
   end
 
-  defp add_segment(fx, path, start, spell, radius, hit?) do
+  def add_segment(fx, path, start, spell, radius, hit?) do
     segment = %{path: path, start: start, spell: spell, radius: radius, hit: hit?}
     Fx.at(%{fx | segments: [segment | fx.segments]}, start + length(path) - 1)
   end
 
-  defp struck?({kind, _pos}), do: kind in [:terrain, :unit]
+  def struck?({kind, _pos}), do: kind in [:terrain, :unit]
 
-  defp add_flight(fx, path, start, spell_id, radius, impact) do
+  def add_flight(fx, path, start, spell_id, radius, impact) do
     hit? = struck?(impact)
     add_segment(fx, path, start, spell_id, if(hit?, do: radius, else: 0), hit?)
   end
 
-  defp drop_bomb(fx, actor, spell, spell_id, origin, velocity, start) do
+  def drop_bomb(fx, actor, spell, spell_id, origin, velocity, start) do
     {path, impact} = Physics.fly(fx.state, origin, velocity, spell, nil)
     fx = add_flight(fx, path, start, spell_id, spell.radius, impact)
     if struck?(impact), do: blast(fx, actor, elem(impact, 1), spell), else: fx
@@ -109,7 +113,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   defp lay(fx, rune, message),
     do: %{fx | state: Units.log(%{fx.state | runes: fx.state.runes ++ [rune]}, message)}
 
-  defp fizzle(fx), do: %{fx | state: Units.log(fx.state, "…and it fizzles out.")}
+  def fizzle(fx), do: %{fx | state: Units.log(fx.state, "…and it fizzles out.")}
 
   defp blast(fx, actor, pos, spell),
     do: Physics.explode(fx, actor, pos, spell.radius, spell.damage, spell.knock)
@@ -119,12 +123,14 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
   def effect(:bounce, fx, actor, spell, angle, power) do
     origin = Units.caster_origin(fx.state, actor)
-    bounce(fx, actor, spell, origin, Physics.launch(spell, angle, power), actor, 0, 3)
+    velocity = Physics.launch(spell, angle, power)
+    bounce(fx, actor, spell, origin, velocity, actor, 0, 3, &blast(&1, actor, &2, spell))
   end
 
   def effect(:holy, fx, actor, spell, angle, power) do
     origin = Units.caster_origin(fx.state, actor)
-    fx = bounce(fx, actor, spell, origin, Physics.launch(spell, angle, power), actor, 0, 1)
+    velocity = Physics.launch(spell, angle, power)
+    fx = bounce(fx, actor, spell, origin, velocity, actor, 0, 1, &blast(&1, actor, &2, spell))
     %{fx | shake: true}
   end
 
@@ -148,27 +154,11 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  def effect(:seeker, fx, actor, spell, angle, power) do
-    enemies =
-      for {_, unit} <- fx.state.units,
-          Units.alive_unit?(unit) and unit.owner != actor,
-          do: Units.center(unit)
+  def effect(:seeker, fx, actor, spell, angle, power),
+    do: throw_and_blast(fx, actor, spell, angle, power, homing(fx.state, actor))
 
-    # Once the wisp starts to fall it turns toward the nearest enemy, a little each step.
-    steer = fn {x, y}, {vx, vy} = v ->
-      if vy <= 0 or enemies == [] do
-        v
-      else
-        {tx, ty} = Enum.min_by(enemies, fn {ex, ey} -> (ex - x) ** 2 + (ey - y) ** 2 end)
-        heading = :math.atan2(vy, vx)
-        turn = clamp(angle_between(heading, :math.atan2(ty - y, tx - x)), -0.16, 0.16)
-        speed = max(:math.sqrt(vx * vx + vy * vy), 32)
-        {:math.cos(heading + turn) * speed, :math.sin(heading + turn) * speed}
-      end
-    end
-
-    throw_and_blast(fx, actor, spell, angle, power, steer)
-  end
+  def effect(:recipe, fx, actor, spell, angle, power),
+    do: Recipe.cast(fx, actor, spell, angle, power)
 
   def effect(:hare, fx, actor, spell, angle, power) do
     case throw_spell(fx, actor, spell, angle, power) do
@@ -182,7 +172,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
         case Units.free_spot(fx.state, hare.x, hare.y, hare) do
           {:ok, hare} ->
             {hare, _} = Units.settle(fx.state, hare)
-            hop(fx, actor, spell, hare, dir, steps, 0, false)
+            hop(fx, actor, spell, hare, dir, steps, 0, false, &blast(&1, actor, &2, spell))
 
           :error ->
             blast(fx, actor, {x, y}, spell)
@@ -400,10 +390,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end)
   end
 
-  @doc """
-  Drops one meteor at column `x`, recording its flight from step `start`: a spell's, or
-  with no spell a wild-magic coconut nobody threw.
-  """
   def meteor(fx, x, start, spell \\ Catalog.surge(), actor \\ nil) do
     drop_bomb(fx, actor, spell, spell.id, {x, -4.0}, {fx.state.wind * 1.5, 8.0}, start)
   end
@@ -423,7 +409,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end)
   end
 
-  defp hop(fx, actor, spell, hare, dir, start, n, turned?) do
+  def hop(fx, actor, spell, hare, dir, start, n, turned?, burst) do
     pos = {hare.x + 0.5, hare.y * 1.0}
 
     cond do
@@ -432,7 +418,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
       n >= spell.walk.hops or prey?(fx.state, actor, n, pos) ->
         fx = add_segment(fx, [pos, pos], start, spell.id, spell.radius, true)
-        blast(fx, actor, pos, spell)
+        burst.(fx, pos)
 
       true ->
         case leap(fx.state, hare, dir, spell.walk) do
@@ -443,19 +429,20 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
             case Enum.find_index(path, &prey?(fx.state, actor, n, &1)) do
               nil ->
                 fx = add_segment(fx, path, start, spell.id, 0, true)
-                hop(fx, actor, spell, landed, dir, start + length(path) - 1, n + 1, turned?)
+                next = start + length(path) - 1
+                hop(fx, actor, spell, landed, dir, next, n + 1, turned?, burst)
 
               i ->
                 path = Enum.take(path, i + 1)
                 fx = add_segment(fx, path, start, spell.id, spell.radius, true)
-                blast(fx, actor, List.last(path), spell)
+                burst.(fx, List.last(path))
             end
 
           :blocked when not turned? ->
-            hop(fx, actor, spell, hare, -dir, start, n + 1, true)
+            hop(fx, actor, spell, hare, -dir, start, n + 1, true, burst)
 
           :blocked ->
-            hop(fx, actor, spell, hare, dir, start, spell.walk.hops, true)
+            hop(fx, actor, spell, hare, dir, start, spell.walk.hops, true, burst)
         end
     end
   end
@@ -498,7 +485,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end
   end
 
-  defp bounce(fx, actor, spell, origin, velocity, ignore, start, left) do
+  def bounce(fx, actor, spell, origin, velocity, ignore, start, left, burst) do
     {path, {kind, pos} = impact} = Physics.fly(fx.state, origin, velocity, spell, ignore)
     steps = length(path)
     {vx, vy} = exit_velocity(path, velocity)
@@ -516,11 +503,12 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
         reflect(fx.state, back, pos, {vx, vy}),
         nil,
         start + steps - 1,
-        left - 1
+        left - 1,
+        burst
       )
     else
       fx = add_flight(fx, path, start, spell.id, spell.radius, impact)
-      if struck?(impact), do: blast(fx, actor, pos, spell), else: fizzle(fx)
+      if struck?(impact), do: burst.(fx, pos), else: fizzle(fx)
     end
   end
 
@@ -536,6 +524,25 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
       {vx * 0.7, if(vy > 0, do: min(-vy * 0.6, -14.0), else: -vy * 0.6)}
     else
       {-vx * 0.6, vy * 0.7}
+    end
+  end
+
+  def homing(state, actor) do
+    enemies =
+      for {_, unit} <- state.units,
+          Units.alive_unit?(unit) and unit.owner != actor,
+          do: Units.center(unit)
+
+    fn {x, y}, {vx, vy} = v ->
+      if vy <= 0 or enemies == [] do
+        v
+      else
+        {tx, ty} = Enum.min_by(enemies, fn {ex, ey} -> (ex - x) ** 2 + (ey - y) ** 2 end)
+        heading = :math.atan2(vy, vx)
+        turn = clamp(angle_between(heading, :math.atan2(ty - y, tx - x)), -0.16, 0.16)
+        speed = max(:math.sqrt(vx * vx + vy * vy), 32)
+        {:math.cos(heading + turn) * speed, :math.sin(heading + turn) * speed}
+      end
     end
   end
 
