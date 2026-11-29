@@ -143,7 +143,7 @@ defmodule FlamingoWeb.CoreComponents do
 
   attr :variant, :string,
     default: "default",
-    values: ~w(default neutral danger ghost danger-ghost outline)
+    values: ~w(default neutral raised danger ghost danger-ghost outline)
 
   attr :size, :string, default: "default", values: ~w(default sm icon)
   attr :rounded, :boolean, default: false
@@ -217,6 +217,10 @@ defmodule FlamingoWeb.CoreComponents do
   defp button_variant_classes("neutral"),
     do:
       "bg-white text-foreground shadow-destructive active:translate-x-box-shadow-x active:translate-y-box-shadow-y active:shadow-none disabled:active:translate-x-0 disabled:active:translate-y-0"
+
+  defp button_variant_classes("raised"),
+    do:
+      "text-foreground shadow-destructive active:translate-x-box-shadow-x active:translate-y-box-shadow-y active:shadow-none disabled:active:translate-x-0 disabled:active:translate-y-0"
 
   defp button_variant_classes("danger"),
     do:

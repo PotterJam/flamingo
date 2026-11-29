@@ -54,16 +54,19 @@ defmodule FlamingoWeb.LobbyLive do
                 class="flex flex-wrap justify-center gap-2"
                 role="radiogroup"
               >
-                <button
+                <.button
                   :for={mode <- GameModes.all()}
                   type="button"
                   id={"game-mode-#{mode.id()}"}
+                  variant="raised"
+                  size="sm"
+                  rounded
                   phx-click="select_game_mode"
                   phx-value-mode={mode.id()}
                   role="radio"
                   aria-checked={to_string(mode == @mode)}
                   class={[
-                    "flex h-8 min-w-24 cursor-pointer items-center justify-center rounded-full border-2 border-border px-3 py-1 text-center text-sm font-bold whitespace-nowrap shadow-rounded transition-all duration-200 hover:-translate-y-0.5 focus-visible:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0 active:shadow-none",
+                    "min-w-24 font-bold whitespace-nowrap",
                     if(mode == @mode,
                       do: mode.theme().selected,
                       else: ["bg-gray-200", mode.theme().hover]
@@ -71,7 +74,7 @@ defmodule FlamingoWeb.LobbyLive do
                   ]}
                 >
                   {mode.title()}
-                </button>
+                </.button>
               </div>
             </fieldset>
             <p
