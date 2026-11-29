@@ -13,7 +13,7 @@ defmodule Flamingo.GameModes.Spellslingers.Crates do
   end
 
   def drop_crate(state) do
-    case Units.standable_spots(state, 1) do
+    case crate_spots(state) do
       spots when spots != [] and length(state.crates) < state.tuning.max_crates ->
         {{x, y}, rng} = Rng.pick(spots, state.rng)
         {kind, rng} = Rng.pick([:health, :mana, :mana], rng)
@@ -29,6 +29,17 @@ defmodule Flamingo.GameModes.Spellslingers.Crates do
       _ ->
         state
     end
+  end
+
+  defp crate_spots(%{crate_spots: []} = state), do: Units.standable_spots(state, 1)
+
+  defp crate_spots(state) do
+    taken = MapSet.new(state.crates, &{&1.x, &1.y})
+
+    state.crate_spots
+    |> Enum.map(&Units.on_ground(state, &1))
+    |> Enum.uniq()
+    |> Enum.filter(fn spot -> spot != nil and spot not in taken end)
   end
 
   @doc "Gives each crate to a wizard standing on it, of `ids` when given."

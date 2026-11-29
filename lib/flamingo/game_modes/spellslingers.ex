@@ -20,6 +20,7 @@ defmodule Flamingo.GameModes.Spellslingers do
     Bots,
     Catalog,
     Crates,
+    Maps,
     Physics,
     Rng,
     Rules,
@@ -46,6 +47,9 @@ defmodule Flamingo.GameModes.Spellslingers do
       phase: :lobby,
       turn_length: 40,
       map_id: nil,
+      look: nil,
+      spawns: [],
+      crate_spots: [],
       participants: %{},
       players: %{},
       host_id: nil,
@@ -155,7 +159,9 @@ defmodule Flamingo.GameModes.Spellslingers do
          true <- length(order) + bots >= 2 || {:error, :not_enough_players},
          true <-
            turn_length in GameSettings.turn_length_range() || {:error, :invalid_turn_length},
-         true <- arena_map in ["random" | Catalog.map_ids()] || {:error, :invalid_arena_map},
+         true <-
+           (Map.has_key?(settings, :map) or arena_map in ["random" | Catalog.map_ids()]) ||
+             {:error, :invalid_arena_map},
          true <- book in ["standard", "community"] || {:error, :invalid_spell_book} do
       community = if book == "community", do: Catalog.community(), else: []
 
@@ -174,10 +180,7 @@ defmodule Flamingo.GameModes.Spellslingers do
           Map.get_lazy(settings, :seed, fn -> :rand.uniform(1_000_000_000) end)
         )
 
-      {map_id, rng} =
-        if arena_map == "random", do: Rng.pick(Catalog.map_ids(), rng), else: {arena_map, rng}
-
-      {terrain, rng} = Terrain.generate_terrain(map_id, rng)
+      {arena, rng} = arena(settings, arena_map, rng)
       {turn_order, rng} = Rng.shuffle(order ++ bot_ids, rng)
       {wind, rng} = Rng.roll_wind(rng)
 
@@ -205,13 +208,17 @@ defmodule Flamingo.GameModes.Spellslingers do
           log_count: state.log_count,
           phase: :arena_loading,
           turn_length: turn_length,
-          map_id: map_id,
+          map_id: arena.id,
+          look: arena.look,
+          spawns: arena.spawns,
+          crate_spots: arena.crates,
+          water_level: arena.water_level,
           participants:
             Map.new(roster.player_order, &{&1, if(&1 in order, do: :active, else: :spectator)})
             |> Map.merge(Map.new(bot_ids, &{&1, :active})),
           players: players,
           host_id: roster.host_id,
-          terrain: terrain,
+          terrain: arena.terrain,
           turn_order: turn_order,
           turn_number: 0,
           sudden_after: length(turn_order) * 8,
@@ -225,7 +232,7 @@ defmodule Flamingo.GameModes.Spellslingers do
 
       state
       |> Units.place_wizards()
-      |> Units.log("The arena is #{map_name(map_id)}.")
+      |> Units.log("The arena is #{arena.name}.")
       |> ok([:cancel_hint_timeout, {:schedule_phase_timeout, :arena_loading, @load_wait_ms}])
     end
   end
@@ -451,6 +458,8 @@ defmodule Flamingo.GameModes.Spellslingers do
       turn_number: state.turn_number,
       loading: if(state.phase == :arena_loading, do: still_loading(state, roster), else: []),
       map_id: state.map_id,
+      look: state.look,
+      test_map?: is_map(state.settings) and Map.has_key?(state.settings, :map),
       wind: state.wind,
       walk_left: state.walk_left,
       walk_budget: state.tuning.walk_budget,
@@ -963,8 +972,34 @@ defmodule Flamingo.GameModes.Spellslingers do
     end
   end
 
-  defp map_name(id),
-    do: Enum.find_value(Catalog.maps(), "a mystery", fn {map, name} -> if map == id, do: name end)
+  defp arena(%{map: map}, _arena_map, rng), do: {map, rng}
+
+  defp arena(_settings, "random", rng) do
+    {id, rng} = Rng.pick(Catalog.map_ids(), rng)
+    arena(%{}, id, rng)
+  end
+
+  defp arena(_settings, id, rng) do
+    case Maps.get(id) do
+      nil ->
+        {terrain, rng} = Terrain.generate_terrain(id, rng)
+        {_, name} = List.keyfind(Catalog.built_in_maps(), id, 0)
+        look = %{backdrop: id, texture: id, palette: id}
+
+        {%{
+           id: id,
+           name: name,
+           terrain: terrain,
+           water_level: @initial_water,
+           spawns: [],
+           crates: [],
+           look: look
+         }, rng}
+
+      map ->
+        {map, rng}
+    end
+  end
 
   defp ok(state, timers \\ []) do
     status = if state.phase == :game_ended, do: {:finished, state.final_result}, else: :continue

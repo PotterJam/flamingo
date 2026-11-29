@@ -40,11 +40,10 @@ defmodule Flamingo.GameModes.Spellslingers.Catalog do
     {"archipelago", "Archipelago"}
   ]
 
-  @map_ids Enum.map(@maps, &elem(&1, 0))
-
   def spells, do: @spells
-  def maps, do: @maps
-  def map_ids, do: @map_ids
+  def built_in_maps, do: @maps
+  def maps, do: @maps ++ Enum.map(Flamingo.GameModes.Spellslingers.Maps.all(), &{&1.id, &1.name})
+  def map_ids, do: Enum.map(maps(), &elem(&1, 0))
   def arsenal_ids, do: @arsenal_ids
   def starting_ammo, do: @starting_ammo
   def surge, do: @surge

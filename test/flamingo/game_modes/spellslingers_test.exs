@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.SpellslingersTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Spellslingers
-  alias Flamingo.GameModes.Spellslingers.{Crates, Physics, Spells, Terrain, Timeline, Units}
+  alias Flamingo.GameModes.Spellslingers.{Crates, Maps, Physics, Spells, Terrain, Timeline, Units}
 
   defp roster(order, offline \\ []) do
     %{
@@ -1117,5 +1117,68 @@ defmodule Flamingo.GameModes.SpellslingersTest do
   test "paths reach clients as pairs rounded to two places" do
     assert Timeline.round_path([{1, 2}, {0.333333, 79.999}, {-4.005, 10.0}]) ==
              [[1.0, 2.0], [0.33, 80.0], [-4.0, 10.0]]
+  end
+
+  describe "maps from the editor" do
+    defp ground_rows do
+      for y <- 0..159 do
+        for x <- 0..299, into: "", do: if(y >= 140 and x in 20..279, do: "#", else: ".")
+      end
+    end
+
+    defp draft do
+      %{
+        "id" => "flat",
+        "name" => "Flat",
+        "look" => %{"backdrop" => "isles", "texture" => "cavern", "palette" => "castles"},
+        "water_level" => 150,
+        "spawns" => [[50, 10], [5, 10], [150, 10], [250, 10]],
+        "crates" => [[100, 5]],
+        "rows" => ground_rows()
+      }
+    end
+
+    test "the land reads the same from a file's rows and the editor's runs" do
+      {:ok, from_rows} = Maps.from_json(draft())
+
+      runs =
+        draft()["rows"]
+        |> Enum.join()
+        |> String.graphemes()
+        |> Enum.chunk_by(& &1)
+        |> Enum.map_join(fn run -> "#{length(run)}#{hd(run)}" end)
+
+      {:ok, from_runs} = Maps.from_json(draft() |> Map.delete("rows") |> Map.put("land", runs))
+
+      assert from_runs.terrain == from_rows.terrain
+      assert Maps.terrain_to_rows(from_rows.terrain) == ground_rows()
+
+      assert Terrain.solid?(from_rows.terrain, 20, 140) and
+               not Terrain.solid?(from_rows.terrain, 19, 140)
+    end
+
+    test "a duel on a draft starts on its land, sea and spawns, and drops crates on its spots" do
+      {:ok, map} = Maps.from_json(draft())
+      r = roster(["a", "b"])
+
+      state =
+        Enum.reduce(r.player_order, Spellslingers.new(), fn id, state ->
+          {:ok, %{state: state}} = Spellslingers.admit_member(state, r.players[id], context(r))
+          state
+        end)
+
+      {:ok, %{state: state}} =
+        Spellslingers.start(state, %{seed: 7, map: map, arena_map: map.id}, context(r))
+
+      assert state.map_id == "flat" and state.water_level == 150
+      assert state.look == %{backdrop: "isles", texture: "cavern", palette: "castles"}
+
+      assert state.units |> Map.values() |> Enum.map(&{&1.x, &1.y}) |> Enum.sort() ==
+               [{50, 139}, {250, 139}]
+
+      state = Crates.drop_crate(state)
+      assert [%{x: 100, y: 139}] = state.crates
+      assert [_] = Crates.drop_crate(state).crates
+    end
   end
 end

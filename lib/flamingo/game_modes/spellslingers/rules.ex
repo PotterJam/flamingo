@@ -31,12 +31,12 @@ defmodule Flamingo.GameModes.Spellslingers.Rules do
 
       # The world is wider than one screen; the client's camera pans across it.
       @width 300
-      @height 110
+      @height 160
       @initial_water @height - 6
       # Map shapes are drawn on a 200 x 100 canvas. Hand-drawn ones sit centred with
       # @margin cells of open land either side, and @sky rows of open air sit above.
       @margin div(@width - 200, 2)
-      @sky @height - 100
+      @sky 35
       @wizard_hp 150
       @max_climb 2
       # Jumps, as in Arcanists: a high jump goes up and a little forward, a long jump

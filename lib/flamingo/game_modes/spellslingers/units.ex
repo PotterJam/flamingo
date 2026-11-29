@@ -24,6 +24,7 @@ defmodule Flamingo.GameModes.Spellslingers.Units do
   def place_wizards(state) do
     count = length(state.turn_order)
     spots = standable_spots(state, 3)
+    fixed = spawn_picks(state, count)
 
     {state, _} =
       state.turn_order
@@ -35,7 +36,10 @@ defmodule Flamingo.GameModes.Spellslingers.Units do
         candidates = if apart == [], do: spots, else: apart
 
         {x, y} =
-          Enum.min_by(candidates, fn {x, _} -> abs(x - target) end, fn -> {round(target), 10} end)
+          Enum.at(fixed, index) ||
+            Enum.min_by(candidates, fn {x, _} -> abs(x - target) end, fn ->
+              {round(target), 10}
+            end)
 
         wizard = %{
           id: id,
@@ -54,6 +58,25 @@ defmodule Flamingo.GameModes.Spellslingers.Units do
       end)
 
     state
+  end
+
+  defp spawn_picks(state, count) do
+    spawns =
+      state.spawns |> Enum.map(&on_ground(state, &1)) |> Enum.reject(&is_nil/1) |> Enum.sort()
+
+    m = length(spawns)
+
+    cond do
+      m == 0 -> []
+      count == 1 -> [Enum.at(spawns, div(m, 2))]
+      m >= count -> for i <- 0..(count - 1), do: Enum.at(spawns, round(i * (m - 1) / (count - 1)))
+      true -> spawns
+    end
+  end
+
+  def on_ground(state, {x, y}) do
+    {x, y} = Terrain.surface_above(state, x, y)
+    if ground = Terrain.ground_below(state, x, y), do: {x, ground}
   end
 
   # Wizards start within reach of each other however wide the world is.
