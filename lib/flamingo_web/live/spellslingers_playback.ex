@@ -1,18 +1,4 @@
 defmodule FlamingoWeb.SpellslingersPlayback do
-  @moduledoc """
-  What one page's HUD and chronicle show while its arena plays the server's timelines
-  (see `Flamingo.GameModes.Spellslingers.Timeline`).
-
-  A snapshot already holds the board as an action left it, but the arena is still
-  animating that action, so health and chronicle lines from a new timeline wait: each
-  shows at its event's time, counted from when the page's arena says it began playing
-  the timeline (`start/2`). Until then the HUD holds the health it showed before.
-
-  Nothing here sends or schedules anything. Each function returns the timers the page
-  should set, as `{delay in ms, moment}` pairs, and the page hands each moment back to
-  `moment/3` when it fires.
-  """
-
   @hud_lag_ms 100
   @unplayed_ms 5000
 
@@ -24,19 +10,12 @@ defmodule FlamingoWeb.SpellslingersPlayback do
 
   def new, do: %__MODULE__{}
 
-  @doc "Whether every timeline taken has played out."
   def idle?(%__MODULE__{playing: playing}), do: playing == %{}
 
   def playing?(%__MODULE__{playing: playing}, id), do: Map.has_key?(playing, id)
 
-  @doc "A rematch starts a fresh chronicle, with nothing left to play from the last duel."
   def rematch(playback), do: %{playback | log: [], playing: %{}, held: %{}}
 
-  @doc """
-  Takes a snapshot's `timeline` and chronicle `log`. `units` are the ones the HUD showed
-  before this snapshot: health a new timeline touches holds at what they show. The page's
-  first snapshot (`initial?`, a mount or a reload) shows the board as it is.
-  """
   def take(playback, units, timeline, log, initial?) do
     new_lines = log |> Enum.filter(&(&1.n > playback.log_seq)) |> Enum.reverse()
 
@@ -67,7 +46,6 @@ defmodule FlamingoWeb.SpellslingersPlayback do
     end
   end
 
-  @doc "The arena has begun playing timeline `id`: its events and lines are timed from now."
   def start(playback, id) do
     case playback.playing do
       %{^id => %{started: false, timeline: timeline, lines: lines} = entry} ->
@@ -88,10 +66,6 @@ defmodule FlamingoWeb.SpellslingersPlayback do
     end
   end
 
-  @doc """
-  A moment of timeline `id` has come. One for a timeline no longer playing (skipped, or
-  left behind by a rematch) shows nothing.
-  """
   def moment(playback, id, moment) do
     if playing?(playback, id), do: play(playback, id, moment), else: {playback, []}
   end
@@ -114,17 +88,12 @@ defmodule FlamingoWeb.SpellslingersPlayback do
     {%{playback | playing: playing, held: held}, []}
   end
 
-  @doc """
-  The arena showed the board as it is instead of playing timelines up to `id` (a hidden
-  tab): so does the HUD, with all their lines.
-  """
   def skip(playback, id) do
     {skipped, playing} = Map.split_with(playback.playing, fn {t, _} -> t <= id end)
     lines = skipped |> Map.values() |> Enum.flat_map(& &1.lines) |> Enum.sort_by(& &1.n)
     add_lines(%{playback | playing: playing, held: %{}}, lines)
   end
 
-  @doc "Each unit as the HUD shows it: with the health its timeline has reached."
   def shown(playback, unit), do: Map.merge(unit, Map.get(playback.held, unit.id, %{}))
 
   # Every unit the timeline touches keeps the health it shows now until its events play.

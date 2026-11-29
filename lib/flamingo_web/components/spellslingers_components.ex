@@ -1,10 +1,4 @@
 defmodule FlamingoWeb.SpellslingersComponents do
-  @moduledoc """
-  What floats over the Spellslingers arena: the turn banner, the menu, the HUD, the
-  spell tray, the help and results panels, and the chronicle. `SpellslingersLive` keeps
-  the state and passes each what it shows.
-  """
-
   use FlamingoWeb, :html
 
   alias Flamingo.GameModes.Spellslingers
@@ -1113,7 +1107,6 @@ defmodule FlamingoWeb.SpellslingersComponents do
   # Only aiming has a countdown players should watch.
   defp counting_down?(phase), do: phase == :arena_aim
 
-  @doc "When the turn's countdown ends, as the timer hook reads it, or nil outside aiming."
   def timer_end(phase, end_time),
     do: if(counting_down?(phase), do: iso_time(end_time))
 

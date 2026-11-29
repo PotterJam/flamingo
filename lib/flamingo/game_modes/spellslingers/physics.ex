@@ -5,7 +5,6 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
 
   alias Flamingo.GameModes.Spellslingers.{Crates, Fx, Terrain, Units}
 
-  @doc "The unit vector an aim of `angle` degrees points along; up is negative y."
   def direction(angle) do
     radians = angle * :math.pi() / 180
     {:math.cos(radians), -:math.sin(radians)}
@@ -219,7 +218,6 @@ defmodule Flamingo.GameModes.Spellslingers.Physics do
   @flap_every 600
   @flap_ms 170
 
-  @doc "When a dropping flamingo beats its wings, for clients to draw the beats it brakes on."
   def flap, do: %{first: @flap_first, every: @flap_every, ms: @flap_ms}
 
   def flapping?(since),

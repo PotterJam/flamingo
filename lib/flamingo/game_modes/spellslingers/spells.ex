@@ -372,7 +372,6 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     end)
   end
 
-  @doc "Blows up every Nest Egg `owner` left, as a cast clients replay."
   def detonate_runes(state, owner) do
     {mine, others} = Enum.split_with(state.runes, &(&1.owner == owner))
     spell = Catalog.spell("blastrune")

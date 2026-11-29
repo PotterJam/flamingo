@@ -92,7 +92,6 @@ defmodule Flamingo.GameModes.Spellslingers.Units do
 
   def put_unit(state, unit), do: %{state | units: Map.put(state.units, unit.id, unit)}
 
-  @doc "Every unit still standing, in id order, so whatever happens to each is repeatable."
   def living(state) do
     state.units |> Map.values() |> Enum.filter(&alive_unit?/1) |> Enum.sort_by(& &1.id)
   end

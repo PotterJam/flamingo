@@ -181,7 +181,6 @@ defmodule Flamingo.GameModes.Spellslingers.Timeline do
     end
   end
 
-  @doc "A path as clients receive it: [x, y] pairs to two decimal places."
   def round_path(path) do
     Enum.map(path, fn {x, y} -> [Float.round(x * 1.0, 2), Float.round(y * 1.0, 2)] end)
   end
