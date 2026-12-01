@@ -50,6 +50,7 @@ defmodule Flamingo.RoomServer do
   def update_lobby(id, mode, draft),
     do: call(id, {:update_lobby, self(), mode, draft}, {:error, :not_found})
 
+  def make_host(id, seat_id), do: call(id, {:make_host, self(), seat_id}, {:error, :not_found})
   def start_mode_vote(id), do: call(id, {:start_mode_vote, self()}, {:error, :not_found})
   def vote_mode(id, mode), do: call(id, {:vote_mode, self(), mode}, {:error, :not_found})
 
@@ -182,6 +183,27 @@ defmodule Flamingo.RoomServer do
       actor != state.members.host_id -> {:reply, {:error, :not_host}, state}
       state.lifecycle != :lobby -> {:reply, {:error, :game_in_progress}, state}
       true -> {:reply, :ok, commit(%{state | game_mode: mode, settings_draft: draft}, pid)}
+    end
+  end
+
+  def handle_call({:make_host, pid, seat_id}, _, state) do
+    actor = player_id(state, pid)
+
+    cond do
+      is_nil(actor) ->
+        {:reply, {:error, :not_found}, state}
+
+      actor != state.members.host_id ->
+        {:reply, {:error, :not_host}, state}
+
+      state.lifecycle != :lobby ->
+        {:reply, {:error, :game_in_progress}, state}
+
+      true ->
+        case Members.put_host(state.members, seat_id) do
+          {:ok, members} -> {:reply, :ok, commit(%{state | members: members})}
+          {:error, reason} -> {:reply, {:error, reason}, state}
+        end
     end
   end
 

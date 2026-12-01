@@ -115,6 +115,12 @@ defmodule Flamingo.Room.Members do
     end
   end
 
+  def put_host(%__MODULE__{} = members, seat_id) do
+    if online?(members, seat_id),
+      do: {:ok, %{members | host_id: seat_id}},
+      else: {:error, :offline}
+  end
+
   def host_id(%__MODULE__{} = members), do: members.host_id
   def ordered_ids(%__MODULE__{} = members), do: members.order
 

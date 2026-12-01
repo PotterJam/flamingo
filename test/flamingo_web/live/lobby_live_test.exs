@@ -133,6 +133,24 @@ defmodule FlamingoWeb.LobbyLiveTest do
     refute has_element?(guest, "#game-mode-selector")
   end
 
+  test "the host hands hosting to another player and every viewer follows", context do
+    %{conn: conn, host: host, host_id: host_id, room_id: room_id} = context
+    {:ok, guest_token, %{viewer_id: guest_id}} = Rooms.join(room_id, "Bob")
+    {:ok, _offline_token, %{viewer_id: offline_id}} = Rooms.join(room_id, "Carol")
+    {:ok, guest, _} = live(conn, ~p"/game/#{room_id}?resume_token=#{guest_token}")
+    refute has_element?(guest, "#make-host-#{host_id}")
+    refute has_element?(host, "#make-host-#{offline_id}")
+
+    host |> element("#make-host-#{guest_id}") |> render_click()
+
+    assert has_element?(guest, "#start-game-button")
+    assert has_element?(guest, "#make-host-#{host_id}")
+    refute has_element?(host, "#start-game-button")
+    refute has_element?(host, "[id^='make-host-']")
+    assert has_element?(host, "#lobby-player-row-#{guest_id}", "Host")
+    refute has_element?(host, "#lobby-player-row-#{host_id}", "Host")
+  end
+
   test "a guest's forged start event leaves the room unchanged", context do
     %{conn: conn, room_id: room_id, token: token} = context
     {:ok, guest_token, _} = Rooms.join(room_id, "Bob")

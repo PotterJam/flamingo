@@ -38,9 +38,17 @@ defmodule FlamingoWeb.LobbyLive do
     do: {:noreply, push_navigate(socket, to: ~p"/")}
 
   def render(assigns) do
+    host? = assigns.player_id == assigns.host_id
+
     assigns =
       assign(assigns,
-        host?: assigns.player_id == assigns.host_id,
+        host?: host?,
+        handover_ids:
+          for(
+            id <- assigns.player_order,
+            host? and id != assigns.player_id and assigns.players[id].connected,
+            do: id
+          ),
         picked: if(assigns.mode_vote, do: assigns.mode_vote.ballot, else: assigns.mode.id())
       )
 
@@ -63,16 +71,35 @@ defmodule FlamingoWeb.LobbyLive do
             <div class="flex flex-1 flex-col gap-4 border-r-2 border-border p-4">
               <h2 class="text-xl font-bold">Players</h2>
               <ul class="space-y-2">
-                <%= for pid <- @player_order do %>
-                  <li id={"lobby-player-row-#{pid}"} class="flex min-w-0 items-center gap-2">
-                    <.flamingo_avatar
-                      avatar={Map.get(Map.get(@players, pid), :avatar, %{})}
-                      class="h-12 w-12 shrink-0"
-                      label={"#{Map.get(@players, pid).name}'s avatar"}
-                    />
-                    <span class="min-w-0 flex-1 truncate">{Map.get(@players, pid).name}</span>
-                  </li>
-                <% end %>
+                <li
+                  :for={pid <- @player_order}
+                  id={"lobby-player-row-#{pid}"}
+                  class="group/player relative flex min-w-0 items-center gap-2"
+                >
+                  <.flamingo_avatar
+                    avatar={Map.get(@players[pid], :avatar, %{})}
+                    class="h-12 w-12 shrink-0"
+                    label={"#{@players[pid].name}'s avatar"}
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate">{@players[pid].name}</span>
+                    <span :if={pid == @host_id} class="block text-xs text-gray-600">Host</span>
+                  </span>
+                  <.button
+                    :if={pid in @handover_ids}
+                    id={"make-host-#{pid}"}
+                    variant="ghost"
+                    size="sm"
+                    rounded
+                    class="absolute top-1/2 right-0 inline-flex size-7 -translate-y-1/2 items-center justify-center bg-white p-0! opacity-0 group-hover/player:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                    phx-click="make_host"
+                    phx-value-id={pid}
+                    aria-label={"Make #{@players[pid].name} host"}
+                    title="Make host"
+                  >
+                    <.icon name={:crown} class="size-4" />
+                  </.button>
+                </li>
               </ul>
             </div>
             <%= cond do %>
@@ -299,6 +326,11 @@ defmodule FlamingoWeb.LobbyLive do
       nil -> {:noreply, socket}
       mode -> {:noreply, socket |> assign(:mode, mode) |> sync_lobby()}
     end
+  end
+
+  def handle_event("make_host", %{"id" => id}, socket) do
+    Rooms.make_host(socket.assigns.room_id, id)
+    {:noreply, socket}
   end
 
   def handle_event("start_mode_vote", _params, socket) do

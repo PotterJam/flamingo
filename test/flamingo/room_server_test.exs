@@ -342,6 +342,32 @@ defmodule Flamingo.RoomServerTest do
     assert state.host_id == p1
   end
 
+  test "only the host hands hosting, with its draft, to an online player in the lobby", %{
+    room_id: room_id
+  } do
+    {:ok, alice, _} = join_connected(room_id, "Alice")
+    {:ok, bob, %{viewer_id: bob_id}} = join_connected(room_id, "Bob")
+    {:ok, carol, %{viewer_id: carol_id}} = join_connected(room_id, "Carol")
+    {:ok, _, %{viewer_id: offline_id}} = Rooms.join(room_id, "Dave")
+    draft = %{"round_count" => "2"}
+    :ok = as_player(alice, fn -> Rooms.update_lobby(room_id, :classic, draft) end)
+
+    assert {:error, :not_host} = as_player(bob, fn -> Rooms.make_host(room_id, carol_id) end)
+    assert {:error, :offline} = as_player(alice, fn -> Rooms.make_host(room_id, offline_id) end)
+    assert :ok = as_player(alice, fn -> Rooms.make_host(room_id, bob_id) end)
+
+    assert {:ok, %{host_id: ^bob_id, settings_draft: ^draft}} = snapshot_as(room_id, bob)
+    assert {:ok, %{host_id: ^bob_id, settings_draft: %{}}} = snapshot_as(room_id, alice)
+    assert {:error, :not_host} = as_player(alice, fn -> Rooms.make_host(room_id, carol_id) end)
+
+    :ok = start_game_as(room_id, bob, %{})
+
+    assert {:error, :game_in_progress} =
+             as_player(bob, fn -> Rooms.make_host(room_id, carol_id) end)
+
+    assert {:ok, %{host_id: ^bob_id}} = snapshot_as(room_id, carol)
+  end
+
   test "start_game fails if not host", %{room_id: room_id} do
     {:ok, p1_token, %{viewer_id: p1}} = join_connected(room_id, "Alice")
     {:ok, p2_token, %{viewer_id: p2}} = join_connected(room_id, "Bob")
