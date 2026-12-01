@@ -1,8 +1,25 @@
 [
   {
+    "date": "2026-11-29",
+    "entries": [
+      {"type": "feature", "text": "Hosts can start a 20-second lobby vote so everyone can help choose the next game mode."},
+      {"type": "feature", "text": "Signed-in players can build and test Spellslingers spells and arenas, then submit ideas for review."},
+      {"type": "feature", "text": "Spellslingers hosts can include approved community spells alongside the standard kit."},
+      {"type": "fix", "text": "Mud Pie now makes smaller craters and knocks opponents back less."},
+      {"type": "fix", "text": "Spellslingers tunnels and digging now appear as the spell reaches the ground, not after the whole cast."}
+    ]
+  },
+  {
     "date": "2026-11-24",
     "entries": [
-      {"type": "feature", "text": "Spellslingers now fills the screen with painted miners, a shared 18-item kit, and time to retreat after a throw."}
+      {"type": "feature", "text": "Spellslingers now fills the screen with painted miners, a shared 18-item kit, and time to retreat after a throw."},
+      {"type": "feature", "text": "Choose Classic Worms, slingshot or hold-to-charge aiming from the Spellslingers menu."},
+      {"type": "feature", "text": "Spellslingers now lets you choose your next spell while another player takes their turn."},
+      {"type": "feature", "text": "Spellslingers flamingos now start with 150 health."},
+      {"type": "feature", "text": "Nest Egg now bounces and rolls down slopes before exploding where it stops."},
+      {"type": "fix", "text": "Spellslingers waits for players to load the arena, up to 15 seconds, before the intro and first turn."},
+      {"type": "fix", "text": "Returning to a hidden Spellslingers tab now shows the current board instead of replaying missed attacks."},
+      {"type": "fix", "text": "Spellslingers health, knockouts, turn changes and results now wait for the matching action to play out."}
     ]
   },
   {
