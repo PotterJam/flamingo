@@ -124,6 +124,7 @@ defmodule Flamingo.GameModes.CoopTest do
 
       assert Coop.view(state, "1", context.roster).team_scores == %{1 => 190, 2 => 400}
       assert Enum.map(result.drawings, &{&1.drawer_id, &1.word}) == [{"1", "cat"}, {"3", "cat"}]
+      assert result.score_history == [%{1 => 190, 2 => 400}]
 
       # Every member of the winning team wins; each shares their team's score.
       history = Coop.history(result)

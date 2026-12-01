@@ -43,6 +43,7 @@ defmodule Flamingo.GameModes.Scribble do
       revealed_indices: [],
       pending_hint_delays: [],
       score_gains: %{},
+      score_history: [],
       final_drawings: [],
       drawing_id: nil,
       departed_scores: %{},
@@ -135,6 +136,7 @@ defmodule Flamingo.GameModes.Scribble do
           current_round: 0,
           drawn_this_round: MapSet.new(),
           used_words: MapSet.new(),
+          score_history: [],
           final_drawings: [],
           final_result: nil
       }
@@ -357,6 +359,7 @@ defmodule Flamingo.GameModes.Scribble do
       final_players: if(result, do: result.players, else: %{}),
       final_player_order: if(result, do: result.player_order, else: []),
       final_drawings: if(result, do: result.drawings, else: []),
+      score_history: if(result, do: result.score_history, else: []),
       feed: state.feed.events |> Enum.map(&Feed.format(&1, viewer)) |> Enum.reject(&is_nil/1)
     }
   end
@@ -489,6 +492,7 @@ defmodule Flamingo.GameModes.Scribble do
          final_drawings: state.final_drawings ++ [drawing],
          score_gains: gains,
          scores: scores,
+         score_history: state.score_history ++ [scores],
          feed: feed,
          pending_hint_delays: []
      }, [:cancel_hint_timeout, {:schedule_phase_timeout, :turn_reveal, 5_000}]}
@@ -557,6 +561,7 @@ defmodule Flamingo.GameModes.Scribble do
            players: players,
            player_order: roster.player_order,
            drawings: state.final_drawings,
+           score_history: state.score_history,
            round_count: state.round_count,
            departed_scores: state.departed_scores,
            # False when the game stopped because nobody was left to draw.

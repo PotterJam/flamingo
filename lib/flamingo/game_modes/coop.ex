@@ -20,6 +20,7 @@ defmodule Flamingo.GameModes.Coop do
       current_round: 0,
       teams: %{},
       team_scores: %{},
+      score_history: [],
       games: %{},
       picking_team: nil,
       word_choices: [],
@@ -174,7 +175,11 @@ defmodule Flamingo.GameModes.Coop do
         Enum.map(game.final_drawings, &%{&1 | round_number: state.current_round + 1})
       end)
 
-    state = %{state | final_drawings: state.final_drawings ++ drawings}
+    state = %{
+      state
+      | final_drawings: state.final_drawings ++ drawings,
+        score_history: state.score_history ++ [state.team_scores]
+    }
 
     if state.current_round + 1 >= state.round_count,
       do: finish_game(state, context.roster, true),
@@ -317,7 +322,8 @@ defmodule Flamingo.GameModes.Coop do
       score_gains: %{},
       final_players: if(result, do: result.players, else: %{}),
       final_player_order: if(result, do: result.player_order, else: []),
-      final_drawings: if(result, do: result.drawings, else: [])
+      final_drawings: if(result, do: result.drawings, else: []),
+      score_history: if(result, do: result.score_history, else: [])
     })
   end
 
@@ -528,6 +534,7 @@ defmodule Flamingo.GameModes.Coop do
       drawings: state.final_drawings,
       teams: teams,
       team_scores: state.team_scores,
+      score_history: state.score_history,
       round_count: state.round_count,
       departed_teams: Map.drop(state.teams, roster.player_order),
       # False when no team had enough players left to keep going.

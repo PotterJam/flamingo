@@ -750,6 +750,7 @@ defmodule Flamingo.GameModes.ScribbleTest do
     assert finished.phase == :game_ended
     assert result.player_order == ["a", "b"]
     assert length(result.drawings) == 2
+    assert result.score_history == [%{"a" => 100, "b" => 400}, %{"a" => 500, "b" => 500}]
   end
 
   test "a deterministic two-round game resets round state and retains drawing history" do

@@ -661,6 +661,9 @@ defmodule FlamingoWeb.ScribbleLiveTest do
 
     assert has_element?(reconnected_view, "#final-score-rows [data-player-id='#{p1}']")
     assert has_element?(reconnected_view, "#final-score-rows [data-player-id='#{p2}']")
+    assert has_element?(reconnected_view, "#score-chart-line-#{p2}")
+    assert has_element?(reconnected_view, "#score-chart-tick-2", "2")
+    refute has_element?(reconnected_view, "#score-chart-tick-3")
   end
 
   test "game end screen shows the winning player's drawings", %{conn: conn, room_id: room_id} do
@@ -818,6 +821,11 @@ defmodule FlamingoWeb.ScribbleLiveTest do
     members = Enum.filter(snapshot.final_player_order, &(snapshot.teams[&1] == 2))
     [round_1, round_2] = Enum.filter(snapshot.final_drawings, &(&1.drawer_id in members))
     assert round_1.drawer_id != round_2.drawer_id
+
+    assert has_element?(view, "#score-chart-line-1")
+    assert has_element?(view, "#score-chart-line-2")
+    assert has_element?(view, "#score-chart-unit", "Round")
+    assert has_element?(view, "#score-chart-tick-2", "2")
 
     view |> element("#final-team-row-2 button") |> render_click()
     assert has_element?(view, "#final-team-row-2 [aria-pressed='true']")
