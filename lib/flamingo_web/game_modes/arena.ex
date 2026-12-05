@@ -21,7 +21,28 @@ defmodule FlamingoWeb.GameModes.Arena do
   def live_view, do: FlamingoWeb.ArenaLive
   def path(room_id, token), do: ~p"/game/#{room_id}/arena?resume_token=#{token}"
 
-  def settings(assigns), do: ~H""
+  @bot_range 0..Flamingo.GameModes.Arena.max_bots()
 
-  def parse_settings(_params), do: {:ok, %{}}
+  def settings(assigns) do
+    ~H"""
+    <div class="mb-4 space-y-1">
+      <.input
+        field={@form[:bots]}
+        type="select"
+        label="Bots"
+        options={bot_options()}
+        id="arena-bots-select"
+      />
+    </div>
+    """
+  end
+
+  defp bot_options, do: Enum.map(@bot_range, &{"#{&1}", "#{&1}"})
+
+  def parse_settings(params) do
+    case Integer.parse(to_string(params["bots"])) do
+      {n, ""} when n in @bot_range -> {:ok, %{bots: n}}
+      _ -> {:ok, %{bots: 0}}
+    end
+  end
 end
