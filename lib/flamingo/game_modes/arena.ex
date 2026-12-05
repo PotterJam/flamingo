@@ -21,7 +21,8 @@ defmodule Flamingo.GameModes.Arena do
 
     spawn = %{
       x: @width / 2 + @spawn_ring * :math.cos(angle),
-      y: @height / 2 + @spawn_ring * :math.sin(angle)
+      y: @height / 2 + @spawn_ring * :math.sin(angle),
+      aim: angle + :math.pi()
     }
 
     ok(%{state | players: Map.put(state.players, id, spawn)})
@@ -46,15 +47,18 @@ defmodule Flamingo.GameModes.Arena do
   def view(state, viewer, roster),
     do: %{phase: state.phase, viewer_id: viewer, host_id: roster.host_id}
 
-  def input(state, id, move) when is_map_key(state.players, id),
-    do: %{state | inputs: Map.put(state.inputs, id, move)}
+  def input(state, id, input) when is_map_key(state.players, id),
+    do: %{state | inputs: Map.put(state.inputs, id, input)}
 
-  def input(state, _id, _move), do: state
+  def input(state, _id, _input), do: state
 
   def tick(state) do
     players =
       Map.new(state.players, fn {id, player} ->
-        {id, move(player, Map.get(state.inputs, id, {0, 0}))}
+        case state.inputs do
+          %{^id => input} -> {id, %{move(player, input.move) | aim: input.aim}}
+          _ -> {id, player}
+        end
       end)
 
     %{state | players: players, tick: state.tick + 1}
@@ -63,7 +67,7 @@ defmodule Flamingo.GameModes.Arena do
   def frame(state) do
     %{
       tick: state.tick,
-      players: Enum.map(state.players, fn {id, p} -> %{id: id, x: p.x, y: p.y} end)
+      players: Enum.map(state.players, fn {id, p} -> %{id: id, x: p.x, y: p.y, aim: p.aim} end)
     }
   end
 
@@ -73,8 +77,9 @@ defmodule Flamingo.GameModes.Arena do
     step = @speed / @tick_rate / :math.sqrt(x * x + y * y)
 
     %{
-      x: clamp(player.x + x * step, @radius, @width - @radius),
-      y: clamp(player.y + y * step, @radius, @height - @radius)
+      player
+      | x: clamp(player.x + x * step, @radius, @width - @radius),
+        y: clamp(player.y + y * step, @radius, @height - @radius)
     }
   end
 
