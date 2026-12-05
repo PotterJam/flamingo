@@ -31,6 +31,8 @@ defmodule Flamingo.RoomServer do
     game: nil,
     disconnect_timers: %{},
     connections: %{},
+    channels: %{},
+    ticker: nil,
     presence: nil
   ]
 
@@ -57,6 +59,8 @@ defmodule Flamingo.RoomServer do
   def return_to_lobby(id), do: call(id, {:return_to_lobby, self()}, {:error, :not_found})
   def select_word(id, word), do: GenServer.call(via(id), {:select_word, self(), word})
   def draw_event(id, event), do: GenServer.cast(via(id), {:draw_event, self(), event})
+  def open_channel(id, token), do: call(id, {:open_channel, token}, {:error, :not_found})
+  def input(id, input), do: GenServer.cast(via(id), {:input, self(), input})
   def guess(id, text), do: GenServer.call(via(id), {:guess, self(), text})
   def command(id, command), do: GenServer.call(via(id), {:command, self(), command})
   def snapshot(id), do: call(id, {:snapshot, self()}, {:error, :not_found})
@@ -122,6 +126,17 @@ defmodule Flamingo.RoomServer do
       {:reply, {:ok, snapshot_for(state, id)}, state}
     else
       _ -> {:reply, {:error, :not_found}, state}
+    end
+  end
+
+  def handle_call({:open_channel, token}, {pid, _}, state) do
+    case Members.resolve(state.members, token) do
+      {:ok, id} ->
+        Process.monitor(pid)
+        {:reply, {:ok, id}, put_in(state.channels[pid], id)}
+
+      _ ->
+        {:reply, {:error, :not_found}, state}
     end
   end
 
@@ -288,6 +303,14 @@ defmodule Flamingo.RoomServer do
   end
 
   @impl true
+  def handle_cast({:input, pid, input}, %{lifecycle: :playing} = state)
+      when is_map_key(state.channels, pid),
+      do:
+        {:noreply,
+         %{state | game: state.game_module.input(state.game, state.channels[pid], input)}}
+
+  def handle_cast({:input, _, _}, state), do: {:noreply, state}
+
   def handle_cast({:draw_event, _, _}, %{lifecycle: :lobby} = state),
     do: {:noreply, state}
 
@@ -333,6 +356,21 @@ defmodule Flamingo.RoomServer do
       do: timeout_transition(state, :hint_timer, key)
 
   def handle_info({:game_timeout, _, _, _}, state), do: {:noreply, state}
+
+  def handle_info({:tick, ref, n}, %{ticker: %{ref: ref}, lifecycle: :playing} = state) do
+    game = state.game_module.tick(state.game)
+    frame = state.game_module.frame(game)
+    Enum.each(state.channels, fn {pid, _} -> send(pid, {:frame, frame}) end)
+    {:noreply, schedule_tick(%{state | game: game}, n + 1)}
+  end
+
+  def handle_info({:tick, ref, _}, %{ticker: %{ref: ref}} = state),
+    do: {:noreply, %{state | ticker: nil}}
+
+  def handle_info({:tick, _, _}, state), do: {:noreply, state}
+
+  def handle_info({:DOWN, _, :process, pid, _}, state) when is_map_key(state.channels, pid),
+    do: {:noreply, %{state | channels: Map.delete(state.channels, pid)}}
 
   def handle_info({:mode_vote_end, ref}, %{mode_vote: %{ref: ref, ballots: ballots}} = state),
     do:
@@ -652,6 +690,16 @@ defmodule Flamingo.RoomServer do
   defp apply_timers(state, intents, now),
     do: Enum.reduce(intents, state, &apply_timer(&1, &2, now))
 
+  defp apply_timer({:start_ticking, rate}, state, _now),
+    do:
+      schedule_tick(
+        %{
+          state
+          | ticker: %{ref: make_ref(), rate: rate, origin: System.monotonic_time(:millisecond)}
+        },
+        1
+      )
+
   defp apply_timer(:cancel_phase_timeout, state, _now), do: cancel_slot(state, :phase_timer)
   defp apply_timer(:cancel_hint_timeout, state, _now), do: cancel_slot(state, :hint_timer)
 
@@ -670,6 +718,12 @@ defmodule Flamingo.RoomServer do
     if slot == :phase,
       do: %{state | turn_end_time: DateTime.add(now, delay, :millisecond)},
       else: state
+  end
+
+  defp schedule_tick(%{ticker: ticker} = state, n) do
+    at = ticker.origin + div(n * 1000, ticker.rate)
+    Process.send_after(self(), {:tick, ticker.ref, n}, at, abs: true)
+    state
   end
 
   defp cancel_slot(state, field) do

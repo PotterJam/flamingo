@@ -1247,4 +1247,17 @@ defmodule Flamingo.RoomServerTest do
     assert successor_snapshot.host_id == successor
     assert Map.fetch!(successor_snapshot.players, successor).score == score
   end
+
+  test "an arena channel's input moves its player in the frames that follow", %{
+    room_id: room_id
+  } do
+    {:ok, token, _} = join_connected(room_id, "Sam")
+    :ok = start_game_as(room_id, token, %{game_mode: :arena})
+
+    {:ok, _id} = Rooms.open_channel(room_id, token)
+    assert_receive {:frame, %{players: [%{x: start}]}}
+
+    Rooms.input(room_id, {-1, 0})
+    assert_receive {:frame, %{players: [%{x: x}]}} when x < start - 20, 1_000
+  end
 end

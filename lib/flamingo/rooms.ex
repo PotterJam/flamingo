@@ -64,6 +64,9 @@ defmodule Flamingo.Rooms do
     RoomServer.select_word(room_id, word)
   end
 
+  def open_channel(room_id, resume_token), do: RoomServer.open_channel(room_id, resume_token)
+  def input(room_id, input), do: RoomServer.input(room_id, input)
+
   def draw_event(room_id, event) do
     RoomServer.draw_event(room_id, event)
   end

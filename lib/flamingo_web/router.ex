@@ -22,6 +22,7 @@ defmodule FlamingoWeb.Router do
     scope "/dev", FlamingoWeb do
       pipe_through :browser
       get "/log-in/:email", UserSessionController, :dev_log_in
+      get "/arena", ArenaController, :play
     end
 
     scope "/preview", FlamingoWeb do
@@ -65,6 +66,7 @@ defmodule FlamingoWeb.Router do
       live "/game/:room_id/scribble", ScribbleLive
       live "/game/:room_id/telephone", TelephoneLive
       live "/game/:room_id/spellslingers", SpellslingersLive
+      live "/game/:room_id/arena", ArenaLive
       live "/drawing", DrawingLive
       live "/dev/workshop", GameModes.Spellslingers.Workshop.SpellsLive, :workshop
       live "/dev/workshop/sprites", GameModes.Spellslingers.Workshop.SpritesLive

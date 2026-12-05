@@ -19,6 +19,8 @@ defmodule FlamingoWeb.Endpoint do
     websocket: [connect_info: [session: @session_options], compress: true],
     longpoll: [connect_info: [session: @session_options]]
 
+  socket "/arena", FlamingoWeb.ArenaSocket, websocket: true, longpoll: false
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # When code reloading is disabled (e.g., in production),
