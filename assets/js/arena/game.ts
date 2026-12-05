@@ -1,9 +1,8 @@
-import { Socket } from "phoenix";
 import { trackInput } from "./input";
+import { connect } from "./net";
+import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import { draw } from "./render";
-
-const SEND_MS = 1000 / 30;
 
 interface ArenaGameHook {
   el: HTMLCanvasElement;
@@ -17,47 +16,53 @@ const ArenaGame = {
     const input = trackInput(canvas);
     let world: World | null = null;
     let frame: Frame | null = null;
-    let sent = "";
-
-    const socket = new Socket("/arena");
-    socket.connect();
-    const channel = socket.channel(`arena:${canvas.dataset.room}`, {
-      token: canvas.dataset.token,
-    });
-    channel.join().receive("ok", (joined: World) => {
-      world = joined;
-      canvas.width = joined.width;
-      canvas.height = joined.height;
-    });
-    channel.on("frame", (next: Frame) => (frame = next));
+    let prediction: ReturnType<typeof predict> | null = null;
+    let seq = 0;
+    let sender: number | undefined;
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
+    const net = connect(canvas.dataset.room!, canvas.dataset.token!, {
+      onJoin: (joined) => {
+        world = joined;
+        prediction = predict(joined);
+        canvas.width = joined.width;
+        canvas.height = joined.height;
+        sender = window.setInterval(send, 1000 / joined.tick_rate);
+      },
+      onFrame: (next) => {
+        frame = next;
+        const server = me();
+        if (server) prediction?.reconcile(server);
+      },
+    });
+
     const send = () => {
-      const player = me();
-      if (!player) return;
-      const next = input.sample(player);
-      const key = JSON.stringify(next);
-      if (key === sent) return;
-      sent = key;
-      channel.push("input", next);
+      const at = prediction?.position();
+      if (!prediction || !at) return;
+      seq += 1;
+      const next = { seq, ...input.sample(at) };
+      prediction.apply(next);
+      net.send(next);
     };
 
     const render = () => {
       raf = requestAnimationFrame(render);
-      const player = me();
-      if (!world || !frame || !player) return;
-      draw(ctx, world, frame.players, input.aimFrom(player), input.mouse);
+      const server = me();
+      const predicted = prediction?.position();
+      if (!world || !frame || !server || !predicted) return;
+      const own = { ...server, ...predicted };
+      const players = frame.players.map((player) => (player === server ? own : player));
+      draw(ctx, world, players, input.aimFrom(own), input.mouse);
     };
 
     let raf = requestAnimationFrame(render);
-    const sender = window.setInterval(send, SEND_MS);
 
     this.stop = () => {
       cancelAnimationFrame(raf);
       window.clearInterval(sender);
       input.stop();
-      socket.disconnect();
+      net.stop();
     };
   },
 

@@ -9,7 +9,8 @@ defmodule Flamingo.GameModes.Arena do
 
   def tick_rate, do: @tick_rate
 
-  def world, do: %{width: @width, height: @height, radius: @radius}
+  def world,
+    do: %{width: @width, height: @height, radius: @radius, speed: @speed, tick_rate: @tick_rate}
 
   def new, do: %{phase: :lobby, players: %{}, inputs: %{}, tick: 0}
 
@@ -22,7 +23,8 @@ defmodule Flamingo.GameModes.Arena do
     spawn = %{
       x: @width / 2 + @spawn_ring * :math.cos(angle),
       y: @height / 2 + @spawn_ring * :math.sin(angle),
-      aim: angle + :math.pi()
+      aim: angle + :math.pi(),
+      seq: 0
     }
 
     ok(%{state | players: Map.put(state.players, id, spawn)})
@@ -48,28 +50,32 @@ defmodule Flamingo.GameModes.Arena do
     do: %{phase: state.phase, viewer_id: viewer, host_id: roster.host_id}
 
   def input(state, id, input) when is_map_key(state.players, id),
-    do: %{state | inputs: Map.put(state.inputs, id, input)}
+    do: %{state | inputs: Map.update(state.inputs, id, [input], &[input | &1])}
 
   def input(state, _id, _input), do: state
 
   def tick(state) do
     players =
       Map.new(state.players, fn {id, player} ->
-        case state.inputs do
-          %{^id => input} -> {id, %{move(player, input.move) | aim: input.aim}}
-          _ -> {id, player}
-        end
+        inputs = state.inputs |> Map.get(id, []) |> Enum.reverse()
+        {id, Enum.reduce(inputs, player, &apply_input/2)}
       end)
 
-    %{state | players: players, tick: state.tick + 1}
+    %{state | players: players, inputs: %{}, tick: state.tick + 1}
   end
 
   def frame(state) do
     %{
       tick: state.tick,
-      players: Enum.map(state.players, fn {id, p} -> %{id: id, x: p.x, y: p.y, aim: p.aim} end)
+      players:
+        Enum.map(state.players, fn {id, p} ->
+          %{id: id, x: p.x, y: p.y, aim: p.aim, seq: p.seq}
+        end)
     }
   end
+
+  defp apply_input(input, player),
+    do: %{move(player, input.move) | aim: input.aim, seq: input.seq}
 
   defp move(player, {0, 0}), do: player
 

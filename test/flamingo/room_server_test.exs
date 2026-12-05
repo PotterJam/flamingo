@@ -1257,7 +1257,8 @@ defmodule Flamingo.RoomServerTest do
     {:ok, _id} = Rooms.open_channel(room_id, token)
     assert_receive {:frame, %{players: [%{x: start}]}}
 
-    Rooms.input(room_id, %{move: {-1, 0}, aim: 0})
-    assert_receive {:frame, %{players: [%{x: x}]}} when x < start - 20, 1_000
+    for seq <- 1..3, do: Rooms.input(room_id, %{seq: seq, move: {-1, 0}, aim: 0})
+    assert_receive {:frame, %{players: [%{x: x, seq: 3}]}}, 1_000
+    assert start - 24 == x
   end
 end

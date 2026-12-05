@@ -1,6 +1,5 @@
 import type { Player, World } from "./protocol";
-
-type Point = { x: number; y: number };
+import type { Position } from "./rules";
 
 const INK = "#111827";
 const YOU = "#f472b6";
@@ -28,7 +27,7 @@ const drawPlayer = (
   ctx.stroke();
 };
 
-const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Point) => {
+const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position) => {
   ctx.lineWidth = 2;
   ctx.strokeStyle = INK;
   ctx.beginPath();
@@ -44,7 +43,7 @@ export const draw = (
   world: World,
   players: Player[],
   ownAim: number,
-  mouse: Point,
+  mouse: Position,
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   for (const player of players) {

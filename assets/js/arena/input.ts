@@ -1,4 +1,4 @@
-import type { Input, Player } from "./protocol";
+import type { Position } from "./rules";
 
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
@@ -35,9 +35,9 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
   window.addEventListener("pointermove", onPointer);
   window.addEventListener("blur", onBlur);
 
-  const aimFrom = (player: Player) => Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  const aimFrom = (player: Position) => Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
-  const sample = (player: Player): Input => {
+  const sample = (player: Position) => {
     let x = 0;
     let y = 0;
     held.forEach((code) => {
