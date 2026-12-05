@@ -1,4 +1,5 @@
 import { trackInput } from "./input";
+import { interpolate } from "./interpolation";
 import { connect } from "./net";
 import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
@@ -17,6 +18,7 @@ const ArenaGame = {
     let world: World | null = null;
     let frame: Frame | null = null;
     let prediction: ReturnType<typeof predict> | null = null;
+    let others: ReturnType<typeof interpolate> | null = null;
     let seq = 0;
     let sender: number | undefined;
 
@@ -26,12 +28,14 @@ const ArenaGame = {
       onJoin: (joined) => {
         world = joined;
         prediction = predict(joined);
+        others = interpolate(joined);
         canvas.width = joined.width;
         canvas.height = joined.height;
         sender = window.setInterval(send, 1000 / joined.tick_rate);
       },
       onFrame: (next) => {
         frame = next;
+        others?.push(next);
         const server = me();
         if (server) prediction?.reconcile(server);
       },
@@ -50,9 +54,10 @@ const ArenaGame = {
       raf = requestAnimationFrame(render);
       const server = me();
       const predicted = prediction?.position();
-      if (!world || !frame || !server || !predicted) return;
+      if (!world || !others || !server || !predicted) return;
       const own = { ...server, ...predicted };
-      const players = frame.players.map((player) => (player === server ? own : player));
+      const you = world.you;
+      const players = [...others.players().filter((player) => player.id !== you), own];
       draw(ctx, world, players, input.aimFrom(own), input.mouse);
     };
 
