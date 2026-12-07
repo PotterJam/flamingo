@@ -4,7 +4,7 @@ export type World = {
   radius: number;
   speed: number;
   tick_rate: number;
-  pistol: { magazine: number; cooldown: number; reload: number; damage: number };
+  pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
   max_health: number;
   you: string;
 };

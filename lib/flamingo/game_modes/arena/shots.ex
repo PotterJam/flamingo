@@ -1,8 +1,8 @@
 defmodule Flamingo.GameModes.Arena.Shots do
   alias Flamingo.GameModes.Arena.Rules
 
-  @rewind_ticks 4.5
-  @history_ticks 6
+  @rewind_ticks 10
+  @history_ticks 12
 
   def loaded, do: %{ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
 
@@ -67,11 +67,17 @@ defmodule Flamingo.GameModes.Arena.Shots do
       shooter: shot.shooter,
       hit: target,
       damage: if(target, do: Rules.pistol().damage, else: 0),
+      body: target && knocked(Map.get(seen, target, players[target]), dx, dy),
       x1: shot.x,
       y1: shot.y,
       x2: shot.x + dx * length,
       y2: shot.y + dy * length
     }
+  end
+
+  defp knocked(at, dx, dy) do
+    push = Rules.pistol().knockback
+    Rules.inside(%{x: at.x + dx * push, y: at.y + dy * push})
   end
 
   defp positions_at(history, at) do

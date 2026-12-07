@@ -5,7 +5,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @radius 14
   @speed 240
   @max_health 100
-  @pistol %{magazine: 8, cooldown: 4, reload: 36, damage: 34}
+  @pistol %{magazine: 8, cooldown: 4, reload: 36, damage: 34, knockback: 10}
 
   def tick_rate, do: @tick_rate
   def width, do: @width
@@ -29,13 +29,14 @@ defmodule Flamingo.GameModes.Arena.Rules do
 
   def move(player, {x, y}) do
     step = @speed / @tick_rate / :math.sqrt(x * x + y * y)
-
-    %{
-      player
-      | x: clamp(player.x + x * step, @radius, @width - @radius),
-        y: clamp(player.y + y * step, @radius, @height - @radius)
-    }
+    Map.merge(player, inside(%{x: player.x + x * step, y: player.y + y * step}))
   end
+
+  def inside(point),
+    do: %{
+      x: clamp(point.x, @radius, @width - @radius),
+      y: clamp(point.y, @radius, @height - @radius)
+    }
 
   def edge(from, dx, dy) do
     [

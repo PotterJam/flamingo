@@ -1,4 +1,5 @@
 import type { Gun, Player, World } from "./protocol";
+import type { Speck } from "./effects";
 import type { Position } from "./rules";
 
 const INK = "#111827";
@@ -13,6 +14,9 @@ const AMMO_SIZE = 56;
 const AMMO_MARGIN = 20;
 const RELOAD_RADIUS = 18;
 const AMMO_SHADOW = 4;
+const BLOOD = "#ef4444";
+const DRIED = "#b91c1c";
+const EYE = 3;
 
 export type Tracer = { x1: number; y1: number; x2: number; y2: number; age: number };
 
@@ -23,13 +27,7 @@ const drawPlayer = (
   aim: number,
 ) => {
   if (!player.alive) {
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = OTHERS;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, world.radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    drawBody(ctx, world, player, aim);
     return;
   }
   ctx.lineWidth = 3;
@@ -43,6 +41,37 @@ const drawPlayer = (
   ctx.arc(player.x, player.y, world.radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+};
+
+const drawBody = (ctx: CanvasRenderingContext2D, world: World, player: Player, aim: number) => {
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = player.id === world.you ? YOU : OTHERS;
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, world.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (const side of [-0.6, 0.6]) {
+    const x = player.x + Math.cos(aim + side) * world.radius * 0.5;
+    const y = player.y + Math.sin(aim + side) * world.radius * 0.5;
+    ctx.moveTo(x - EYE, y - EYE);
+    ctx.lineTo(x + EYE, y + EYE);
+    ctx.moveTo(x + EYE, y - EYE);
+    ctx.lineTo(x - EYE, y + EYE);
+  }
+  ctx.stroke();
+};
+
+const drawDots = (ctx: CanvasRenderingContext2D, dots: Speck[], colour: string) => {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  for (const dot of dots) {
+    ctx.moveTo(dot.x + dot.size, dot.y);
+    ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2);
+  }
+  ctx.fill();
 };
 
 const drawTracer = (ctx: CanvasRenderingContext2D, tracer: Tracer) => {
@@ -109,12 +138,15 @@ export const draw = (
   mouse: Position,
   tracers: Tracer[],
   gun: Gun | null,
+  effects: { specks: Speck[]; splats: Speck[] },
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  drawDots(ctx, effects.splats, DRIED);
   tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
   for (const player of players) {
     drawPlayer(ctx, world, player, player.id === world.you ? ownAim : player.aim);
   }
+  drawDots(ctx, effects.specks, BLOOD);
   if (gun) drawAmmo(ctx, world, gun);
   drawCrosshair(ctx, mouse);
 };

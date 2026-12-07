@@ -4,6 +4,11 @@ export type Position = { x: number; y: number };
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
+export const inside = (at: Position, world: World) => ({
+  x: clamp(at.x, world.radius, world.width - world.radius),
+  y: clamp(at.y, world.radius, world.height - world.radius),
+});
+
 export const move = (at: Position, input: Input, world: World): Position => {
   if (input.x === 0 && input.y === 0) return at;
   const step = world.speed / world.tick_rate / Math.sqrt(input.x * input.x + input.y * input.y);
