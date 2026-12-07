@@ -13,7 +13,14 @@ export const createFog = (world: World) => {
       if (count > 0 && count < 4 && !straight) corners.push({ x: x * world.cell, y: y * world.cell });
     }
 
-  const visible = (from: Position) =>
+  const eyes = (at: Position) =>
+    Array.from({ length: world.vision.eyes }, (_, i) => {
+      const angle = (2 * Math.PI * i) / world.vision.eyes;
+      const reach = world.radius * world.vision.reach;
+      return { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach };
+    });
+
+  const polygon = (from: Position) =>
     corners
       .flatMap((corner) => {
         const towards = Math.atan2(corner.y - from.y, corner.x - from.x);
@@ -27,5 +34,10 @@ export const createFog = (world: World) => {
         return { x: from.x + dx * reach, y: from.y + dy * reach };
       });
 
-  return { visible };
+  const visible = (at: Position) => eyes(at).map(polygon);
+
+  const sensed = (at: Position, other: Position) =>
+    (other.x - at.x) ** 2 + (other.y - at.y) ** 2 <= world.vision.sense ** 2;
+
+  return { visible, sensed };
 };

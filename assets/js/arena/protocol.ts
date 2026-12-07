@@ -7,6 +7,7 @@ export type World = {
   tick_rate: number;
   pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
   max_health: number;
+  vision: { eyes: number; reach: number; sense: number };
   cell: number;
   walls: string[];
   you: string;

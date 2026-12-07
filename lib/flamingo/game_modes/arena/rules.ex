@@ -7,6 +7,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @speed 240
   @max_health 100
   @far 1.0e9
+  @vision %{eyes: 8, reach: 0.85, sense: 90}
   @pistol %{magazine: 8, cooldown: 4, reload: 36, damage: 34, knockback: 10}
 
   def tick_rate, do: @tick_rate
@@ -26,6 +27,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       tick_rate: @tick_rate,
       pistol: @pistol,
       max_health: @max_health,
+      vision: @vision,
       cell: Level.cell(),
       walls: Level.walls()
     }
@@ -58,6 +60,19 @@ defmodule Flamingo.GameModes.Arena.Rules do
       %{at | x: at.x + dx * k, y: at.y + dy * k}
     else
       at
+    end
+  end
+
+  def sees?(from, to) do
+    (to.x - from.x) ** 2 + (to.y - from.y) ** 2 <= @vision.sense ** 2 or
+      Enum.any?(eyes(from), fn eye -> Enum.any?(eyes(to), &clear?(eye, &1)) end)
+  end
+
+  def eyes(at) do
+    for i <- 0..(@vision.eyes - 1) do
+      angle = 2 * :math.pi() * i / @vision.eyes
+      reach = @radius * @vision.reach
+      %{x: at.x + :math.cos(angle) * reach, y: at.y + :math.sin(angle) * reach}
     end
   end
 

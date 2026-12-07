@@ -6,8 +6,9 @@ const INK = "#111827";
 const YOU = "#f472b6";
 const OTHERS = "#a8a29e";
 const AIM_LENGTH = 36;
-const CROSSHAIR = 11;
-const CROSSHAIR_GAP = 4;
+const CROSSHAIR = 13;
+const CROSSHAIR_GAP = 6;
+const CROSSHAIR_COLOUR = "#fcb316";
 const TRACER = "#f59e0b";
 const TRACER_TICKS = 4;
 const AMMO_SIZE = 56;
@@ -90,13 +91,18 @@ const drawTracer = (ctx: CanvasRenderingContext2D, tracer: Tracer) => {
 };
 
 const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position) => {
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = INK;
   ctx.beginPath();
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     ctx.moveTo(at.x + dx * CROSSHAIR_GAP, at.y + dy * CROSSHAIR_GAP);
     ctx.lineTo(at.x + dx * CROSSHAIR, at.y + dy * CROSSHAIR);
   }
+  ctx.lineCap = "square";
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = CROSSHAIR_COLOUR;
   ctx.stroke();
 };
 
@@ -134,18 +140,21 @@ const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
   ctx.fillText(String(gun.ammo), left, bottom);
 };
 
-const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[], camera: Position) => {
+const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Position) => {
   const pad = FOG_BLUR * 3;
   fogLayer.width = ctx.canvas.width + pad * 2;
   fogLayer.height = ctx.canvas.height + pad * 2;
   const fog = fogLayer.getContext("2d")!;
   fog.translate(pad - camera.x, pad - camera.y);
   fog.fillStyle = FOG;
-  fog.beginPath();
-  fog.rect(camera.x - pad, camera.y - pad, fogLayer.width, fogLayer.height);
-  seen.forEach((point, i) => (i === 0 ? fog.moveTo(point.x, point.y) : fog.lineTo(point.x, point.y)));
-  fog.closePath();
-  fog.fill("evenodd");
+  fog.fillRect(camera.x - pad, camera.y - pad, fogLayer.width, fogLayer.height);
+  fog.globalCompositeOperation = "destination-out";
+  for (const polygon of seen) {
+    fog.beginPath();
+    polygon.forEach((point, i) => (i === 0 ? fog.moveTo(point.x, point.y) : fog.lineTo(point.x, point.y)));
+    fog.closePath();
+    fog.fill();
+  }
   ctx.filter = `blur(${FOG_BLUR}px)`;
   ctx.drawImage(fogLayer, -pad, -pad);
   ctx.filter = "none";
@@ -172,7 +181,7 @@ export const draw = (
   tracers: Tracer[],
   gun: Gun | null,
   effects: { specks: Speck[]; splats: Speck[] },
-  seen: Position[] | null,
+  seen: { polygons: Position[][]; sensed: Player[] } | null,
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.save();
@@ -184,9 +193,10 @@ export const draw = (
   }
   drawDots(ctx, effects.specks, BLOOD);
   ctx.restore();
-  if (seen) drawFog(ctx, seen, camera);
+  if (seen) drawFog(ctx, seen.polygons, camera);
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
+  seen?.sensed.forEach((player) => drawPlayer(ctx, world, player, player.aim));
   drawWalls(ctx, world, camera);
   ctx.restore();
   if (gun) drawAmmo(ctx, world, gun);

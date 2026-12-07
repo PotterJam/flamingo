@@ -172,7 +172,9 @@ const ArenaGame = {
         tracers,
         server.alive ? prediction!.gun() : null,
         effects.frame(now),
-        server.alive && fogged ? fog!.visible(own) : null,
+        server.alive && fogged
+          ? { polygons: fog!.visible(own), sensed: drawn.filter((player) => fog!.sensed(own, player)) }
+          : null,
       );
     };
 

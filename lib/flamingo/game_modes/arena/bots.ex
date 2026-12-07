@@ -38,13 +38,14 @@ defmodule Flamingo.GameModes.Arena.Bots do
         idle(state, me, brain)
 
       {target_id, target} ->
-        seen = Rules.clear?(me, target)
+        seen = Rules.sees?(me, target)
+        open = Rules.clear?(me, target)
         brain = watch(brain, target_id, seen, state.tick)
 
         move =
           cond do
-            seen and distance(me, target) <= @range -> {0, 0}
-            seen -> toward(me, target)
+            open and distance(me, target) <= @range -> {0, 0}
+            open -> toward(me, target)
             true -> step(me, fields[target_id])
           end
 
@@ -60,7 +61,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
   end
 
   defp decide(state, %{dead_until: nil} = me, %{kind: :sentry} = brain, humans, _fields) do
-    case nearest(me, Enum.filter(humans, fn {_, p} -> Rules.clear?(me, p) end)) do
+    case nearest(me, Enum.filter(humans, fn {_, p} -> Rules.sees?(me, p) end)) do
       nil ->
         idle(state, me, brain)
 
