@@ -7,6 +7,10 @@ const OTHERS = "#a8a29e";
 const AIM_LENGTH = 36;
 const CROSSHAIR = 11;
 const CROSSHAIR_GAP = 4;
+const TRACER = "#f59e0b";
+const TRACER_TICKS = 4;
+
+export type Tracer = { x1: number; y1: number; x2: number; y2: number; age: number };
 
 const drawPlayer = (
   ctx: CanvasRenderingContext2D,
@@ -14,6 +18,16 @@ const drawPlayer = (
   player: Player,
   aim: number,
 ) => {
+  if (!player.alive) {
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = OTHERS;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, world.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    return;
+  }
   ctx.lineWidth = 3;
   ctx.strokeStyle = INK;
   ctx.beginPath();
@@ -25,6 +39,17 @@ const drawPlayer = (
   ctx.arc(player.x, player.y, world.radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+};
+
+const drawTracer = (ctx: CanvasRenderingContext2D, tracer: Tracer) => {
+  ctx.globalAlpha = 1 - tracer.age / TRACER_TICKS;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = TRACER;
+  ctx.beginPath();
+  ctx.moveTo(tracer.x1, tracer.y1);
+  ctx.lineTo(tracer.x2, tracer.y2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 };
 
 const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position) => {
@@ -44,8 +69,10 @@ export const draw = (
   players: Player[],
   ownAim: number,
   mouse: Position,
+  tracers: Tracer[],
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
   for (const player of players) {
     drawPlayer(ctx, world, player, player.id === world.you ? ownAim : player.aim);
   }

@@ -3,7 +3,8 @@ import { interpolate } from "./interpolation";
 import { connect } from "./net";
 import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
-import { draw } from "./render";
+import { draw, type Tracer } from "./render";
+import { edge } from "./rules";
 
 interface ArenaGameHook {
   el: HTMLCanvasElement;
@@ -20,6 +21,7 @@ const ArenaGame = {
     let prediction: ReturnType<typeof predict> | null = null;
     let others: ReturnType<typeof interpolate> | null = null;
     let seq = 0;
+    let fired: (Tracer & { at: number })[] = [];
     let sender: number | undefined;
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
@@ -43,10 +45,21 @@ const ArenaGame = {
 
     const send = () => {
       const at = prediction?.position();
-      if (!prediction || !at) return;
+      const server = me();
+      if (!world || !prediction || !others || !at || !server) return;
       seq += 1;
-      const next = { seq, ...input.sample(at) };
-      prediction.apply(next);
+      const sampled = input.sample(at);
+      const next = {
+        seq,
+        ...sampled,
+        fire: sampled.fire && server.alive,
+        view_tick: others.renderTick(),
+      };
+      if (prediction.apply(next)) {
+        const from = prediction.position()!;
+        const to = edge(from, next.aim, world);
+        fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, age: 0, at: performance.now() });
+      }
       net.send(next);
     };
 
@@ -55,10 +68,17 @@ const ArenaGame = {
       const server = me();
       const predicted = prediction?.position();
       if (!world || !others || !server || !predicted) return;
-      const own = { ...server, ...predicted };
+      const tickMs = 1000 / world.tick_rate;
+      const now = performance.now();
+      const own = server.alive ? { ...server, ...predicted } : server;
       const you = world.you;
       const players = [...others.players().filter((player) => player.id !== you), own];
-      draw(ctx, world, players, input.aimFrom(own), input.mouse);
+      fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
+      const tracers = [
+        ...others.shots().filter((shot) => shot.shooter !== you),
+        ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
+      ];
+      draw(ctx, world, players, input.aimFrom(own), input.mouse, tracers);
     };
 
     let raf = requestAnimationFrame(render);

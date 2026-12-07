@@ -28,11 +28,22 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
     mouse.y = ((event.clientY - box.top) / box.height) * canvas.height;
   };
 
-  const onBlur = () => held.clear();
+  let firing = false;
+
+  const onButton = (event: PointerEvent) => {
+    if (event.button === 0) firing = event.type === "pointerdown";
+  };
+
+  const onBlur = () => {
+    held.clear();
+    firing = false;
+  };
 
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
   window.addEventListener("pointermove", onPointer);
+  window.addEventListener("pointerdown", onButton);
+  window.addEventListener("pointerup", onButton);
   window.addEventListener("blur", onBlur);
 
   const aimFrom = (player: Position) => Math.atan2(mouse.y - player.y, mouse.x - player.x);
@@ -44,13 +55,15 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
       x += KEYS[code][0];
       y += KEYS[code][1];
     });
-    return { x: Math.sign(x), y: Math.sign(y), aim: aimFrom(player) };
+    return { x: Math.sign(x), y: Math.sign(y), aim: aimFrom(player), fire: firing };
   };
 
   const stop = () => {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("keyup", onKey);
     window.removeEventListener("pointermove", onPointer);
+    window.removeEventListener("pointerdown", onButton);
+    window.removeEventListener("pointerup", onButton);
     window.removeEventListener("blur", onBlur);
   };
 

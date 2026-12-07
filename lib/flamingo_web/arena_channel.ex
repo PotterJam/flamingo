@@ -11,9 +11,21 @@ defmodule FlamingoWeb.ArenaChannel do
     end
   end
 
-  def handle_in("input", %{"seq" => seq, "x" => x, "y" => y, "aim" => aim}, socket)
-      when is_integer(seq) and x in -1..1 and y in -1..1 and is_number(aim) do
-    Rooms.input(socket.assigns.room_id, %{seq: seq, move: {x, y}, aim: aim})
+  def handle_in(
+        "input",
+        %{"seq" => seq, "x" => x, "y" => y, "aim" => aim, "fire" => fire, "view_tick" => view},
+        socket
+      )
+      when is_integer(seq) and x in -1..1 and y in -1..1 and is_number(aim) and
+             is_boolean(fire) and is_number(view) do
+    Rooms.input(socket.assigns.room_id, %{
+      seq: seq,
+      move: {x, y},
+      aim: aim,
+      fire: fire,
+      view_tick: view
+    })
+
     {:noreply, socket}
   end
 
