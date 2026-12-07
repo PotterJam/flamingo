@@ -1,12 +1,13 @@
 import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
+import { createFog } from "./fog";
 import { connect } from "./net";
 import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import type { Position } from "./rules";
 import { draw, type Tracer } from "./render";
-import { inside, shoot } from "./rules";
+import { settle, shoot } from "./rules";
 import { createSounds } from "./sound";
 
 const MAX_CATCH_UP = 3;
@@ -21,6 +22,7 @@ interface ArenaGameHook {
 const ArenaGame = {
   mounted(this: ArenaGameHook) {
     const canvas = this.el;
+    const fogged = canvas.dataset.fog === "true";
     const ctx = canvas.getContext("2d")!;
     const input = trackInput(canvas);
     const sounds = createSounds();
@@ -28,6 +30,7 @@ const ArenaGame = {
     let world: World | null = null;
     let frame: Frame | null = null;
     let prediction: ReturnType<typeof predict> | null = null;
+    let fog: ReturnType<typeof createFog> | null = null;
     let others: ReturnType<typeof interpolate> | null = null;
     let seq = 0;
     let fired: (Tracer & { at: number })[] = [];
@@ -47,8 +50,9 @@ const ArenaGame = {
         world = joined;
         prediction = predict(joined);
         others = interpolate(joined);
-        canvas.width = joined.width;
-        canvas.height = joined.height;
+        fog = createFog(joined);
+        canvas.width = joined.view.width;
+        canvas.height = joined.view.height;
       },
       onFrame: (next) => {
         frame = next;
@@ -94,7 +98,7 @@ const ArenaGame = {
             sounds.kill();
             effects.kill(hit, next.aim);
             const push = world.pistol.knockback;
-            const to = inside({ x: hit.x + Math.cos(next.aim) * push, y: hit.y + Math.sin(next.aim) * push }, world);
+            const to = settle({ x: hit.x + Math.cos(next.aim) * push, y: hit.y + Math.sin(next.aim) * push }, world);
             killed.set(hit.id, { from: hit, to, at: performance.now() });
             splatted.add(hit.id);
           } else sounds.hit();
@@ -123,6 +127,8 @@ const ArenaGame = {
       if (!predicted) return;
       const own = server.alive ? { ...server, ...predicted } : server;
       const you = world.you;
+      input.camera.x = Math.round(Math.min(Math.max(own.x - world.view.width / 2, 0), world.width - world.view.width));
+      input.camera.y = Math.round(Math.min(Math.max(own.y - world.view.height / 2, 0), world.height - world.view.height));
       const drawn = others.players().flatMap((player) => {
         if (player.id === you) return [];
         const kill = killed.get(player.id);
@@ -156,7 +162,18 @@ const ArenaGame = {
         ...theirs,
         ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
       ];
-      draw(ctx, world, players, input.aimFrom(own), input.mouse, tracers, server.alive ? prediction!.gun() : null, effects.frame(now));
+      draw(
+        ctx,
+        world,
+        players,
+        input.aimFrom(own),
+        input.mouse,
+        input.camera,
+        tracers,
+        server.alive ? prediction!.gun() : null,
+        effects.frame(now),
+        server.alive && fogged ? fog!.visible(own) : null,
+      );
     };
 
     let raf = requestAnimationFrame(render);

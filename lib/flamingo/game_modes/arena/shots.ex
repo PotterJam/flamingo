@@ -55,13 +55,16 @@ defmodule Flamingo.GameModes.Arena.Shots do
     dx = :math.cos(shot.aim)
     dy = :math.sin(shot.aim)
 
+    wall = Rules.sight(shot, dx, dy)
+
     hit =
       for {id, %{dead_until: nil} = p} <- players,
           id != shot.shooter,
           distance = along(shot, dx, dy, Map.get(seen, id, p)),
+          distance < wall,
           do: {id, distance}
 
-    {target, length} = Enum.min_by(hit, &elem(&1, 1), fn -> {nil, Rules.edge(shot, dx, dy)} end)
+    {target, length} = Enum.min_by(hit, &elem(&1, 1), fn -> {nil, wall} end)
 
     %{
       shooter: shot.shooter,
@@ -77,7 +80,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
 
   defp knocked(at, dx, dy) do
     push = Rules.pistol().knockback
-    Rules.inside(%{x: at.x + dx * push, y: at.y + dy * push})
+    Rules.settle(%{x: at.x + dx * push, y: at.y + dy * push})
   end
 
   defp positions_at(history, at) do

@@ -1,11 +1,14 @@
 export type World = {
   width: number;
   height: number;
+  view: { width: number; height: number };
   radius: number;
   speed: number;
   tick_rate: number;
   pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
   max_health: number;
+  cell: number;
+  walls: string[];
   you: string;
 };
 export type Player = {

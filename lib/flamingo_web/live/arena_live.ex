@@ -5,7 +5,8 @@ defmodule FlamingoWeb.ArenaLive do
   alias FlamingoWeb.RoomRoute
 
   def mount(%{"room_id" => room_id}, _session, socket) do
-    {:ok, assign(socket, room_id: room_id, resume_token: nil, viewer_id: nil, host_id: nil)}
+    {:ok,
+     assign(socket, room_id: room_id, resume_token: nil, viewer_id: nil, host_id: nil, fog: true)}
   end
 
   def handle_params(%{"resume_token" => token}, _uri, socket) do
@@ -36,6 +37,7 @@ defmodule FlamingoWeb.ArenaLive do
           phx-update="ignore"
           data-room={@room_id}
           data-token={@resume_token}
+          data-fog={to_string(@fog)}
           class="max-h-full max-w-full bg-stone-100"
         />
         <.button
@@ -63,5 +65,6 @@ defmodule FlamingoWeb.ArenaLive do
     do: {:noreply, RoomRoute.route(socket, snapshot, &apply_snapshot/2)}
 
   defp apply_snapshot(socket, snapshot),
-    do: assign(socket, viewer_id: snapshot.viewer_id, host_id: snapshot.host_id)
+    do:
+      assign(socket, viewer_id: snapshot.viewer_id, host_id: snapshot.host_id, fog: snapshot.fog)
 end

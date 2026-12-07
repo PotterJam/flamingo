@@ -17,6 +17,10 @@ const AMMO_SHADOW = 4;
 const BLOOD = "#ef4444";
 const DRIED = "#b91c1c";
 const EYE = 3;
+const FOG = "#57534e";
+const FOG_BLUR = 3;
+
+const fogLayer = document.createElement("canvas");
 
 export type Tracer = { x1: number; y1: number; x2: number; y2: number; age: number };
 
@@ -130,23 +134,61 @@ const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
   ctx.fillText(String(gun.ammo), left, bottom);
 };
 
+const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[], camera: Position) => {
+  const pad = FOG_BLUR * 3;
+  fogLayer.width = ctx.canvas.width + pad * 2;
+  fogLayer.height = ctx.canvas.height + pad * 2;
+  const fog = fogLayer.getContext("2d")!;
+  fog.translate(pad - camera.x, pad - camera.y);
+  fog.fillStyle = FOG;
+  fog.beginPath();
+  fog.rect(camera.x - pad, camera.y - pad, fogLayer.width, fogLayer.height);
+  seen.forEach((point, i) => (i === 0 ? fog.moveTo(point.x, point.y) : fog.lineTo(point.x, point.y)));
+  fog.closePath();
+  fog.fill("evenodd");
+  ctx.filter = `blur(${FOG_BLUR}px)`;
+  ctx.drawImage(fogLayer, -pad, -pad);
+  ctx.filter = "none";
+};
+
+const drawWalls = (ctx: CanvasRenderingContext2D, world: World, camera: Position) => {
+  ctx.fillStyle = INK;
+  const x0 = Math.floor(camera.x / world.cell);
+  const y0 = Math.floor(camera.y / world.cell);
+  const x1 = Math.ceil((camera.x + world.view.width) / world.cell);
+  const y1 = Math.ceil((camera.y + world.view.height) / world.cell);
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++)
+      if (world.walls[y]?.[x] === "#") ctx.fillRect(x * world.cell, y * world.cell, world.cell, world.cell);
+};
+
 export const draw = (
   ctx: CanvasRenderingContext2D,
   world: World,
   players: Player[],
   ownAim: number,
   mouse: Position,
+  camera: Position,
   tracers: Tracer[],
   gun: Gun | null,
   effects: { specks: Speck[]; splats: Speck[] },
+  seen: Position[] | null,
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
   drawDots(ctx, effects.splats, DRIED);
   tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
   for (const player of players) {
     drawPlayer(ctx, world, player, player.id === world.you ? ownAim : player.aim);
   }
   drawDots(ctx, effects.specks, BLOOD);
+  ctx.restore();
+  if (seen) drawFog(ctx, seen, camera);
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  drawWalls(ctx, world, camera);
+  ctx.restore();
   if (gun) drawAmmo(ctx, world, gun);
   drawCrosshair(ctx, mouse);
 };

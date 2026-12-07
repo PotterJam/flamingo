@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena do
-  alias Flamingo.GameModes.Arena.{Bots, Rules, Shots, Spawns}
+  alias Flamingo.GameModes.Arena.{Bots, Level, Rules, Shots, Spawns}
 
   @max_bots 7
   @respawn_ticks 60
@@ -9,6 +9,7 @@ defmodule Flamingo.GameModes.Arena do
   def new,
     do: %{
       phase: :lobby,
+      fog: true,
       players: %{},
       bots: %{},
       inputs: %{},
@@ -19,7 +20,8 @@ defmodule Flamingo.GameModes.Arena do
 
   def history(_result), do: nil
 
-  def admit_member(state, %{id: id}, _context), do: ok(add_player(state, id))
+  def admit_member(state, %{id: id}, _context),
+    do: ok(add_player(state, id, Spawns.at(map_size(state.players))))
 
   def connection_changed(state, _id, _status, _context), do: ok(state)
 
@@ -31,9 +33,25 @@ defmodule Flamingo.GameModes.Arena do
     bots = Map.get(settings, :bots, 0)
 
     if bots in 0..@max_bots do
-      ids = for n <- 1..bots//1, do: "bot-#{n}"
-      state = %{state | bots: Map.new(ids, &{&1, Bots.new()})}
-      state = Enum.reduce(ids, state, &add_player(&2, &1))
+      hunters = for n <- 1..bots//1, do: {"bot-#{n}", Bots.hunter()}
+
+      sentries =
+        for {home, n} <- Enum.with_index(Level.guards(), 1),
+            bots > 0,
+            do: {"sentry-#{n}", Bots.sentry(Spawns.facing(home))}
+
+      state = %{state | bots: Map.new(hunters ++ sentries), fog: Map.get(settings, :fog, true)}
+
+      state =
+        Enum.reduce(hunters, state, fn {id, _}, state ->
+          add_player(state, id, Spawns.at(map_size(state.players)))
+        end)
+
+      state =
+        Enum.reduce(sentries, state, fn {id, brain}, state ->
+          add_player(state, id, brain.home)
+        end)
+
       ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
     else
       {:error, :invalid_bots}
@@ -48,7 +66,7 @@ defmodule Flamingo.GameModes.Arena do
   def timeout(_state, _key, _context), do: :ignored
 
   def view(state, viewer, roster),
-    do: %{phase: state.phase, viewer_id: viewer, host_id: roster.host_id}
+    do: %{phase: state.phase, viewer_id: viewer, host_id: roster.host_id, fog: state.fog}
 
   def input(state, id, input) when is_map_key(state.players, id),
     do: %{state | inputs: Map.update(state.inputs, id, [input], &[input | &1])}
@@ -80,7 +98,7 @@ defmodule Flamingo.GameModes.Arena do
       |> Enum.reduce(players, fn shot, players ->
         Map.update!(players, shot.hit, &damage(&1, shot, tick))
       end)
-      |> Spawns.respawn(tick)
+      |> Spawns.respawn(tick, Bots.homes(bots))
 
     %{
       state
@@ -115,10 +133,9 @@ defmodule Flamingo.GameModes.Arena do
     }
   end
 
-  defp add_player(state, id) do
+  defp add_player(state, id, point) do
     player =
-      map_size(state.players)
-      |> Spawns.at()
+      point
       |> Map.merge(Shots.loaded())
       |> Map.merge(%{seq: 0, health: Rules.max_health(), dead_until: nil})
 

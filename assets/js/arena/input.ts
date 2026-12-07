@@ -14,6 +14,7 @@ const KEYS: Record<string, [number, number]> = {
 export const trackInput = (canvas: HTMLCanvasElement) => {
   const held = new Set<string>();
   const mouse = { x: 0, y: 0 };
+  const camera = { x: 0, y: 0 };
 
   let pulled = false;
   let reloading = false;
@@ -44,7 +45,8 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
   window.addEventListener("pointerdown", onButton);
   window.addEventListener("blur", onBlur);
 
-  const aimFrom = (player: Position) => Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  const aimFrom = (player: Position) =>
+    Math.atan2(mouse.y + camera.y - player.y, mouse.x + camera.x - player.x);
 
   const sample = (player: Position) => {
     let x = 0;
@@ -67,5 +69,5 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
     window.removeEventListener("blur", onBlur);
   };
 
-  return { mouse, aimFrom, sample, stop };
+  return { mouse, camera, aimFrom, sample, stop };
 };
