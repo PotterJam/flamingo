@@ -1,4 +1,4 @@
-import type { Gun, Input, World } from "./protocol";
+import type { Gun, Input, Player, World } from "./protocol";
 
 export type Position = { x: number; y: number };
 
@@ -31,6 +31,20 @@ export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event
   if (input.reload && ammo < pistol.magazine)
     return { gun: { ...held, reloading: pistol.reload }, event: "reloading" };
   return { gun: held, event: null };
+};
+
+export const shoot = (from: Position, aim: number, targets: Player[], world: World) => {
+  const dx = Math.cos(aim);
+  const dy = Math.sin(aim);
+  const hits = targets.flatMap((target) => {
+    const ox = target.x - from.x;
+    const oy = target.y - from.y;
+    const t = ox * dx + oy * dy;
+    return t > 0 && ox * ox + oy * oy - t * t <= world.radius * world.radius ? [{ target, t }] : [];
+  });
+  const nearest = hits.sort((a, b) => a.t - b.t)[0];
+  if (!nearest) return { hit: null, to: edge(from, aim, world) };
+  return { hit: nearest.target, to: { x: from.x + dx * nearest.t, y: from.y + dy * nearest.t } };
 };
 
 export const edge = (from: Position, aim: number, world: World) => {

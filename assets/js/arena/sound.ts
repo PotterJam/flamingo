@@ -14,6 +14,8 @@ export const createSounds = () => {
   limiter.ratio.value = 8;
   out.connect(limiter).connect(ctx.destination);
   const clips: Partial<Record<Clip, AudioBuffer>> = {};
+  const noise = ctx.createBuffer(1, ctx.sampleRate / 4, ctx.sampleRate);
+  noise.getChannelData(0).forEach((_, i, data) => (data[i] = Math.random() * 2 - 1));
 
   (Object.keys(FILES) as Clip[]).forEach((clip) =>
     fetch(FILES[clip])
@@ -60,6 +62,31 @@ export const createSounds = () => {
     osc.stop(at + duration);
   };
 
+  const thud = (from: number, to: number, duration: number, gain: number) => {
+    if (volume() === 0) return;
+    const at = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + duration);
+    const body = voice(1, 0);
+    body.gain.setValueAtTime(gain, at);
+    body.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    osc.connect(body);
+    osc.start(at);
+    osc.stop(at + duration);
+    const slap = ctx.createBufferSource();
+    slap.buffer = noise;
+    const muffle = ctx.createBiquadFilter();
+    muffle.type = "lowpass";
+    muffle.frequency.value = 900;
+    const contact = voice(1, 0);
+    contact.gain.setValueAtTime(gain * 0.6, at);
+    contact.gain.exponentialRampToValueAtTime(0.0001, at + duration / 2);
+    slap.connect(muffle).connect(contact);
+    slap.start(at);
+    slap.stop(at + duration / 2);
+  };
+
   const panFor = (x: number, width: number) => ((x / width) * 2 - 1) * PAN;
 
   return {
@@ -67,14 +94,8 @@ export const createSounds = () => {
     otherShot: (x: number, width: number) => play("pistol", OTHERS_GAIN, panFor(x, width)),
     reload: () => play("reload", 0.8),
     dry: () => blip(2400, 0.03, 0.25, "square"),
-    hit: () => {
-      blip(1800, 0.06, 0.35, "triangle");
-      blip(2700, 0.05, 0.2, "sine");
-    },
-    kill: () => {
-      blip(220, 0.18, 0.5, "square");
-      blip(1800, 0.08, 0.3, "triangle");
-    },
+    hit: () => thud(170, 60, 0.07, 0.9),
+    kill: () => thud(120, 38, 0.15, 1),
     stop: () => {
       window.removeEventListener("pointerdown", unlock);
       ctx.close();

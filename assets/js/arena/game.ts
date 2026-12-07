@@ -4,7 +4,7 @@ import { connect } from "./net";
 import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import { draw, type Tracer } from "./render";
-import { edge } from "./rules";
+import { shoot } from "./rules";
 import { createSounds } from "./sound";
 
 const MAX_CATCH_UP = 3;
@@ -43,10 +43,6 @@ const ArenaGame = {
       onFrame: (next) => {
         frame = next;
         others?.push(next);
-        const hits = next.shots.filter((shot) => shot.shooter === world?.you && shot.hit);
-        const killed = hits.some((shot) => next.players.some((p) => p.id === shot.hit && !p.alive));
-        if (killed) sounds.kill();
-        else if (hits.length > 0) sounds.hit();
         const server = me();
         if (server) prediction?.reconcile(server);
       },
@@ -68,9 +64,12 @@ const ArenaGame = {
       const event = prediction.apply(next);
       if (event === "fired") {
         const from = prediction.position()!;
-        const to = edge(from, next.aim, world);
+        const targets = others.players().filter((player) => player.id !== world!.you && player.alive);
+        const { hit, to } = shoot(from, next.aim, targets, world);
         fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, age: 0, at: performance.now() });
         sounds.shot();
+        if (hit && hit.health <= world.pistol.damage) sounds.kill();
+        else if (hit) sounds.hit();
         if (prediction.gun()!.reloading > 0) sounds.reload();
       }
       if (event === "reloading") sounds.reload();
