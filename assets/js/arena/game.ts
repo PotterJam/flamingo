@@ -6,6 +6,8 @@ import type { Frame, World } from "./protocol";
 import { draw, type Tracer } from "./render";
 import { edge } from "./rules";
 
+const MAX_CATCH_UP = 3;
+
 interface ArenaGameHook {
   el: HTMLCanvasElement;
   stop: () => void;
@@ -22,7 +24,8 @@ const ArenaGame = {
     let others: ReturnType<typeof interpolate> | null = null;
     let seq = 0;
     let fired: (Tracer & { at: number })[] = [];
-    let sender: number | undefined;
+    let clock: number | null = null;
+    let sent = 0;
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
@@ -33,7 +36,6 @@ const ArenaGame = {
         others = interpolate(joined);
         canvas.width = joined.width;
         canvas.height = joined.height;
-        sender = window.setInterval(send, 1000 / joined.tick_rate);
       },
       onFrame: (next) => {
         frame = next;
@@ -66,10 +68,18 @@ const ArenaGame = {
     const render = () => {
       raf = requestAnimationFrame(render);
       const server = me();
-      const predicted = prediction?.position();
-      if (!world || !others || !server || !predicted) return;
+      if (!world || !others || !server) return;
       const tickMs = 1000 / world.tick_rate;
       const now = performance.now();
+      clock ??= now;
+      const due = Math.floor((now - clock) / tickMs);
+      sent = Math.max(sent, due - MAX_CATCH_UP);
+      while (sent < due) {
+        sent += 1;
+        send();
+      }
+      const predicted = prediction?.drawn((now - clock) / tickMs - sent);
+      if (!predicted) return;
       const own = server.alive ? { ...server, ...predicted } : server;
       const you = world.you;
       const players = [...others.players().filter((player) => player.id !== you), own];
@@ -85,7 +95,6 @@ const ArenaGame = {
 
     this.stop = () => {
       cancelAnimationFrame(raf);
-      window.clearInterval(sender);
       input.stop();
       net.stop();
     };
