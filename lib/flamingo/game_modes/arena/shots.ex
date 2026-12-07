@@ -4,14 +4,41 @@ defmodule Flamingo.GameModes.Arena.Shots do
   @rewind_ticks 4.5
   @history_ticks 6
 
-  def trigger(id, player, input, fired) do
-    reload = max(player.reload - 1, 0)
+  def loaded, do: %{ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
 
-    if input.fire and reload == 0 do
-      shot = %{shooter: id, x: player.x, y: player.y, aim: input.aim, view_tick: input.view_tick}
-      {%{player | reload: Rules.reload_inputs()}, [shot | fired]}
-    else
-      {%{player | reload: reload}, fired}
+  def trigger(id, player, input, fired) do
+    pistol = Rules.pistol()
+    player = %{player | cooldown: max(player.cooldown - 1, 0)}
+
+    player =
+      case player.reloading do
+        1 -> %{player | reloading: 0, ammo: pistol.magazine}
+        0 -> player
+        left -> %{player | reloading: left - 1}
+      end
+
+    cond do
+      player.reloading > 0 ->
+        {player, fired}
+
+      input.fire and player.cooldown == 0 and player.ammo > 0 ->
+        shot = %{
+          shooter: id,
+          x: player.x,
+          y: player.y,
+          aim: input.aim,
+          view_tick: input.view_tick
+        }
+
+        ammo = player.ammo - 1
+        reloading = if ammo == 0, do: pistol.reload, else: 0
+        {%{player | ammo: ammo, cooldown: pistol.cooldown, reloading: reloading}, [shot | fired]}
+
+      input.reload and player.ammo < pistol.magazine ->
+        {%{player | reloading: pistol.reload}, fired}
+
+      true ->
+        {player, fired}
     end
   end
 
@@ -39,6 +66,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
     %{
       shooter: shot.shooter,
       hit: target,
+      damage: if(target, do: Rules.pistol().damage, else: 0),
       x1: shot.x,
       y1: shot.y,
       x2: shot.x + dx * length,

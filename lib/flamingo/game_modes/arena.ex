@@ -76,9 +76,9 @@ defmodule Flamingo.GameModes.Arena do
 
     players =
       shots
-      |> Enum.flat_map(&List.wrap(&1.hit))
-      |> Enum.reduce(players, fn id, players ->
-        put_in(players[id].dead_until, tick + @respawn_ticks)
+      |> Enum.filter(& &1.hit)
+      |> Enum.reduce(players, fn shot, players ->
+        Map.update!(players, shot.hit, &damage(&1, shot.damage, tick))
       end)
       |> Spawns.respawn(tick)
 
@@ -98,7 +98,18 @@ defmodule Flamingo.GameModes.Arena do
       tick: state.tick,
       players:
         Enum.map(state.players, fn {id, p} ->
-          %{id: id, x: p.x, y: p.y, aim: p.aim, seq: p.seq, alive: is_nil(p.dead_until)}
+          %{
+            id: id,
+            x: p.x,
+            y: p.y,
+            aim: p.aim,
+            seq: p.seq,
+            alive: is_nil(p.dead_until),
+            health: p.health,
+            ammo: p.ammo,
+            cooldown: p.cooldown,
+            reloading: p.reloading
+          }
         end),
       shots: state.shots
     }
@@ -106,10 +117,21 @@ defmodule Flamingo.GameModes.Arena do
 
   defp add_player(state, id) do
     player =
-      Map.merge(Spawns.at(map_size(state.players)), %{seq: 0, reload: 0, dead_until: nil})
+      map_size(state.players)
+      |> Spawns.at()
+      |> Map.merge(Shots.loaded())
+      |> Map.merge(%{seq: 0, health: Rules.max_health(), dead_until: nil})
 
     %{state | players: Map.put(state.players, id, player)}
   end
+
+  defp damage(%{dead_until: nil} = player, amount, tick) do
+    health = max(player.health - amount, 0)
+    dead_until = if health == 0, do: tick + @respawn_ticks
+    %{player | health: health, dead_until: dead_until}
+  end
+
+  defp damage(player, _amount, _tick), do: player
 
   defp apply_input(id, input, {%{dead_until: nil} = player, fired}) do
     player = %{Rules.move(player, input.move) | aim: input.aim, seq: input.seq}

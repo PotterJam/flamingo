@@ -1258,7 +1258,15 @@ defmodule Flamingo.RoomServerTest do
     assert_receive {:frame, %{players: [%{x: start}]}}
 
     for seq <- 1..3,
-        do: Rooms.input(room_id, %{seq: seq, move: {-1, 0}, aim: 0, fire: false, view_tick: 0})
+        do:
+          Rooms.input(room_id, %{
+            seq: seq,
+            move: {-1, 0},
+            aim: 0,
+            fire: false,
+            reload: false,
+            view_tick: 0
+          })
 
     assert_receive {:frame, %{players: [%{x: x, seq: 3}]}}, 1_000
     assert start - 24 == x

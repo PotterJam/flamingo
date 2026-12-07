@@ -1,21 +1,20 @@
-import type { Input, Player, World } from "./protocol";
-import { move, reload, type Position } from "./rules";
+import type { Gun, Input, Player, World } from "./protocol";
+import { move, trigger, type Position, type Trigger } from "./rules";
 
 export const predict = (world: World) => {
   let pending: Input[] = [];
   let position: Position | null = null;
   let previous: Position | null = null;
-  let left = 0;
+  let gun: Gun | null = null;
 
-  const apply = (input: Input) => {
+  const apply = (input: Input): Trigger => {
     pending.push(input);
-    if (position) {
-      previous = position;
-      position = move(position, input, world);
-    }
-    const next = reload(left, input.fire, world);
-    left = next.left;
-    return next.fired;
+    if (!position || !gun) return null;
+    previous = position;
+    position = move(position, input, world);
+    const pulled = trigger(gun, input, world);
+    gun = pulled.gun;
+    return pulled.event;
   };
 
   const reconcile = (server: Player) => {
@@ -32,6 +31,11 @@ export const predict = (world: World) => {
           }
         : corrected;
     position = corrected;
+    gun = pending.reduce((at, input) => trigger(at, input, world).gun, {
+      ammo: server.ammo,
+      cooldown: server.cooldown,
+      reloading: server.reloading,
+    });
   };
 
   const drawn = (t: number) => {
@@ -42,5 +46,5 @@ export const predict = (world: World) => {
     };
   };
 
-  return { apply, reconcile, position: () => position, drawn };
+  return { apply, reconcile, position: () => position, gun: () => gun, drawn };
 };

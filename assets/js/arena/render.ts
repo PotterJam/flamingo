@@ -1,4 +1,4 @@
-import type { Player, World } from "./protocol";
+import type { Gun, Player, World } from "./protocol";
 import type { Position } from "./rules";
 
 const INK = "#111827";
@@ -9,6 +9,10 @@ const CROSSHAIR = 11;
 const CROSSHAIR_GAP = 4;
 const TRACER = "#f59e0b";
 const TRACER_TICKS = 4;
+const AMMO_SIZE = 56;
+const AMMO_MARGIN = 20;
+const RELOAD_RADIUS = 18;
+const AMMO_SHADOW = 4;
 
 export type Tracer = { x1: number; y1: number; x2: number; y2: number; age: number };
 
@@ -63,6 +67,40 @@ const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position) => {
   ctx.stroke();
 };
 
+const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
+  const left = AMMO_MARGIN;
+  const bottom = ctx.canvas.height - AMMO_MARGIN;
+  ctx.fillStyle = YOU;
+  ctx.strokeStyle = INK;
+  if (gun.reloading > 0) {
+    const x = left + RELOAD_RADIUS;
+    const y = bottom - RELOAD_RADIUS;
+    const done = 1 - gun.reloading / world.pistol.reload;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, RELOAD_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, RELOAD_RADIUS, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+  ctx.font = `bold ${AMMO_SIZE}px ${getComputedStyle(ctx.canvas).fontFamily}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.fillStyle = INK;
+  ctx.strokeText(String(gun.ammo), left + AMMO_SHADOW, bottom + AMMO_SHADOW);
+  ctx.fillText(String(gun.ammo), left + AMMO_SHADOW, bottom + AMMO_SHADOW);
+  ctx.strokeText(String(gun.ammo), left, bottom);
+  ctx.fillStyle = YOU;
+  ctx.fillText(String(gun.ammo), left, bottom);
+};
+
 export const draw = (
   ctx: CanvasRenderingContext2D,
   world: World,
@@ -70,11 +108,13 @@ export const draw = (
   ownAim: number,
   mouse: Position,
   tracers: Tracer[],
+  gun: Gun | null,
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
   for (const player of players) {
     drawPlayer(ctx, world, player, player.id === world.you ? ownAim : player.aim);
   }
+  if (gun) drawAmmo(ctx, world, gun);
   drawCrosshair(ctx, mouse);
 };

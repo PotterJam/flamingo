@@ -35,10 +35,19 @@ defmodule Flamingo.GameModes.Arena.Bots do
         move = if distance > @range, do: {dx / distance, dy / distance}, else: {0, 0}
         aim = :math.atan2(dy, dx) + @wobble * :math.sin(state.tick * 0.3 + :erlang.phash2(id))
         fire = @fires and state.tick - brain.since >= @reaction_ticks
-        {%{seq: me.seq, move: move, aim: aim, fire: fire, view_tick: state.tick}, brain}
+
+        {%{seq: me.seq, move: move, aim: aim, fire: fire, reload: false, view_tick: state.tick},
+         brain}
 
       _ ->
-        {%{seq: me.seq, move: {0, 0}, aim: me.aim, fire: false, view_tick: state.tick}, new()}
+        {%{
+           seq: me.seq,
+           move: {0, 0},
+           aim: me.aim,
+           fire: false,
+           reload: false,
+           view_tick: state.tick
+         }, new()}
     end
   end
 end

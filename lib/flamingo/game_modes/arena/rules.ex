@@ -4,13 +4,15 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @height 540
   @radius 14
   @speed 240
-  @reload_inputs 8
+  @max_health 100
+  @pistol %{magazine: 8, cooldown: 4, reload: 36, damage: 34}
 
   def tick_rate, do: @tick_rate
   def width, do: @width
   def height, do: @height
   def radius, do: @radius
-  def reload_inputs, do: @reload_inputs
+  def pistol, do: @pistol
+  def max_health, do: @max_health
 
   def world,
     do: %{
@@ -19,7 +21,8 @@ defmodule Flamingo.GameModes.Arena.Rules do
       radius: @radius,
       speed: @speed,
       tick_rate: @tick_rate,
-      reload: @reload_inputs
+      pistol: @pistol,
+      max_health: @max_health
     }
 
   def move(player, {0, 0}), do: player

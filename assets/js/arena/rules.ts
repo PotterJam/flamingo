@@ -1,4 +1,4 @@
-import type { Input, World } from "./protocol";
+import type { Gun, Input, World } from "./protocol";
 
 export type Position = { x: number; y: number };
 
@@ -13,9 +13,24 @@ export const move = (at: Position, input: Input, world: World): Position => {
   };
 };
 
-export const reload = (left: number, fire: boolean, world: World) => {
-  const next = Math.max(left - 1, 0);
-  return fire && next === 0 ? { left: world.reload, fired: true } : { left: next, fired: false };
+export type Trigger = "fired" | "reloading" | "dry" | null;
+
+export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
+  const pistol = world.pistol;
+  const cooldown = Math.max(gun.cooldown - 1, 0);
+  const done = gun.reloading === 1;
+  const ammo = done ? pistol.magazine : gun.ammo;
+  const reloading = Math.max(gun.reloading - 1, 0);
+  const held = { ammo, cooldown, reloading };
+  if (reloading > 0) return { gun: held, event: input.fire ? "dry" : null };
+  if (input.fire && cooldown === 0 && ammo > 0) {
+    const left = ammo - 1;
+    const gun = { ammo: left, cooldown: pistol.cooldown, reloading: left === 0 ? pistol.reload : 0 };
+    return { gun, event: "fired" };
+  }
+  if (input.reload && ammo < pistol.magazine)
+    return { gun: { ...held, reloading: pistol.reload }, event: "reloading" };
+  return { gun: held, event: null };
 };
 
 export const edge = (from: Position, aim: number, world: World) => {

@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena.Spawns do
-  alias Flamingo.GameModes.Arena.Rules
+  alias Flamingo.GameModes.Arena.{Rules, Shots}
 
   @ring 180
   @count 8
@@ -26,7 +26,11 @@ defmodule Flamingo.GameModes.Arena.Spawns do
             Enum.min(Enum.map(alive, &((&1.x - s.x) ** 2 + (&1.y - s.y) ** 2)), fn -> 0 end)
           end)
 
-        {id, Map.merge(player, Map.put(point, :reload, 0)) |> Map.put(:dead_until, nil)}
+        {id,
+         player
+         |> Map.merge(point)
+         |> Map.merge(Shots.loaded())
+         |> Map.merge(%{health: Rules.max_health(), dead_until: nil})}
 
       entry ->
         entry

@@ -15,7 +15,11 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
   const held = new Set<string>();
   const mouse = { x: 0, y: 0 };
 
+  let pulled = false;
+  let reloading = false;
+
   const onKey = (event: KeyboardEvent) => {
+    if (event.code === "KeyR" && event.type === "keydown") reloading = true;
     if (!(event.code in KEYS)) return;
     event.preventDefault();
     if (event.type === "keydown") held.add(event.code);
@@ -28,22 +32,16 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
     mouse.y = ((event.clientY - box.top) / box.height) * canvas.height;
   };
 
-  let firing = false;
-
   const onButton = (event: PointerEvent) => {
-    if (event.button === 0) firing = event.type === "pointerdown";
+    if (event.button === 0) pulled = true;
   };
 
-  const onBlur = () => {
-    held.clear();
-    firing = false;
-  };
+  const onBlur = () => held.clear();
 
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
   window.addEventListener("pointermove", onPointer);
   window.addEventListener("pointerdown", onButton);
-  window.addEventListener("pointerup", onButton);
   window.addEventListener("blur", onBlur);
 
   const aimFrom = (player: Position) => Math.atan2(mouse.y - player.y, mouse.x - player.x);
@@ -55,7 +53,10 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
       x += KEYS[code][0];
       y += KEYS[code][1];
     });
-    return { x: Math.sign(x), y: Math.sign(y), aim: aimFrom(player), fire: firing };
+    const sampled = { x: Math.sign(x), y: Math.sign(y), aim: aimFrom(player), fire: pulled, reload: reloading };
+    pulled = false;
+    reloading = false;
+    return sampled;
   };
 
   const stop = () => {
@@ -63,7 +64,6 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
     window.removeEventListener("keyup", onKey);
     window.removeEventListener("pointermove", onPointer);
     window.removeEventListener("pointerdown", onButton);
-    window.removeEventListener("pointerup", onButton);
     window.removeEventListener("blur", onBlur);
   };
 
