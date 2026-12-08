@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-08",
+    "entries": [
+      {"type": "new_mode", "text": "Arena: battle in a top-down shootout, with last-player-standing rounds, optional bots and fog of war."}
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "entries": [
+      {"type": "feature", "text": "Hosts can choose a Christmas word theme."},
+      {"type": "feature", "text": "Lobby hosts can hand hosting to another online player."},
+      {"type": "feature", "text": "Scribble and Teams results now show how scores changed throughout the game."}
+    ]
+  },
+  {
     "date": "2026-11-29",
     "entries": [
       {"type": "feature", "text": "Hosts can start a 20-second lobby vote so everyone can help choose the next game mode."},
