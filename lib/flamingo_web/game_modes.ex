@@ -1,9 +1,18 @@
 defmodule FlamingoWeb.GameModes do
   @moduledoc "The game modes offered in the lobby, in picker order. See `FlamingoWeb.GameMode`."
 
-  alias FlamingoWeb.GameModes.{Arena, Classic, Roulette, Spellslingers, Teams, Telephone}
+  alias FlamingoWeb.GameModes.{
+    Arena,
+    Classic,
+    Diorama,
+    HideAndSeek,
+    Roulette,
+    Spellslingers,
+    Teams,
+    Telephone
+  }
 
-  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena]
+  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena, Diorama, HideAndSeek]
 
   def all, do: @modes
 

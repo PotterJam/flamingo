@@ -92,6 +92,7 @@ echo "==> Installing project dependencies and asset tools"
 # Database initialization happens when the declared services start, not in the snapshot.
 mix deps.get
 mix assets.setup
+npm ci --prefix assets
 mix assets.build
 
 echo "==> Orb setup complete"

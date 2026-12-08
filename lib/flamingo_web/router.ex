@@ -67,6 +67,7 @@ defmodule FlamingoWeb.Router do
       live "/game/:room_id/telephone", TelephoneLive
       live "/game/:room_id/spellslingers", SpellslingersLive
       live "/game/:room_id/arena", ArenaLive
+      live "/game/:room_id/chameleon", ChameleonLive
       live "/drawing", DrawingLive
       live "/dev/workshop", GameModes.Spellslingers.Workshop.SpellsLive, :workshop
       live "/dev/workshop/sprites", GameModes.Spellslingers.Workshop.SpritesLive
