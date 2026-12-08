@@ -1,52 +1,40 @@
 defmodule Flamingo.GameModes.Chameleon do
   @moduledoc """
-  Pure transitions for the camouflage modes: flamingos paint themselves to blend into
-  a low-poly island, hide, and are hunted.
+  Pure transitions for Hide & Seek: one seeker a round walks the Flamingo Hotel in
+  first person while the others, small and blank, float into its nooks and paint
+  themselves to match. A wrong tag costs the seeker seconds.
 
-  Two variants share the rules:
-
-    * `:diorama` - everyone hides at once, then everyone hunts everyone else on the
-      spinning island with a few taps each. Misses cost a tap.
-    * `:stalk` - one seeker a round walks the Flamingo Hotel in first person while
-      the others, small and blank, float into its nooks and paint themselves to match.
-      A wrong tag costs the seeker seconds.
-
-  Each round has a fresh map (an island from `Scene`, or the `Hotel`), then runs
-  `:hide`, `:seek` and `:reveal`.
+  Each round builds a fresh `Hotel`, then runs `:hide`, `:seek` and `:reveal`.
   Paint and movement arrive as draw events and go straight to the players allowed to
   see them; everything else goes out in the room snapshot.
   """
 
-  alias Flamingo.GameModes.Chameleon.{Hotel, Scene}
+  alias Flamingo.GameModes.Chameleon.Hotel
 
   @palette ~w(#f472b6 #60a5fa #facc15 #34d399 #c084fc #fb923c #f87171 #2dd4bf)
   @paces %{"quick" => {45, 60}, "standard" => {75, 90}, "relaxed" => {90, 120}}
   @reveal_ms 12_000
-  @taps 6
   @tag_range 3.2
   @eye 1.7
-  @tap_range 1.6
   @miss_penalty_ms 5_000
   @call_range 14.0
   @call_cooldown_ms 10_000
   @bot_step_ms 300
-  @bot_search_ms 2_000
   @bot_speed 4.5
   @max_bots 5
   @poses ~w(stand perch tuck)
-  @covered_faces %{diorama: 450, stalk: 14_000}
+  @covered_faces 14_000
 
   def max_bots, do: @max_bots
   def paces, do: Map.keys(@paces)
 
   def new do
     %{
-      variant: :diorama,
       phase: :lobby,
       participants: %{},
       players: %{},
       host_id: nil,
-      rounds: 4,
+      rounds: 0,
       round: 0,
       hide_ms: 75_000,
       seek_ms: 90_000,
@@ -56,7 +44,6 @@ defmodule Flamingo.GameModes.Chameleon do
       flamingos: %{},
       skins: %{},
       versions: %{},
-      taps: %{},
       finds: [],
       scores: %{},
       round_points: %{},
@@ -98,7 +85,7 @@ defmodule Flamingo.GameModes.Chameleon do
     cond do
       state.phase not in [:hide, :seek] -> ok(state)
       humans(state) == [] -> finish(state)
-      state.variant == :stalk and id == state.seeker_id -> reveal(state, context)
+      id == state.seeker_id -> reveal(state, context)
       true -> maybe_end_seek(state, context)
     end
   end
@@ -109,16 +96,12 @@ defmodule Flamingo.GameModes.Chameleon do
   def start(_state, settings, context) do
     roster = context.roster
     humans = Enum.filter(roster.player_order, &match?(%{connected: true}, roster.players[&1]))
-    variant = Map.get(settings, :variant, :diorama)
     bots = Map.get(settings, :bots, 0)
-    rounds = Map.get(settings, :rounds, 4)
     {hide_s, seek_s} = Map.get(@paces, Map.get(settings, :pace, "standard"), @paces["standard"])
 
     with true <- context.actor_id == roster.host_id || {:error, :not_host},
-         true <- variant in [:diorama, :stalk] || {:error, :invalid_variant},
          true <- (is_integer(bots) and bots in 0..@max_bots) || {:error, :invalid_bots},
-         true <- length(humans) + bots >= 2 || {:error, :not_enough_players},
-         true <- rounds in 1..5 || {:error, :invalid_round_count} do
+         true <- length(humans) + bots >= 2 || {:error, :not_enough_players} do
       rng =
         :rand.seed_s(
           :exsss,
@@ -148,13 +131,12 @@ defmodule Flamingo.GameModes.Chameleon do
 
       state = %{
         new()
-        | variant: variant,
-          participants:
+        | participants:
             Map.new(roster.player_order, &{&1, if(&1 in humans, do: :active, else: :spectator)})
             |> Map.merge(Map.new(bot_ids, &{&1, :active})),
           players: players,
           host_id: roster.host_id,
-          rounds: if(variant == :stalk, do: length(seekers), else: rounds),
+          rounds: length(seekers),
           hide_ms: hide_s * 1000,
           seek_ms: seek_s * 1000,
           seekers: seekers,
@@ -176,10 +158,9 @@ defmodule Flamingo.GameModes.Chameleon do
     flamingo = state.flamingos[actor]
 
     [x, y, z] = move.pos
-    map = map(state)
 
     if flamingo && can_move?(state, actor) && move.pose in @poses &&
-         map.walkable?(state.scene, x, z) && floats?(state, y) do
+         Hotel.walkable?(state.scene, x, z) && Hotel.height_ok?(y) do
       moved =
         Map.merge(flamingo, %{
           pos: Enum.map(move.pos, &Float.round(&1 * 1.0, 2)),
@@ -230,7 +211,7 @@ defmodule Flamingo.GameModes.Chameleon do
   end
 
   def command(
-        %{variant: :stalk, phase: :seek} = state,
+        %{phase: :seek} = state,
         actor,
         {:draw, %{kind: :call, pos: [x, _, z]}},
         context
@@ -260,28 +241,8 @@ defmodule Flamingo.GameModes.Chameleon do
 
   def command(_state, _actor, {:draw, _event}, _context), do: :ignored
 
-  def command(%{variant: :diorama, phase: :seek} = state, actor, {:tap, target, point}, context) do
-    cond do
-      Map.get(state.taps, actor, 0) <= 0 or state.flamingos[actor] == nil ->
-        {:error, :no_taps_left}
-
-      tap_hits?(state, actor, target, point) ->
-        points = 50 + round(100 * time_left(state, context))
-
-        state =
-          %{state | finds: state.finds ++ [%{seeker: actor, hider: target, points: points}]}
-          |> add_score(actor, points)
-
-        maybe_end_seek(state, context, {:found, target})
-
-      true ->
-        state = update_in(state.taps[actor], &(&1 - 1))
-        maybe_end_seek(state, context, :miss)
-    end
-  end
-
   def command(
-        %{variant: :stalk, phase: :seek, seeker_id: actor} = state,
+        %{phase: :seek, seeker_id: actor} = state,
         actor,
         {:tag, target},
         context
@@ -311,11 +272,7 @@ defmodule Flamingo.GameModes.Chameleon do
     if state.round < state.rounds, do: begin_round(state, context), else: finish(state)
   end
 
-  def timeout(%{phase: :seek, variant: :stalk} = state, :bot_step, context),
-    do: bot_step(state, context)
-
-  def timeout(%{phase: :seek, variant: :diorama} = state, :bot_search, context),
-    do: bot_search(state, context)
+  def timeout(%{phase: :seek} = state, :bot_step, context), do: bot_step(state, context)
 
   def timeout(_state, _key, _context), do: :ignored
 
@@ -325,7 +282,6 @@ defmodule Flamingo.GameModes.Chameleon do
 
     %{
       mode: :chameleon,
-      variant: state.variant,
       phase: state.phase,
       viewer_id: viewer,
       participation: Map.get(state.participants, viewer, :spectator),
@@ -347,14 +303,6 @@ defmodule Flamingo.GameModes.Chameleon do
         ),
       skins: Map.new(visible, &{&1, skin_view(state.skins[&1])}),
       versions: Map.take(state.versions, visible),
-      taps: Map.get(state.taps, viewer, 0),
-      max_taps: @taps,
-      finds:
-        if(reveal?,
-          do: state.finds,
-          else: Enum.filter(state.finds, &(&1.seeker == viewer or &1.hider == viewer))
-        ),
-      found_counts: Enum.frequencies_by(state.finds, & &1.seeker),
       hiders: hiders(state),
       scores: state.scores,
       round_points: if(reveal?, do: state.round_points, else: %{}),
@@ -364,10 +312,9 @@ defmodule Flamingo.GameModes.Chameleon do
 
   defp begin_round(state, context) do
     {seed, rng} = :rand.uniform_s(1_000_000_000, state.rng)
-    map = map(state)
-    scene = map.build(seed)
+    scene = Hotel.build(seed)
     round = state.round + 1
-    seeker = if state.variant == :stalk, do: Enum.at(state.seekers, round - 1)
+    seeker = Enum.at(state.seekers, round - 1)
     actives = actives(state)
 
     blank = Map.new(state.skins, fn {id, _} -> {id, blank_skin()} end)
@@ -377,7 +324,7 @@ defmodule Flamingo.GameModes.Chameleon do
         cond do
           bot?(state, id) and id != seeker ->
             taken = for {_, %{pos: pos}} <- fs, do: pos
-            {spot, rng} = map.hiding_spot(scene, taken, rng)
+            {spot, rng} = Hotel.hiding_spot(scene, taken, rng)
             f = %{flamingo(id, spot) | pitch: Map.get(spot, :pitch, 0.0)}
             {Map.put(fs, id, f), Map.put(skins, id, %{pattern: spot.pattern, faces: %{}}), rng}
 
@@ -386,7 +333,7 @@ defmodule Flamingo.GameModes.Chameleon do
 
           true ->
             taken = for {_, %{pos: pos}} <- fs, do: pos
-            {spot, rng} = map.open_spot(scene, taken, rng)
+            {spot, rng} = Hotel.open_spot(scene, taken, rng)
             {Map.put(fs, id, flamingo(id, %{spot | pose: "stand"})), skins, rng}
         end
       end)
@@ -402,7 +349,6 @@ defmodule Flamingo.GameModes.Chameleon do
         flamingos: flamingos,
         skins: skins,
         versions: versions,
-        taps: Map.new(actives, &{&1, @taps}),
         finds: [],
         round_points: %{},
         bot_path: [],
@@ -424,16 +370,9 @@ defmodule Flamingo.GameModes.Chameleon do
     }
 
     bots =
-      cond do
-        state.variant == :stalk and bot?(state, state.seeker_id) ->
-          [{:schedule_hint_timeout, :bot_step, @bot_step_ms}]
-
-        state.variant == :diorama and Enum.any?(actives(state), &bot?(state, &1)) ->
-          [{:schedule_hint_timeout, :bot_search, @bot_search_ms}]
-
-        true ->
-          [:cancel_hint_timeout]
-      end
+      if bot?(state, state.seeker_id),
+        do: [{:schedule_hint_timeout, :bot_step, @bot_step_ms}],
+        else: [:cancel_hint_timeout]
 
     ok(state, [{:schedule_phase_timeout, :seek, state.seek_ms} | bots])
   end
@@ -447,16 +386,9 @@ defmodule Flamingo.GameModes.Chameleon do
     hider_points =
       for hider <- hiders(state), into: %{} do
         points =
-          case state.variant do
-            :diorama ->
-              finders = for f <- state.finds, f.hider == hider, do: f.seeker
-              40 * length((actives(state) -- [hider]) -- finders)
-
-            :stalk ->
-              case state.flamingos[hider].tagged do
-                %{ms: ms} -> div(ms, 1000) * 2
-                nil -> div(seek_ms, 1000) * 2 + 100
-              end
+          case state.flamingos[hider].tagged do
+            %{ms: ms} -> div(ms, 1000) * 2
+            nil -> div(seek_ms, 1000) * 2 + 100
           end
 
         {hider, points}
@@ -493,26 +425,11 @@ defmodule Flamingo.GameModes.Chameleon do
   end
 
   defp maybe_end_seek(state, context, reply \\ :ok) do
-    done? =
-      case state.variant do
-        :diorama ->
-          state
-          |> actives()
-          |> Enum.reject(&bot?(state, &1))
-          |> Enum.all?(&done_seeking?(state, &1))
-
-        :stalk ->
-          Enum.all?(hiders(state), &state.flamingos[&1].tagged)
-      end
+    done? = Enum.all?(hiders(state), &state.flamingos[&1].tagged)
 
     with {:ok, result} <-
            if(done? and state.phase == :seek, do: reveal(state, context), else: ok(state)),
          do: {:ok, %{result | reply: reply}}
-  end
-
-  defp done_seeking?(state, id) do
-    found = for f <- state.finds, f.seeker == id, do: f.hider
-    state.taps[id] <= 0 or Enum.all?(actives(state) -- [id], &(&1 in found))
   end
 
   defp penalise(state, context) do
@@ -611,36 +528,9 @@ defmodule Flamingo.GameModes.Chameleon do
     end)
   end
 
-  defp bot_search(state, context) do
-    bots = Enum.filter(actives(state), &bot?(state, &1))
-    targets = Enum.reject(actives(state), &bot?(state, &1))
-
-    state =
-      for bot <- bots, target <- targets, reduce: state do
-        state ->
-          found? = Enum.any?(state.finds, &(&1.seeker == bot and &1.hider == target))
-          {roll, rng} = :rand.uniform_s(state.rng)
-          state = %{state | rng: rng}
-
-          if (not found? and state.flamingos[target]) &&
-               roll < notice_chance(state, target, context) * 0.12 do
-            points = 50 + round(100 * time_left(state, context))
-
-            %{state | finds: state.finds ++ [%{seeker: bot, hider: target, points: points}]}
-            |> add_score(bot, points)
-          else
-            state
-          end
-      end
-
-    {:ok, result} = ok(state, [{:schedule_hint_timeout, :bot_search, @bot_search_ms}])
-    {:ok, result}
-  end
-
   defp notice_chance(state, id, context) do
     skin = state.skins[id]
-    full = @covered_faces[state.variant]
-    covered = if skin.pattern, do: 1.0, else: min(1.0, map_size(skin.faces) / full)
+    covered = if skin.pattern, do: 1.0, else: min(1.0, map_size(skin.faces) / @covered_faces)
     moved_at = state.flamingos[id].moved_at
 
     moving =
@@ -651,12 +541,9 @@ defmodule Flamingo.GameModes.Chameleon do
     min(1.0, 0.1 + 0.9 * (1 - covered) + moving)
   end
 
-  defp can_move?(%{variant: :diorama, phase: :hide}, _actor), do: true
+  defp can_move?(%{phase: :hide} = state, actor), do: actor != state.seeker_id
 
-  defp can_move?(%{variant: :stalk, phase: :hide} = state, actor),
-    do: actor != state.seeker_id
-
-  defp can_move?(%{variant: :stalk, phase: :seek} = state, actor),
+  defp can_move?(%{phase: :seek} = state, actor),
     do: state.flamingos[actor].tagged == nil
 
   defp can_move?(_state, _actor), do: false
@@ -664,44 +551,26 @@ defmodule Flamingo.GameModes.Chameleon do
   defp can_paint?(%{phase: :hide} = state, actor),
     do: state.flamingos[actor] != nil and actor != state.seeker_id
 
-  defp can_paint?(%{variant: :stalk, phase: :seek} = state, actor),
+  defp can_paint?(%{phase: :seek} = state, actor),
     do:
       state.flamingos[actor] != nil and actor != state.seeker_id and
         state.flamingos[actor].tagged == nil
 
   defp can_paint?(_state, _actor), do: false
 
-  defp live_scope(%{variant: :diorama}), do: :actor
   defp live_scope(%{phase: :hide} = state), do: {:players, hiders(state)}
   defp live_scope(_state), do: :all
 
-  defp visible_ids(%{variant: :diorama, phase: :hide} = state, viewer),
-    do: if(Map.has_key?(state.flamingos, viewer), do: [viewer], else: [])
-
-  defp visible_ids(%{variant: :stalk, phase: :hide, seeker_id: viewer} = _state, viewer), do: []
+  defp visible_ids(%{phase: :hide, seeker_id: viewer}, viewer), do: []
   defp visible_ids(state, _viewer), do: Map.keys(state.flamingos)
 
   defp role(state, viewer) do
     cond do
       not Map.has_key?(state.flamingos, viewer) -> :spectator
-      state.variant == :stalk and viewer == state.seeker_id -> :seeker
-      state.variant == :stalk -> :hider
-      true -> :both
+      viewer == state.seeker_id -> :seeker
+      true -> :hider
     end
   end
-
-  defp tap_hits?(state, actor, target, [px, py, pz]) do
-    case state.flamingos[target] do
-      %{pos: [x, y, z]} when target != actor ->
-        not Enum.any?(state.finds, &(&1.seeker == actor and &1.hider == target)) and
-          :math.sqrt((px - x) ** 2 + (py - y - 0.9) ** 2 + (pz - z) ** 2) < @tap_range
-
-      _ ->
-        false
-    end
-  end
-
-  defp tap_hits?(_state, _actor, _target, _point), do: false
 
   defp tag_reaches?(state, seeker, target) do
     with %{pos: [x, y, z], tagged: nil} <- target != seeker && state.flamingos[target],
@@ -741,12 +610,6 @@ defmodule Flamingo.GameModes.Chameleon do
       moved_at: nil,
       tagged: nil
     }
-
-  defp map(%{variant: :stalk}), do: Hotel
-  defp map(_state), do: Scene
-
-  defp floats?(%{variant: :stalk}, y), do: Hotel.height_ok?(y)
-  defp floats?(_state, y), do: y == 0
 
   defp blank_skin, do: %{pattern: nil, faces: %{}}
 

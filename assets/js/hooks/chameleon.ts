@@ -3,9 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Flamingo, HIDER_SCALE, POSES, partOf, partRange, type Kind, type Pose, type Skin } from "./chameleon_flamingo";
 import { buildHotel, collide, inHotel, type HotelData } from "./chameleon_hotel";
 import { HEARING, honk } from "./chameleon_sound";
-import { GRASS, SAND, buildWorld, pushOut, walkable, type SceneData, type World } from "./chameleon_world";
-
-type MapData = SceneData | HotelData;
+import { type World } from "./chameleon_world";
 
 type FlamingoView = {
   id: string;
@@ -17,19 +15,15 @@ type FlamingoView = {
   tagged: { by: string; ms: number } | null;
 };
 
-type Find = { seeker: string; hider: string; points: number };
-
 type State = {
-  variant: "diorama" | "stalk";
   phase: string;
   viewer_id: string;
-  role: "both" | "seeker" | "hider" | "spectator";
+  role: "seeker" | "hider" | "spectator";
   round: number;
   seeker_id: string | null;
   flamingos: FlamingoView[];
-  finds: Find[];
   players: Record<string, { name: string; color: string; bot: boolean }>;
-  scene: MapData | null;
+  scene: HotelData | null;
   skins: Record<string, Skin>;
   versions: Record<string, number>;
 };
@@ -102,7 +96,7 @@ const Chameleon = {
 
     let state: State | null = null;
     let world: World | null = null;
-    let sceneData: MapData | null = null;
+    let sceneData: HotelData | null = null;
     let blockers: THREE.Object3D[] = [];
     let round = -1;
     let viewKey = "";
@@ -114,47 +108,37 @@ const Chameleon = {
 
     const mine = () => (state ? flamingos.get(state.viewer_id) ?? null : null);
     const live = () => !!state && (state.phase === "hide" || state.phase === "seek");
-    const third = () =>
-      !!state && state.role !== "spectator" && !!mine() && (state.variant === "stalk" ? live() : state.phase === "hide");
+    const third = () => !!state && state.role !== "spectator" && !!mine() && live();
     const tagged = (id: string) => !!views.get(id)?.tagged;
-    const firstPerson = () =>
-      !!state && state.variant === "stalk" && state.phase === "seek" && state.role === "seeker" && !!mine();
+    const firstPerson = () => !!state && state.phase === "seek" && state.role === "seeker" && !!mine();
 
     const canMove = () => {
       if (!state || !mine()) return false;
-      if (state.variant === "diorama") return state.phase === "hide";
       if (state.phase === "hide") return state.role === "hider";
       return state.phase === "seek" && !tagged(state.viewer_id);
     };
 
-    const canCall = () =>
-      !!state && state.variant === "stalk" && state.phase === "seek" && state.role === "hider" && !tagged(state.viewer_id);
+    const canCall = () => !!state && state.phase === "seek" && state.role === "hider" && !tagged(state.viewer_id);
 
     const canPaint = () => {
       if (!state || !mine() || state.role === "seeker" || state.role === "spectator") return false;
-      return state.phase === "hide" || (state.variant === "stalk" && state.phase === "seek" && !tagged(state.viewer_id));
+      return state.phase === "hide" || (state.phase === "seek" && !tagged(state.viewer_id));
     };
 
-    const hotel = () => (sceneData?.map === "hotel" ? sceneData : null);
-    const kindFor = (s: State, id: string): Kind => (s.variant === "stalk" && id !== s.seeker_id ? "blank" : "pink");
-    const poseLabel = (p: Pose) => (hotel() ? { stand: "Stand", perch: "Crouch", tuck: "Curl" }[p] : p[0].toUpperCase() + p.slice(1));
-    const floating = () => !!hotel() && state?.role === "hider";
-    const onMap = (x: number, z: number) => {
-      const h = hotel();
-      if (h) return inHotel(h, x, z);
-      return !!sceneData && sceneData.map === "island" && walkable(sceneData, x, z);
-    };
+    const kindFor = (s: State, id: string): Kind => (id !== s.seeker_id ? "blank" : "pink");
+    const poseLabel = (p: Pose) => ({ stand: "Stand", perch: "Crouch", tuck: "Curl" })[p];
+    const floating = () => !!sceneData && state?.role === "hider";
 
     let tool: Tool = "brush";
     let size = 0.22;
-    let color = GRASS;
+    let color = "#f472b6";
     let pending: [string | null, number[]][] = [];
     let lastPaint = 0;
     let paintMode = false;
     let lastLocal: THREE.Vector3 | null = null;
     let recent: string[] = [];
     const undos: Record<string, string>[] = [];
-    const inPaint = () => canPaint() && (!hotel() || paintMode);
+    const inPaint = () => canPaint() && paintMode;
 
     const setPaintMode = (on: boolean) => {
       if (on === paintMode) return;
@@ -247,8 +231,7 @@ const Chameleon = {
     };
 
     const palette = () => {
-      const h = hotel();
-      const colors = new Set<string>(h ? h.rooms.map((r) => r.floor) : [GRASS, "#7ab45a", "#5fa046", SAND, "#e2c08a", "#f7a1c4", "#f472b6"]);
+      const colors = new Set<string>(sceneData?.rooms.map((r) => r.floor));
       sceneData?.props.forEach((p) => p.c.forEach((c) => colors.add(c)));
       return [...colors].slice(0, 36);
     };
@@ -319,7 +302,7 @@ const Chameleon = {
 
       const title = document.createElement("p");
       title.className = "font-black";
-      title.textContent = hotel() ? "Painting (F to finish)" : "Paint yourself";
+      title.textContent = "Painting (F to finish)";
       const current = document.createElement("div");
       current.className = "flex items-center gap-2";
       const custom = document.createElement("input");
@@ -401,7 +384,7 @@ const Chameleon = {
       const k = e.key.toLowerCase();
       keys.add(k);
       if (k === " " && (floating() || inPaint())) e.preventDefault();
-      if (k === "f" && hotel() && canPaint()) return setPaintMode(!paintMode);
+      if (k === "f" && canPaint()) return setPaintMode(!paintMode);
       if (k === "escape" && paintMode) return setPaintMode(false);
       if (inPaint() && k === " " && !e.repeat && world) {
         const own = mine();
@@ -539,7 +522,7 @@ const Chameleon = {
       (e) => {
         if (!third() || firstPerson()) return;
         e.preventDefault();
-        look.dist = THREE.MathUtils.clamp(look.dist + e.deltaY * 0.004 * look.dist, hotel() ? 0.7 : 3, hotel() ? 8 : 14);
+        look.dist = THREE.MathUtils.clamp(look.dist + e.deltaY * 0.004 * look.dist, 0.7, 8);
       },
       { passive: false },
     );
@@ -594,7 +577,7 @@ const Chameleon = {
       const wait = Math.ceil((lastCall + CALL_COOLDOWN_MS - performance.now()) / 1000);
       if (wait > 0) return say(`Call ready in ${wait}s`);
       if (Math.hypot(point.x - own.group.position.x, point.z - own.group.position.z) > CALL_RANGE) return say("Too far to throw your call");
-      if (!onMap(point.x, point.z)) return say("Throw it inside");
+      if (!inHotel(sceneData, point.x, point.z)) return say("Throw it inside");
       lastCall = performance.now();
       aimingCall = false;
       this.pushEvent("call", { pos: [round2(point.x), 0, round2(point.z)] });
@@ -623,29 +606,7 @@ const Chameleon = {
         return;
       }
 
-      if (state.variant === "diorama" && state.phase === "seek" && state.role !== "spectator") {
-        const hit = cast(e, [world.group, ...others().map((f) => f.group)])[0];
-        if (!hit) return;
-        let target = ownerOf(hit.object) || null;
-        if (!target) {
-          const near = others()
-            .map((f) => ({ f, d: f.group.position.clone().setY(0.9).distanceTo(hit.point) }))
-            .sort((a, b) => a.d - b.d)[0];
-          if (near && near.d < 1.3) target = near.f.id;
-        }
-        const point = hit.point;
-        this.pushEvent("tap", { target, point: [point.x, point.y, point.z] }, (reply) => {
-          if (reply.result === "found") say(`Found ${state?.players[reply.id ?? ""]?.name ?? "a flamingo"}!`);
-          else if (reply.reason === "no_taps_left") say("No taps left");
-          else {
-            mark(point);
-            say("Miss");
-          }
-        });
-        return;
-      }
-
-      if (state.variant === "stalk" && state.phase === "seek" && state.role === "seeker" && own) {
+      if (state.phase === "seek" && state.role === "seeker" && own) {
         const hit = cast(e, [world.group, ...others().map((f) => f.group)])[0];
         if (!hit) return;
         const owner = ownerOf(hit.object);
@@ -686,10 +647,10 @@ const Chameleon = {
       if (third() && own) {
         look.yaw = own.group.rotation.y + Math.PI;
         look.pitch = firstPerson() ? 0.05 : 0.35;
-        look.dist = hotel() ? 2.6 : 7;
+        look.dist = 2.6;
       } else {
         controls.target.set(0, 0, 0);
-        camera.position.set(hotel() ? 20 : 28, hotel() ? 30 : 24, hotel() ? 26 : 28);
+        camera.position.set(20, 30, 26);
         controls.minDistance = 12;
         controls.maxDistance = 60;
       }
@@ -715,9 +676,6 @@ const Chameleon = {
       const name = state.players[id]?.name ?? "";
       if (id === state.viewer_id && live()) return firstPerson() ? null : "You";
       if (state.phase === "reveal" || state.phase === "game_ended") return name;
-      if (state.variant === "diorama") {
-        return state.finds.some((f) => f.seeker === state!.viewer_id && f.hider === id) ? name : null;
-      }
       if (id === state.seeker_id) return `${name} (seeker)`;
       if (tagged(id)) return `${name} tagged`;
       return state.phase === "hide" ? name : null;
@@ -726,8 +684,7 @@ const Chameleon = {
     const highlighted = (id: string) => {
       if (!state || id === state.viewer_id) return false;
       if (state.phase === "reveal" || state.phase === "game_ended") return true;
-      if (state.variant === "stalk") return tagged(id);
-      return state.finds.some((f) => f.seeker === state!.viewer_id && f.hider === id);
+      return tagged(id);
     };
 
     const removeFlamingo = (id: string) => {
@@ -746,9 +703,9 @@ const Chameleon = {
       if (s.scene) {
         if (world) scene.remove(world.group);
         sceneData = s.scene;
-        world = s.scene.map === "hotel" ? buildHotel(s.scene) : buildWorld(s.scene);
+        world = buildHotel(s.scene);
         scene.add(world.group);
-        blockers = world.group.children.filter((o) => o !== world!.sea);
+        blockers = world.group.children;
         for (const id of [...flamingos.keys()]) removeFlamingo(id);
       }
       state = s;
@@ -854,23 +811,15 @@ const Chameleon = {
         dx /= len;
         dz /= len;
         const p = own.group.position;
-        const h = hotel();
-        if (h) {
-          const speed = floating() ? FLOAT : WALK;
-          const center = floating() ? own.bones[1].getWorldPosition(new THREE.Vector3()) : p.clone().setY(0.9);
-          const offset = center.clone().sub(p);
-          center.add(new THREE.Vector3(dx, fy * 0.8, dz).multiplyScalar(speed * dt));
-          collide(h, center, floating() ? 0.13 : 0.35, floating());
-          center.y = THREE.MathUtils.clamp(center.y, 0.12, h.height - 0.12);
-          p.copy(center.sub(offset));
-          if (!floating()) p.y = 0;
-          if ((fx || fz) && own.targetPitch === 0 && own.pose === "stand") own.targetYaw = Math.atan2(dx, dz);
-        } else if (sceneData.map === "island") {
-          const [nx, nz] = pushOut(sceneData, p.x + dx * WALK * dt, p.z + dz * WALK * dt);
-          if (walkable(sceneData, nx, nz)) p.set(nx, 0, nz);
-          own.targetYaw = Math.atan2(dx, dz);
-          if (own.pose !== "stand") own.setPose("stand");
-        }
+        const speed = floating() ? FLOAT : WALK;
+        const center = floating() ? own.bones[1].getWorldPosition(new THREE.Vector3()) : p.clone().setY(0.9);
+        const offset = center.clone().sub(p);
+        center.add(new THREE.Vector3(dx, fy * 0.8, dz).multiplyScalar(speed * dt));
+        collide(sceneData, center, floating() ? 0.13 : 0.35, floating());
+        center.y = THREE.MathUtils.clamp(center.y, 0.12, sceneData.height - 0.12);
+        p.copy(center.sub(offset));
+        if (!floating()) p.y = 0;
+        if ((fx || fz) && own.targetPitch === 0 && own.pose === "stand") own.targetYaw = Math.atan2(dx, dz);
         if (performance.now() - lastMove > 100) sendMove(true);
       } else if (wasMoving) {
         sendMove(false);
@@ -910,9 +859,7 @@ const Chameleon = {
         camera.lookAt(eye.sub(dir));
       } else if (third() && own) {
         walk(own, dt);
-        const target = hotel()
-          ? own.bones[1].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, paintMode ? 0.1 : 0.25, 0))
-          : own.group.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+        const target = own.bones[1].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, paintMode ? 0.1 : 0.25, 0));
         const dir = new THREE.Vector3(
           Math.sin(look.yaw) * Math.cos(look.pitch),
           Math.sin(look.pitch),
@@ -922,7 +869,7 @@ const Chameleon = {
         raycaster.far = look.dist;
         const blocker = raycaster.intersectObjects(blockers, true)[0];
         raycaster.far = Infinity;
-        const wanted = target.clone().add(dir.multiplyScalar(blocker ? Math.max(hotel() ? 0.3 : 0.8, blocker.distance - (hotel() ? 0.15 : 0.4)) : look.dist));
+        const wanted = target.clone().add(dir.multiplyScalar(blocker ? Math.max(0.3, blocker.distance - 0.15) : look.dist));
         if (blocker) camera.position.copy(wanted);
         else camera.position.lerp(wanted, 1 - Math.exp(-dt * 12));
         camera.lookAt(target);
@@ -994,8 +941,7 @@ const Chameleon = {
         }
       }
 
-      const h = hotel();
-      if (h && world) for (const c of world.ceilings) c.visible = camera.position.y < h.height;
+      if (sceneData && world) for (const c of world.ceilings) c.visible = camera.position.y < sceneData.height;
 
       renderer.render(scene, camera);
     };

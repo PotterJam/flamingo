@@ -4,7 +4,6 @@ defmodule FlamingoWeb.GameModes do
   alias FlamingoWeb.GameModes.{
     Arena,
     Classic,
-    Diorama,
     HideAndSeek,
     Roulette,
     Spellslingers,
@@ -12,7 +11,7 @@ defmodule FlamingoWeb.GameModes do
     Telephone
   }
 
-  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena, Diorama, HideAndSeek]
+  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena, HideAndSeek]
 
   def all, do: @modes
 

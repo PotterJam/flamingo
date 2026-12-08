@@ -546,7 +546,7 @@ export const buildHotel = (data: HotelData): World => {
     for (const w of water) w.position.y = 0.03 + Math.sin(t * 1.1) * 0.01;
   };
 
-  return { group, sea: null, ceilings, update };
+  return { group, ceilings, update };
 };
 export const collide = (data: HotelData, center: THREE.Vector3, radius: number, floating: boolean) => {
   const [bx, bz] = data.bounds;

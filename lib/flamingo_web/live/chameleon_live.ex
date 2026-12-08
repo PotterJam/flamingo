@@ -10,7 +10,6 @@ defmodule FlamingoWeb.ChameleonLive do
        room_id: room_id,
        resume_token: nil,
        viewer_id: nil,
-       variant: :diorama,
        phase: nil,
        role: :spectator,
        players: %{},
@@ -18,10 +17,6 @@ defmodule FlamingoWeb.ChameleonLive do
        round: 0,
        rounds: 0,
        seeker_id: nil,
-       taps: 0,
-       max_taps: 0,
-       finds: [],
-       found_counts: %{},
        hiders: [],
        flamingos: [],
        scores: %{},
@@ -54,12 +49,10 @@ defmodule FlamingoWeb.ChameleonLive do
     assigns =
       assign(assigns,
         box: @box,
-        title: if(assigns.variant == :stalk, do: "Hide & Seek", else: "Diorama"),
         phase_label: phase_label(assigns.phase),
         hint: hint(assigns),
-        blind?: assigns.variant == :stalk and assigns.role == :seeker and assigns.phase == :hide,
+        blind?: assigns.role == :seeker and assigns.phase == :hide,
         standings: standings(assigns),
-        seeking?: assigns.phase == :seek,
         tagged: Enum.count(assigns.flamingos, & &1.tagged)
       )
 
@@ -78,14 +71,58 @@ defmodule FlamingoWeb.ChameleonLive do
         <div
           :if={@blind?}
           id="chameleon-blindfold"
-          class="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-gray-900/80"
+          class="absolute inset-0 z-10 grid place-items-center bg-gray-900/80"
         >
-          <p class="text-2xl font-black text-white">Eyes shut. The others are hiding.</p>
+          <div
+            id="chameleon-shrimp-game"
+            phx-hook=".ShrimpSnap"
+            phx-update="ignore"
+            class={[@box, "w-72 space-y-2 p-3 text-center"]}
+          >
+            <p class="font-black">Eyes shut. The others are hiding.</p>
+            <p class="text-sm text-gray-600">Snap the shrimp while you wait.</p>
+            <div data-board class="relative aspect-square rounded-base bg-pink-100">
+              <button
+                id="chameleon-shrimp"
+                type="button"
+                aria-label="Snap the shrimp"
+                class="absolute grid size-10 cursor-pointer place-items-center rounded-full border-2 border-border bg-pink-400 transition-[left,top] duration-150 motion-reduce:transition-none"
+              >
+                <.icon name={:shrimp} class="size-5" />
+              </button>
+            </div>
+            <p class="text-sm font-bold">Snapped <span data-score class="tabular-nums">0</span></p>
+          </div>
+          <script :type={Phoenix.LiveView.ColocatedHook} name=".ShrimpSnap">
+            export default {
+              mounted() {
+                const shrimp = this.el.querySelector("button");
+                const score = this.el.querySelector("[data-score]");
+                let snapped = 0;
+                const hop = () => {
+                  clearTimeout(this.timer);
+                  shrimp.style.left = `${Math.random() * 84}%`;
+                  shrimp.style.top = `${Math.random() * 84}%`;
+                  this.timer = setTimeout(hop, Math.max(500, 1100 - snapped * 30));
+                };
+                shrimp.addEventListener("pointerdown", (e) => {
+                  e.preventDefault();
+                  snapped += 1;
+                  score.textContent = snapped;
+                  hop();
+                });
+                hop();
+              },
+              destroyed() {
+                clearTimeout(this.timer);
+              }
+            }
+          </script>
         </div>
 
         <div class="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-3">
           <div class={[@box, "pointer-events-auto flex items-center gap-3 px-3 py-1.5 text-sm"]}>
-            <span class="font-black">{@title}</span>
+            <span class="font-black">Hide &amp; Seek</span>
             <span id="chameleon-round" class="text-gray-600">Round {@round}/{@rounds}</span>
           </div>
 
@@ -105,17 +142,8 @@ defmodule FlamingoWeb.ChameleonLive do
           </div>
 
           <div class={[@box, "flex items-center gap-3 px-3 py-1.5 text-sm font-bold"]}>
-            <%= if @variant == :diorama do %>
-              <span :if={@seeking? and @role != :spectator} id="chameleon-taps">
-                Taps {@taps}/{@max_taps}
-              </span>
-              <span id="chameleon-found">
-                Found {Map.get(@found_counts, @viewer_id, 0)}/{max(length(@hiders) - 1, 0)}
-              </span>
-            <% else %>
-              <span id="chameleon-role">{role_label(@role)}</span>
-              <span id="chameleon-tagged">Tagged {@tagged}/{length(@hiders)}</span>
-            <% end %>
+            <span id="chameleon-role">{role_label(@role)}</span>
+            <span id="chameleon-tagged">Tagged {@tagged}/{length(@hiders)}</span>
           </div>
         </div>
 
@@ -193,17 +221,10 @@ defmodule FlamingoWeb.ChameleonLive do
   defp hint(%{role: :spectator, phase: phase}) when phase in [:hide, :seek],
     do: "You're watching."
 
-  defp hint(%{variant: :diorama, phase: :seek}),
-    do: "Click flamingos you spot. Misses cost a tap. Drag to spin, scroll to zoom."
-
-  defp hint(%{variant: :stalk, phase: phase, role: :hider}) when phase in [:hide, :seek],
+  defp hint(%{phase: phase, role: :hider}) when phase in [:hide, :seek],
     do: "WASD move, Space/Shift float, Q/E turn, R/T tilt, F paint, H honk, V shadow."
 
-  defp hint(%{phase: :hide, role: :both}),
-    do:
-      "Paint yourself, then walk (WASD) to a hiding spot. Drag to look, scroll to zoom, Q/E to turn."
-
-  defp hint(%{variant: :stalk, phase: :seek, role: :seeker}),
+  defp hint(%{phase: :seek, role: :seeker}),
     do:
       "WASD to walk, drag to look. Listen for honks. Click a flamingo up close to tag it. Wrong tags cost 5s."
 
@@ -271,12 +292,6 @@ defmodule FlamingoWeb.ChameleonLive do
     {:noreply, socket}
   end
 
-  def handle_event("tap", %{"target" => target, "point" => [x, y, z]}, socket)
-      when (is_nil(target) or is_binary(target)) and is_number(x) and is_number(y) and
-             is_number(z) do
-    {:reply, reply(Rooms.command(socket.assigns.room_id, {:tap, target, [x, y, z]})), socket}
-  end
-
   def handle_event("tag", %{"target" => target}, socket) when is_binary(target),
     do: {:reply, reply(Rooms.command(socket.assigns.room_id, {:tag, target})), socket}
 
@@ -294,7 +309,6 @@ defmodule FlamingoWeb.ChameleonLive do
 
   defp reply({:found, id}), do: %{result: "found", id: id}
   defp reply(:miss), do: %{result: "miss"}
-  defp reply({:error, reason}), do: %{result: "error", reason: reason}
   defp reply(_), do: %{result: "miss"}
 
   def handle_info({:room_snapshot, snapshot}, socket),
@@ -314,14 +328,12 @@ defmodule FlamingoWeb.ChameleonLive do
     changed = for {id, v} <- snapshot.versions, sent.versions[id] != v, do: id
 
     client = %{
-      variant: snapshot.variant,
       phase: snapshot.phase,
       viewer_id: snapshot.viewer_id,
       role: snapshot.role,
       round: snapshot.round,
       seeker_id: snapshot.seeker_id,
       flamingos: snapshot.flamingos,
-      finds: snapshot.finds,
       players:
         Map.new(snapshot.players, fn {id, p} -> {id, Map.take(p, [:name, :color, :bot])} end),
       scene: if(seed != sent.seed, do: snapshot.scene),
@@ -332,7 +344,6 @@ defmodule FlamingoWeb.ChameleonLive do
     socket
     |> assign(
       viewer_id: snapshot.viewer_id,
-      variant: snapshot.variant,
       phase: snapshot.phase,
       role: snapshot.role,
       players: snapshot.players,
@@ -340,10 +351,6 @@ defmodule FlamingoWeb.ChameleonLive do
       round: snapshot.round,
       rounds: snapshot.rounds,
       seeker_id: snapshot.seeker_id,
-      taps: snapshot.taps,
-      max_taps: snapshot.max_taps,
-      finds: snapshot.finds,
-      found_counts: snapshot.found_counts,
       hiders: snapshot.hiders,
       flamingos: snapshot.flamingos,
       scores: snapshot.scores,
