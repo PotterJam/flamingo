@@ -6,7 +6,14 @@ defmodule FlamingoWeb.ArenaLive do
 
   def mount(%{"room_id" => room_id}, _session, socket) do
     {:ok,
-     assign(socket, room_id: room_id, resume_token: nil, viewer_id: nil, host_id: nil, fog: true)}
+     assign(socket,
+       room_id: room_id,
+       resume_token: nil,
+       viewer_id: nil,
+       host_id: nil,
+       fog: true,
+       winner: nil
+     )}
   end
 
   def handle_params(%{"resume_token" => token}, _uri, socket) do
@@ -40,6 +47,13 @@ defmodule FlamingoWeb.ArenaLive do
           data-fog={to_string(@fog)}
           class="max-h-full max-w-full bg-stone-100"
         />
+        <p
+          :if={@winner}
+          id="arena-winner"
+          class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded border-2 border-black bg-white px-4 py-2 font-bold"
+        >
+          {@winner} wins
+        </p>
         <.button
           :if={@viewer_id && @viewer_id == @host_id}
           id="arena-end"
@@ -66,5 +80,10 @@ defmodule FlamingoWeb.ArenaLive do
 
   defp apply_snapshot(socket, snapshot),
     do:
-      assign(socket, viewer_id: snapshot.viewer_id, host_id: snapshot.host_id, fog: snapshot.fog)
+      assign(socket,
+        viewer_id: snapshot.viewer_id,
+        host_id: snapshot.host_id,
+        fog: snapshot.fog,
+        winner: snapshot.winner
+      )
 end

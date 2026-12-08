@@ -55,5 +55,10 @@ export const createEffects = () => {
     return { specks, splats: splats.filter((s) => now >= s.at) };
   };
 
-  return { hit, kill, frame };
+  const clear = () => {
+    flights = [];
+    splats = [];
+  };
+
+  return { hit, kill, frame, clear };
 };

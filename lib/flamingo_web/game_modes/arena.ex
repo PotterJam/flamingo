@@ -33,6 +33,19 @@ defmodule FlamingoWeb.GameModes.Arena do
         options={bot_options()}
         id="arena-bots-select"
       />
+      <.input
+        field={@form[:fog]}
+        value={@form[:fog].value || "true"}
+        type="checkbox"
+        label="Fog of war"
+        id="arena-fog-input"
+      />
+      <.input
+        field={@form[:bots_fire]}
+        type="checkbox"
+        label="Bots shoot"
+        id="arena-bots-fire-input"
+      />
     </div>
     """
   end
@@ -40,9 +53,12 @@ defmodule FlamingoWeb.GameModes.Arena do
   defp bot_options, do: Enum.map(@bot_range, &{"#{&1}", "#{&1}"})
 
   def parse_settings(params) do
-    case Integer.parse(to_string(params["bots"])) do
-      {n, ""} when n in @bot_range -> {:ok, %{bots: n}}
-      _ -> {:ok, %{bots: 0}}
-    end
+    bots =
+      case Integer.parse(to_string(params["bots"])) do
+        {n, ""} when n in @bot_range -> n
+        _ -> 0
+      end
+
+    {:ok, %{bots: bots, fog: params["fog"] != "false", bots_fire: params["bots_fire"] == "true"}}
   end
 end

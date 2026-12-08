@@ -2,14 +2,19 @@ defmodule Flamingo.GameModes.Arena do
   alias Flamingo.GameModes.Arena.{Bots, Level, Rules, Shots, Spawns}
 
   @max_bots 7
-  @respawn_ticks 60
+  @round_over_ticks 90
+  @wins_needed 3
 
   def max_bots, do: @max_bots
 
   def new,
     do: %{
       phase: :lobby,
-      fog: true,
+      settings: %{fog: true, bots_fire: false},
+      round: 1,
+      wins: %{},
+      winner: nil,
+      resume_at: nil,
       players: %{},
       bots: %{},
       inputs: %{},
@@ -40,7 +45,11 @@ defmodule Flamingo.GameModes.Arena do
             bots > 0,
             do: {"sentry-#{n}", Bots.sentry(Spawns.facing(home))}
 
-      state = %{state | bots: Map.new(hunters ++ sentries), fog: Map.get(settings, :fog, true)}
+      state = %{
+        state
+        | bots: Map.new(hunters ++ sentries),
+          settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
+      }
 
       state =
         Enum.reduce(hunters, state, fn {id, _}, state ->
@@ -66,7 +75,16 @@ defmodule Flamingo.GameModes.Arena do
   def timeout(_state, _key, _context), do: :ignored
 
   def view(state, viewer, roster),
-    do: %{phase: state.phase, viewer_id: viewer, host_id: roster.host_id, fog: state.fog}
+    do: %{
+      phase: state.phase,
+      viewer_id: viewer,
+      host_id: roster.host_id,
+      fog: state.settings.fog,
+      winner:
+        if(state.phase == :ended,
+          do: get_in(roster.players, [state.winner, :name]) || "A bot"
+        )
+    }
 
   def input(state, id, input) when is_map_key(state.players, id),
     do: %{state | inputs: Map.update(state.inputs, id, [input], &[input | &1])}
@@ -74,6 +92,11 @@ defmodule Flamingo.GameModes.Arena do
   def input(state, _id, _input), do: state
 
   def tick(state) do
+    state = state |> simulate() |> advance()
+    {status(state), state}
+  end
+
+  defp simulate(state) do
     {bot_inputs, bots} = Bots.inputs(state)
     inputs = Map.merge(state.inputs, bot_inputs)
 
@@ -96,9 +119,8 @@ defmodule Flamingo.GameModes.Arena do
       shots
       |> Enum.filter(& &1.hit)
       |> Enum.reduce(players, fn shot, players ->
-        Map.update!(players, shot.hit, &damage(&1, shot, tick))
+        Map.update!(players, shot.hit, &damage(&1, shot))
       end)
-      |> Spawns.respawn(tick, Bots.homes(bots))
 
     %{
       state
@@ -114,6 +136,10 @@ defmodule Flamingo.GameModes.Arena do
   def frame(state) do
     %{
       tick: state.tick,
+      round: state.round,
+      wins: state.wins,
+      phase: state.phase,
+      winner: state.winner,
       players:
         Enum.map(state.players, fn {id, p} ->
           %{
@@ -122,7 +148,7 @@ defmodule Flamingo.GameModes.Arena do
             y: p.y,
             aim: p.aim,
             seq: p.seq,
-            alive: is_nil(p.dead_until),
+            alive: p.alive,
             health: p.health,
             ammo: p.ammo,
             cooldown: p.cooldown,
@@ -133,36 +159,88 @@ defmodule Flamingo.GameModes.Arena do
     }
   end
 
-  defp add_player(state, id, point) do
-    player =
-      point
-      |> Map.merge(Shots.loaded())
-      |> Map.merge(%{seq: 0, health: Rules.max_health(), dead_until: nil})
+  defp advance(%{phase: :playing} = state) do
+    case for({id, %{alive: true}} <- state.players, do: id) do
+      [_, _ | _] ->
+        state
 
-    %{state | players: Map.put(state.players, id, player)}
+      survivors when map_size(state.players) > 1 ->
+        winner = List.first(survivors)
+
+        %{
+          state
+          | phase: :round_over,
+            winner: winner,
+            resume_at: state.tick + @round_over_ticks,
+            wins: if(winner, do: Map.update(state.wins, winner, 1, &(&1 + 1)), else: state.wins)
+        }
+
+      _ ->
+        state
+    end
   end
 
-  defp damage(%{dead_until: nil} = player, shot, tick) do
+  defp advance(%{phase: :round_over} = state) when state.tick >= state.resume_at do
+    if Map.get(state.wins, state.winner, 0) >= @wins_needed,
+      do: %{state | phase: :ended},
+      else: next_round(state)
+  end
+
+  defp advance(state), do: state
+
+  defp next_round(state) do
+    homes = Bots.homes(state.bots)
+
+    players =
+      state.players
+      |> Enum.with_index(state.round)
+      |> Map.new(fn {{id, player}, i} ->
+        {id, fresh(Map.get_lazy(homes, id, fn -> Spawns.at(i) end), player.seq)}
+      end)
+
+    %{
+      state
+      | phase: :playing,
+        round: state.round + 1,
+        winner: nil,
+        resume_at: nil,
+        players: players,
+        history: [],
+        shots: []
+    }
+  end
+
+  defp add_player(state, id, point),
+    do: %{state | players: Map.put(state.players, id, fresh(point, 0))}
+
+  defp fresh(point, seq) do
+    point
+    |> Map.merge(Shots.loaded())
+    |> Map.merge(%{seq: seq, health: Rules.max_health(), alive: true})
+  end
+
+  defp damage(%{alive: true} = player, shot) do
     case max(player.health - shot.damage, 0) do
       0 ->
-        Map.merge(player, %{health: 0, dead_until: tick + @respawn_ticks}) |> Map.merge(shot.body)
+        Map.merge(player, %{health: 0, alive: false}) |> Map.merge(shot.body)
 
       health ->
         %{player | health: health}
     end
   end
 
-  defp damage(player, _shot, _tick), do: player
+  defp damage(player, _shot), do: player
 
-  defp apply_input(id, input, {%{dead_until: nil} = player, fired}) do
+  defp apply_input(id, input, {%{alive: true} = player, fired}) do
     player = %{Rules.move(player, input.move) | aim: input.aim, seq: input.seq}
     Shots.trigger(id, player, input, fired)
   end
 
   defp apply_input(_id, input, {player, fired}), do: {%{player | seq: input.seq}, fired}
 
-  defp ok(state, timers \\ []) do
-    status = if state.phase == :ended, do: {:finished, %{}}, else: :continue
-    {:ok, %{state: state, reply: :ok, timers: timers, status: status}}
-  end
+  defp ok(state, timers \\ []),
+    do: {:ok, %{state: state, reply: :ok, timers: timers, status: status(state)}}
+
+  defp status(%{phase: :ended}), do: {:finished, %{}}
+  defp status(_state), do: :continue
 end

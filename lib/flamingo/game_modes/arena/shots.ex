@@ -44,7 +44,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
 
   def record(history, tick, players) do
     positions =
-      for {id, %{dead_until: nil} = p} <- players, into: %{}, do: {id, %{x: p.x, y: p.y}}
+      for {id, %{alive: true} = p} <- players, into: %{}, do: {id, %{x: p.x, y: p.y}}
 
     Enum.take([{tick, positions} | history], @history_ticks)
   end
@@ -58,7 +58,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
     wall = Rules.sight(shot, dx, dy)
 
     hit =
-      for {id, %{dead_until: nil} = p} <- players,
+      for {id, %{alive: true} = p} <- players,
           id != shot.shooter,
           distance = along(shot, dx, dy, Map.get(seen, id, p)),
           distance < wall,

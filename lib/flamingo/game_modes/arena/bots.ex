@@ -4,7 +4,6 @@ defmodule Flamingo.GameModes.Arena.Bots do
   @range 160
   @reaction_ticks 8
   @wobble 0.12
-  @fires false
 
   def hunter, do: %{kind: :hunter, target: nil, since: 0}
   def sentry(home), do: %{kind: :sentry, home: home, target: nil, since: 0}
@@ -15,7 +14,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
   def inputs(state) do
     humans =
       for {id, p} <- Map.drop(state.players, Map.keys(state.bots)),
-          is_nil(p.dead_until),
+          p.alive,
           do: {id, p}
 
     fields =
@@ -32,7 +31,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
      Map.new(decisions, fn {id, {_, brain}} -> {id, brain} end)}
   end
 
-  defp decide(state, %{dead_until: nil} = me, %{kind: :hunter} = brain, humans, fields) do
+  defp decide(state, %{alive: true} = me, %{kind: :hunter} = brain, humans, fields) do
     case nearest(me, humans) do
       nil ->
         idle(state, me, brain)
@@ -60,7 +59,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
     end
   end
 
-  defp decide(state, %{dead_until: nil} = me, %{kind: :sentry} = brain, humans, _fields) do
+  defp decide(state, %{alive: true} = me, %{kind: :sentry} = brain, humans, _fields) do
     case nearest(me, Enum.filter(humans, fn {_, p} -> Rules.sees?(me, p) end)) do
       nil ->
         idle(state, me, brain)
@@ -84,7 +83,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
   defp watch(brain, _target, false, _tick), do: %{brain | target: nil}
 
   defp fire?(state, brain, seen),
-    do: @fires and seen and state.tick - brain.since >= @reaction_ticks
+    do: state.settings.bots_fire and seen and state.tick - brain.since >= @reaction_ticks
 
   defp aim_at(state, me, target),
     do:

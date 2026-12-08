@@ -55,6 +55,13 @@ const ArenaGame = {
         canvas.height = joined.view.height;
       },
       onFrame: (next) => {
+        if (frame && next.round !== frame.round) {
+          effects.clear();
+          killed.clear();
+          splatted.clear();
+          angles.clear();
+          pending = [];
+        }
         frame = next;
         others?.push(next);
         next.shots.forEach((shot) => {
@@ -158,6 +165,12 @@ const ArenaGame = {
         if (shot.hit) effects.hit({ x: shot.x2, y: shot.y2 }, Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1));
       });
       heard = new Set(keys);
+      const banner =
+        frame!.phase !== "round_over"
+          ? null
+          : frame!.winner === you
+            ? `Round won · ${frame!.wins[you]}`
+            : "Round lost";
       const tracers = [
         ...theirs,
         ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
@@ -175,6 +188,7 @@ const ArenaGame = {
         server.alive && fogged
           ? { polygons: fog!.visible(own), sensed: drawn.filter((player) => fog!.sensed(own, player)) }
           : null,
+        banner,
       );
     };
 

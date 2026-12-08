@@ -358,10 +358,21 @@ defmodule Flamingo.RoomServer do
   def handle_info({:game_timeout, _, _, _}, state), do: {:noreply, state}
 
   def handle_info({:tick, ref, n}, %{ticker: %{ref: ref}, lifecycle: :playing} = state) do
-    game = state.game_module.tick(state.game)
+    {status, game} = state.game_module.tick(state.game)
     frame = state.game_module.frame(game)
     Enum.each(state.channels, fn {pid, _} -> send(pid, {:frame, frame}) end)
-    {:noreply, schedule_tick(%{state | game: game}, n + 1)}
+
+    state =
+      case status do
+        :continue ->
+          %{state | game: game}
+
+        finished ->
+          accept(state, %{state: game, status: finished, timers: []}, DateTime.utc_now())
+          |> commit()
+      end
+
+    {:noreply, schedule_tick(state, n + 1)}
   end
 
   def handle_info({:tick, ref, _}, %{ticker: %{ref: ref}} = state),

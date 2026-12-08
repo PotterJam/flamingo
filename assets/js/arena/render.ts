@@ -15,6 +15,7 @@ const AMMO_SIZE = 56;
 const AMMO_MARGIN = 20;
 const RELOAD_RADIUS = 18;
 const AMMO_SHADOW = 4;
+const BANNER_SIZE = 44;
 const BLOOD = "#ef4444";
 const DRIED = "#b91c1c";
 const EYE = 3;
@@ -140,6 +141,23 @@ const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
   ctx.fillText(String(gun.ammo), left, bottom);
 };
 
+const drawBanner = (ctx: CanvasRenderingContext2D, text: string) => {
+  const x = ctx.canvas.width / 2;
+  const y = ctx.canvas.height / 3;
+  ctx.font = `bold ${BANNER_SIZE}px ${getComputedStyle(ctx.canvas).fontFamily}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = INK;
+  ctx.strokeText(text, x + AMMO_SHADOW, y + AMMO_SHADOW);
+  ctx.fillText(text, x + AMMO_SHADOW, y + AMMO_SHADOW);
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = YOU;
+  ctx.fillText(text, x, y);
+};
+
 const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Position) => {
   const pad = FOG_BLUR * 3;
   fogLayer.width = ctx.canvas.width + pad * 2;
@@ -182,6 +200,7 @@ export const draw = (
   gun: Gun | null,
   effects: { specks: Speck[]; splats: Speck[] },
   seen: { polygons: Position[][]; sensed: Player[] } | null,
+  banner: string | null,
 ) => {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.save();
@@ -200,5 +219,6 @@ export const draw = (
   drawWalls(ctx, world, camera);
   ctx.restore();
   if (gun) drawAmmo(ctx, world, gun);
+  if (banner) drawBanner(ctx, banner);
   drawCrosshair(ctx, mouse);
 };
