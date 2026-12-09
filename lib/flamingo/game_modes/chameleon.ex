@@ -2,7 +2,8 @@ defmodule Flamingo.GameModes.Chameleon do
   @moduledoc """
   Pure transitions for Hide & Seek: one seeker a round walks the Flamingo Hotel in
   first person while the others, small and blank, float into its nooks and paint
-  themselves to match. A wrong tag costs the seeker seconds.
+  themselves to match. The seeker tags from range with a paint gun; a miss costs
+  seconds.
 
   Each round builds a fresh `Hotel`, then runs `:hide`, `:seek` and `:reveal`.
   Paint and movement arrive as draw events and go straight to the players allowed to
@@ -14,11 +15,9 @@ defmodule Flamingo.GameModes.Chameleon do
   @palette ~w(#f472b6 #60a5fa #facc15 #34d399 #c084fc #fb923c #f87171 #2dd4bf)
   @paces %{"quick" => {45, 60}, "standard" => {75, 90}, "relaxed" => {90, 120}}
   @reveal_ms 12_000
-  @tag_range 3.2
+  @tag_range 25.0
   @eye 1.7
-  @miss_penalty_ms 5_000
-  @call_range 14.0
-  @call_cooldown_ms 10_000
+  @miss_penalty_ms 3_000
   @bot_step_ms 300
   @bot_speed 4.5
   @max_bots 5
@@ -50,7 +49,6 @@ defmodule Flamingo.GameModes.Chameleon do
       ends_at: nil,
       seek_started: nil,
       bot_path: [],
-      calls: %{},
       rng: nil,
       settings: nil,
       final_result: nil
@@ -166,7 +164,6 @@ defmodule Flamingo.GameModes.Chameleon do
           pos: Enum.map(move.pos, &Float.round(&1 * 1.0, 2)),
           yaw: Float.round(move.yaw * 1.0, 2),
           pitch: Float.round(move.pitch * 1.0, 2),
-          shadow: move.shadow,
           pose: move.pose,
           moved_at: if(move.moving, do: context.now, else: flamingo.moved_at)
         })
@@ -175,7 +172,7 @@ defmodule Flamingo.GameModes.Chameleon do
 
       delta =
         moved
-        |> Map.take([:id, :pos, :yaw, :pitch, :shadow, :pose])
+        |> Map.take([:id, :pos, :yaw, :pitch, :pose])
         |> Map.merge(%{kind: :move, moving: move.moving})
 
       {:ok, draw_result(state, delta, live_scope(state))}
@@ -207,35 +204,6 @@ defmodule Flamingo.GameModes.Chameleon do
       {:ok, draw_result(state, delta, live_scope(state))}
     else
       :ignored
-    end
-  end
-
-  def command(
-        %{phase: :seek} = state,
-        actor,
-        {:draw, %{kind: :call, pos: [x, _, z]}},
-        context
-      )
-      when is_number(x) and is_number(z) do
-    with %{pos: [hx, _, hz], tagged: nil} <- actor != state.seeker_id && state.flamingos[actor],
-         true <- :math.sqrt((x - hx) ** 2 + (z - hz) ** 2) <= @call_range,
-         true <- Hotel.walkable?(state.scene, x, z),
-         true <- ready_to_call?(state, actor, context) do
-      state = %{
-        state
-        | calls: Map.put(state.calls, actor, context.now),
-          bot_path: if(bot?(state, state.seeker_id), do: lure(state, x, z), else: state.bot_path)
-      }
-
-      delta = %{
-        kind: :call,
-        id: actor,
-        pos: [Float.round(x * 1.0, 2), 0.0, Float.round(z * 1.0, 2)]
-      }
-
-      {:ok, draw_result(state, delta, :all)}
-    else
-      _ -> :ignored
     end
   end
 
@@ -299,7 +267,7 @@ defmodule Flamingo.GameModes.Chameleon do
       flamingos:
         Enum.map(
           visible,
-          &Map.take(state.flamingos[&1], [:id, :pos, :yaw, :pitch, :shadow, :pose, :tagged])
+          &Map.take(state.flamingos[&1], [:id, :pos, :yaw, :pitch, :pose, :tagged])
         ),
       skins: Map.new(visible, &{&1, skin_view(state.skins[&1])}),
       versions: Map.take(state.versions, visible),
@@ -352,7 +320,6 @@ defmodule Flamingo.GameModes.Chameleon do
         finds: [],
         round_points: %{},
         bot_path: [],
-        calls: %{},
         seek_started: nil,
         ends_at: DateTime.add(context.now, state.hide_ms, :millisecond),
         rng: rng
@@ -497,17 +464,12 @@ defmodule Flamingo.GameModes.Chameleon do
     end
   end
 
-  defp lure(state, x, z) do
-    [sx, _, sz] = state.flamingos[state.seeker_id].pos
-    Hotel.route(sx, sz, Hotel.nearest_node(x, z)) ++ [[x, z]]
-  end
-
   defp bot_spot(state, x, z, context) do
     Enum.reduce(hiders(state), {state, :ok}, fn id, {state, spotted} ->
       f = state.flamingos[id]
       [hx, hy, hz] = f.pos
       d = :math.sqrt((hx - x) ** 2 + (hy + 0.3 - @eye) ** 2 + (hz - z) ** 2)
-      sight = if Hotel.room_of(hx, hz) == Hotel.room_of(x, z), do: max(0.0, 1 - d / 5), else: 0.0
+      sight = if Hotel.room_of(hx, hz) == Hotel.room_of(x, z), do: max(0.0, 1 - d / 9), else: 0.0
       {roll, rng} = :rand.uniform_s(state.rng)
       state = %{state | rng: rng}
 
@@ -581,13 +543,6 @@ defmodule Flamingo.GameModes.Chameleon do
     end
   end
 
-  defp ready_to_call?(state, actor, context) do
-    case state.calls[actor] do
-      nil -> true
-      at -> DateTime.diff(context.now, at, :millisecond) >= @call_cooldown_ms
-    end
-  end
-
   defp time_left(state, context) do
     total = DateTime.diff(state.ends_at, state.seek_started, :millisecond)
     left = DateTime.diff(state.ends_at, context.now, :millisecond)
@@ -605,7 +560,6 @@ defmodule Flamingo.GameModes.Chameleon do
       pos: spot.pos,
       yaw: spot.yaw,
       pitch: 0.0,
-      shadow: true,
       pose: spot.pose,
       moved_at: nil,
       tagged: nil

@@ -48,6 +48,11 @@ defmodule FlamingoWeb.ChameleonLive do
   def render(assigns) do
     assigns =
       assign(assigns,
+        out?: Enum.any?(assigns.flamingos, &(&1.id == assigns.viewer_id and &1.tagged))
+      )
+
+    assigns =
+      assign(assigns,
         box: @box,
         phase_label: phase_label(assigns.phase),
         hint: hint(assigns),
@@ -218,15 +223,19 @@ defmodule FlamingoWeb.ChameleonLive do
   defp role_label(:hider), do: "You're hiding"
   defp role_label(_), do: "Watching"
 
-  defp hint(%{role: :spectator, phase: phase}) when phase in [:hide, :seek],
-    do: "You're watching."
+  defp hint(%{phase: :seek, out?: true}),
+    do: "You're tagged. Press C to watch through the seeker's eyes."
+
+  defp hint(%{role: :spectator, phase: :seek}),
+    do: "You're watching. Press C to watch through the seeker's eyes."
+
+  defp hint(%{role: :spectator, phase: :hide}), do: "You're watching."
 
   defp hint(%{phase: phase, role: :hider}) when phase in [:hide, :seek],
-    do: "WASD move, Space/Shift float, Q/E turn, R/T tilt, F paint, H honk, V shadow."
+    do: "Click to look around. WASD move, Space/Shift float, Q/E turn, R/T tilt, F paint."
 
   defp hint(%{phase: :seek, role: :seeker}),
-    do:
-      "WASD to walk, drag to look. Listen for honks. Click a flamingo up close to tag it. Wrong tags cost 5s."
+    do: "Click to aim, click again to fire paint. WASD to walk. Misses and statues cost 3s."
 
   defp hint(_), do: nil
 
@@ -254,20 +263,18 @@ defmodule FlamingoWeb.ChameleonLive do
           "pos" => [x, y, z],
           "yaw" => yaw,
           "pitch" => pitch,
-          "shadow" => shadow,
           "pose" => pose,
           "moving" => moving
         },
         socket
       )
       when is_number(x) and is_number(y) and is_number(z) and is_number(yaw) and
-             is_number(pitch) and is_boolean(shadow) and pose in @poses and is_boolean(moving) do
+             is_number(pitch) and pose in @poses and is_boolean(moving) do
     Rooms.draw_event(socket.assigns.room_id, %{
       kind: :move,
       pos: [x, y, z],
       yaw: yaw,
       pitch: pitch,
-      shadow: shadow,
       pose: pose,
       moving: moving
     })
@@ -284,11 +291,6 @@ defmodule FlamingoWeb.ChameleonLive do
           do: {color, Enum.filter(faces, &(is_integer(&1) and &1 in 0..40_000))}
 
     Rooms.draw_event(socket.assigns.room_id, %{kind: :paint, ops: parsed, clear: clear})
-    {:noreply, socket}
-  end
-
-  def handle_event("call", %{"pos" => [x, _y, z]}, socket) when is_number(x) and is_number(z) do
-    Rooms.draw_event(socket.assigns.room_id, %{kind: :call, pos: [x, 0.0, z]})
     {:noreply, socket}
   end
 

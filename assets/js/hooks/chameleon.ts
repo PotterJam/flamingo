@@ -1,16 +1,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Flamingo, HIDER_SCALE, POSES, partOf, partRange, type Kind, type Pose, type Skin } from "./chameleon_flamingo";
-import { buildHotel, collide, inHotel, type HotelData } from "./chameleon_hotel";
-import { HEARING, honk } from "./chameleon_sound";
-import { type World } from "./chameleon_world";
+import { buildHotel, collide, type HotelData } from "./chameleon_hotel";
+import { add, box, cyl, type World } from "./chameleon_world";
 
 type FlamingoView = {
   id: string;
   pos: [number, number, number];
   yaw: number;
   pitch: number;
-  shadow: boolean;
   pose: Pose;
   tagged: { by: string; ms: number } | null;
 };
@@ -29,9 +27,8 @@ type State = {
 };
 
 type Delta =
-  | { kind: "move"; id: string; pos: [number, number, number]; yaw: number; pitch: number; shadow: boolean; pose: Pose; moving: boolean }
-  | { kind: "paint"; id: string; ops: [string | null, number[]][]; clear: boolean; version: number }
-  | { kind: "call"; id: string; pos: [number, number, number] };
+  | { kind: "move"; id: string; pos: [number, number, number]; yaw: number; pitch: number; pose: Pose; moving: boolean }
+  | { kind: "paint"; id: string; ops: [string | null, number[]][]; clear: boolean; version: number };
 
 type Reply = { result: "found" | "miss" | "error"; id?: string; reason?: string };
 
@@ -44,11 +41,13 @@ interface ChameleonHook {
 
 type Tool = "brush" | "fill" | "erase" | "pick";
 
-const TAG_RANGE = 3.2;
+const TAG_RANGE = 25;
 const WALK = 4.2;
 const FLOAT = 3.2;
-const CALL_RANGE = 14;
-const CALL_COOLDOWN_MS = 10_000;
+const FIRE_MS = 450;
+const EYE = 1.7;
+const BODY = 0.18;
+const STEP = 0.05;
 
 const Chameleon = {
   mounted(this: ChameleonHook) {
@@ -65,7 +64,8 @@ const Chameleon = {
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog("#fcd3bd", 70, 150);
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 400);
+    scene.add(camera);
     camera.position.set(30, 26, 30);
     scene.add(new THREE.HemisphereLight("#fff1f2", "#e8c88a", 1.7));
     const sun = new THREE.DirectionalLight("#fff4e6", 2.6);
@@ -108,17 +108,21 @@ const Chameleon = {
 
     const mine = () => (state ? flamingos.get(state.viewer_id) ?? null : null);
     const live = () => !!state && (state.phase === "hide" || state.phase === "seek");
-    const third = () => !!state && state.role !== "spectator" && !!mine() && live();
     const tagged = (id: string) => !!views.get(id)?.tagged;
+    const out = () => !!state && tagged(state.viewer_id);
+    const third = () => !!state && state.role !== "spectator" && !!mine() && live() && !out();
     const firstPerson = () => !!state && state.phase === "seek" && state.role === "seeker" && !!mine();
+    const seekerFlamingo = () => (state?.seeker_id ? flamingos.get(state.seeker_id) ?? null : null);
+    let watching = false;
+    const watchingSeeker = () => watching && !third() && state?.phase === "seek" && !!seekerFlamingo();
+    const locked = () => document.pointerLockElement === canvas;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const canMove = () => {
       if (!state || !mine()) return false;
       if (state.phase === "hide") return state.role === "hider";
       return state.phase === "seek" && !tagged(state.viewer_id);
     };
-
-    const canCall = () => !!state && state.phase === "seek" && state.role === "hider" && !tagged(state.viewer_id);
 
     const canPaint = () => {
       if (!state || !mine() || state.role === "seeker" || state.role === "spectator") return false;
@@ -143,7 +147,8 @@ const Chameleon = {
     const setPaintMode = (on: boolean) => {
       if (on === paintMode) return;
       paintMode = on;
-      look.dist = on ? 1.2 : 2.6;
+      if (on && locked()) document.exitPointerLock();
+      look.dist = on ? 1.2 : 3.5;
       renderPanel();
     };
 
@@ -280,8 +285,6 @@ const Chameleon = {
     const renderPanel = () => {
       panel.classList.toggle("hidden", !canPaint());
       panel.replaceChildren();
-      callButton = canCall() ? chip("", aimingCall, () => (aimingCall = !aimingCall)) : null;
-      if (callButton) callButton.className += " w-full";
       const poses = row(
         ...POSES.map((p) =>
           chip(poseLabel(p), mine()?.pose === p, () => {
@@ -296,7 +299,7 @@ const Chameleon = {
       if (!inPaint()) {
         const open = chip("Paint yourself (F)", false, () => setPaintMode(true));
         open.className += " w-full";
-        panel.append(...(callButton ? [callButton] : []), open, poses);
+        panel.append(open, poses);
         return;
       }
 
@@ -356,7 +359,7 @@ const Chameleon = {
       const tip = document.createElement("p");
       tip.className = "text-gray-600";
       tip.textContent = "Drag on yourself to paint, drag beside you to turn. Right-drag sizes the brush.";
-      panel.append(...(callButton ? [callButton] : []), title, current, ...(recent.length ? [recentRow] : []), swatches, sizeRow, tools, edits, poses, tip);
+      panel.append(title, current, ...(recent.length ? [recentRow] : []), swatches, sizeRow, tools, edits, poses, tip);
     };
 
     let lastMove = 0;
@@ -369,7 +372,6 @@ const Chameleon = {
         pos: [round2(p.x), round2(p.y), round2(p.z)],
         yaw: round2(own.targetYaw),
         pitch: round2(own.targetPitch),
-        shadow: own.mesh.castShadow,
         pose: own.pose,
         moving,
       });
@@ -380,7 +382,6 @@ const Chameleon = {
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement;
     const onKeyDown = (e: KeyboardEvent) => {
       if (typing(e)) return;
-      wake();
       const k = e.key.toLowerCase();
       keys.add(k);
       if (k === " " && (floating() || inPaint())) e.preventDefault();
@@ -393,12 +394,7 @@ const Chameleon = {
         return;
       }
       if (inPaint() && k === "z") return undo();
-      if (k === "h" && canCall()) {
-        const hit = world && castAt(hover.x, hover.y, [world.group])[0];
-        if (hit) callAt(hit.point);
-        else say("Point at the ground to throw your call");
-        return;
-      }
+      if (k === "c" && !third() && state?.phase === "seek") return toggleWatch();
       const own = mine();
       if (!own || !canMove()) return;
       if (k === "q" || k === "e") {
@@ -408,11 +404,6 @@ const Chameleon = {
       if (floating() && (k === "r" || k === "t")) {
         own.targetPitch = Math.round((own.targetPitch + (k === "r" ? 0.4 : -0.4)) * 100) / 100;
         if (Math.abs(own.targetPitch) > Math.PI + 0.01) own.targetPitch -= Math.sign(own.targetPitch) * 2 * Math.PI;
-        sendMove(false);
-      }
-      if (floating() && k === "v") {
-        own.mesh.castShadow = !own.mesh.castShadow;
-        say(own.mesh.castShadow ? "Shadow on" : "Shadow off");
         sendMove(false);
       }
       const pose = { "1": "stand", "2": "perch", "3": "tuck" }[k] as Pose | undefined;
@@ -449,9 +440,24 @@ const Chameleon = {
     const pointer = { down: false, x: 0, y: 0, moved: false, painting: false, sizing: false };
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+    const turn = (e: PointerEvent) => {
+      const k = locked() ? 0.0025 : 0.006;
+      look.yaw -= e.movementX * k;
+      const low = firstPerson() ? -1.2 : paintMode ? -1.3 : -0.5;
+      look.pitch = THREE.MathUtils.clamp(look.pitch + e.movementY * k * 0.7, low, paintMode ? 1.45 : 1.3);
+      if (firstPerson() && performance.now() - lastMove > 120) {
+        aim();
+        sendMove(false);
+      }
+    };
+
     canvas.addEventListener("pointerdown", (e) => {
       canvas.focus();
-      wake();
+      if (third() && !paintMode && e.button === 0) {
+        if (!locked()) canvas.requestPointerLock()?.catch(() => {});
+        else if (firstPerson()) fire();
+        return;
+      }
       Object.assign(pointer, { down: true, x: e.clientX, y: e.clientY, moved: false, painting: false, sizing: false });
       const own = mine();
       if (e.button === 2 && inPaint()) {
@@ -485,6 +491,7 @@ const Chameleon = {
     canvas.addEventListener("pointermove", (e) => {
       hover.x = e.clientX;
       hover.y = e.clientY;
+      if (locked()) return turn(e);
       if (!pointer.down) return;
       const dx = e.clientX - pointer.x;
       const dy = e.clientY - pointer.y;
@@ -498,20 +505,16 @@ const Chameleon = {
         const hit = cast(e, [own.mesh])[0];
         if (hit) paintAt(own, hit);
         else lastLocal = null;
-      } else if (third() && pointer.moved) {
-        look.yaw -= e.movementX * 0.006;
-        const low = firstPerson() ? -0.6 : paintMode ? -1.3 : 0.05;
-        look.pitch = THREE.MathUtils.clamp(look.pitch + e.movementY * 0.004, low, paintMode ? 1.45 : 1.2);
-      }
+      } else if (third() && pointer.moved) turn(e);
     });
 
-    canvas.addEventListener("pointerup", (e) => {
+    canvas.addEventListener("pointerup", () => {
       if (!pointer.down) return;
       pointer.down = false;
       if (pointer.painting) {
         flush();
         renderPanel();
-      } else if (!pointer.moved && !pointer.sizing) click(e);
+      }
       pointer.painting = false;
       pointer.sizing = false;
       controls.enabled = !third();
@@ -522,7 +525,7 @@ const Chameleon = {
       (e) => {
         if (!third() || firstPerson()) return;
         e.preventDefault();
-        look.dist = THREE.MathUtils.clamp(look.dist + e.deltaY * 0.004 * look.dist, 0.7, 8);
+        look.dist = THREE.MathUtils.clamp(look.dist + e.deltaY * 0.004 * look.dist, 0.7, 10);
       },
       { passive: false },
     );
@@ -540,89 +543,130 @@ const Chameleon = {
       marks.push({ mesh: g, until: performance.now() + 1500 });
     };
 
-    const listener = new THREE.AudioListener();
-    camera.add(listener);
-    const samples = honk(listener.context.sampleRate);
-    const honkBuffer = listener.context.createBuffer(1, samples.length, listener.context.sampleRate);
-    honkBuffer.copyToChannel(samples, 0);
-    const wake = () => {
-      if (listener.context.state !== "running") listener.context.resume();
-    };
-    const ripples: { mesh: THREE.Mesh; born: number }[] = [];
-    let callButton: HTMLButtonElement | null = null;
-    let aimingCall = false;
-    let lastCall = -Infinity;
-
-    const playCall = (at: THREE.Vector3) => {
-      listener.setMasterVolume(window.__soundMuted ? 0 : window.__soundVolume / 100);
-      const sound = new THREE.PositionalAudio(listener);
-      sound.setBuffer(honkBuffer);
-      sound.setRefDistance(HEARING.refDistance);
-      sound.setRolloffFactor(HEARING.rolloffFactor);
-      sound.setMaxDistance(HEARING.maxDistance);
-      sound.setDistanceModel(HEARING.distanceModel);
-      sound.setPlaybackRate(0.9 + Math.random() * 0.2);
-      const holder = new THREE.Object3D();
-      holder.position.set(at.x, 1.2, at.z);
-      holder.add(sound);
-      scene.add(holder);
-      holder.updateMatrixWorld(true);
-      sound.onEnded = () => scene.remove(holder);
-      sound.play();
-    };
-
-    const callAt = (point: THREE.Vector3) => {
-      const own = mine();
-      if (!own || !sceneData) return;
-      const wait = Math.ceil((lastCall + CALL_COOLDOWN_MS - performance.now()) / 1000);
-      if (wait > 0) return say(`Call ready in ${wait}s`);
-      if (Math.hypot(point.x - own.group.position.x, point.z - own.group.position.z) > CALL_RANGE) return say("Too far to throw your call");
-      if (!inHotel(sceneData, point.x, point.z)) return say("Throw it inside");
-      lastCall = performance.now();
-      aimingCall = false;
-      this.pushEvent("call", { pos: [round2(point.x), 0, round2(point.z)] });
-      playCall(point);
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.8, 1, 32),
-        new THREE.MeshBasicMaterial({ color: "#f472b6", transparent: true, side: THREE.DoubleSide, depthWrite: false }),
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(point.x, 0.1, point.z);
-      scene.add(ring);
-      ripples.push({ mesh: ring, born: performance.now() });
-      say("Honk!");
-      renderPanel();
-    };
-
     const others = () => [...flamingos.values()].filter((f) => f.id !== state?.viewer_id);
 
-    const click = (e: PointerEvent) => {
-      if (!state || !world) return;
+    const gun = new THREE.Group();
+    const gunPart = (geometry: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
+      const m = add(gun, geometry, new THREE.MeshLambertMaterial({ color, flatShading: true, depthTest: false }), x, y, z);
+      m.castShadow = false;
+      m.renderOrder = 20;
+    };
+    gunPart(box(0.12, 0.13, 0.42), "#f472b6", 0, 0, 0);
+    gunPart(cyl(0.035, 0.05, 0.3, 8).rotateX(Math.PI / 2), "#fde68a", 0, 0.02, -0.34);
+    gunPart(new THREE.IcosahedronGeometry(0.075, 0), "#38bdf8", 0, 0.12, 0.06);
+    gunPart(box(0.08, 0.18, 0.1), "#9d174d", 0, -0.13, 0.1);
+    gun.scale.setScalar(0.6);
+    gun.position.set(0.3, -0.28, -0.62);
+    gun.visible = false;
+    camera.add(gun);
+    let kick = 0;
+
+    const effects: { obj: THREE.Mesh; born: number; life: number; grow: number }[] = [];
+    const effect = (obj: THREE.Mesh, life: number, grow: number) => {
+      scene.add(obj);
+      effects.push({ obj, born: performance.now(), life, grow: calm ? 0 : grow });
+    };
+    const tracer = (from: THREE.Vector3, to: THREE.Vector3) => {
+      const length = from.distanceTo(to);
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, length, 6).rotateX(Math.PI / 2).translate(0, 0, length / 2),
+        new THREE.MeshBasicMaterial({ color: "#f472b6", transparent: true }),
+      );
+      beam.position.copy(from);
+      beam.lookAt(to);
+      effect(beam, 260, 0);
+    };
+    const splat = (at: THREE.Vector3, size: number) =>
+      effect(
+        new THREE.Mesh(new THREE.IcosahedronGeometry(size, 0), new THREE.MeshBasicMaterial({ color: "#ec4899", transparent: true })).translateX(at.x).translateY(at.y).translateZ(at.z),
+        calm ? 900 : 600,
+        2.5,
+      );
+
+    let lastFire = -Infinity;
+    const fire = () => {
       const own = mine();
+      if (!state || !world || !own || performance.now() - lastFire < FIRE_MS) return;
+      lastFire = performance.now();
+      kick = 1;
+      ndc.set(0, 0);
+      raycaster.setFromCamera(ndc, camera);
+      raycaster.far = TAG_RANGE;
+      const hit = raycaster.intersectObjects([world.group, ...others().filter((f) => !tagged(f.id)).map((f) => f.group)], true)[0];
+      raycaster.far = Infinity;
+      const end = hit ? hit.point.clone() : camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(TAG_RANGE));
+      camera.updateMatrixWorld();
+      tracer(gun.localToWorld(new THREE.Vector3(0, 0.02, -0.5)), end);
+      if (hit) splat(end, 0.08);
+      const owner = hit ? ownerOf(hit.object) : null;
+      this.pushEvent("tag", { target: owner || "miss" }, (reply) => {
+        if (reply.result === "found") return;
+        if (hit) mark(end);
+        say("Missed. -3s");
+      });
+    };
 
-      if (aimingCall && canCall()) {
-        const hit = cast(e, [world.group])[0];
-        if (hit) callAt(hit.point);
-        return;
-      }
+    const aim = () => {
+      const own = mine();
+      if (!own) return;
+      own.targetYaw = look.yaw + Math.PI;
+      own.targetPitch = round2(look.pitch);
+    };
 
-      if (state.phase === "seek" && state.role === "seeker" && own) {
-        const hit = cast(e, [world.group, ...others().map((f) => f.group)])[0];
-        if (!hit) return;
-        const owner = ownerOf(hit.object);
-        if (owner === null) return;
-        if (hit.point.distanceTo(camera.position) > TAG_RANGE + 0.6) return say("Get closer");
-        const target = owner || "statue";
-        const point = hit.point;
-        this.pushEvent("tag", { target }, (reply) => {
-          if (reply.result === "found") say(`Tagged ${state?.players[reply.id ?? ""]?.name ?? ""}!`);
-          else {
-            mark(point);
-            say(owner ? "Too far" : "Just a statue. -5s");
-          }
-        });
-        return;
-      }
+    const watchButton = document.createElement("button");
+    watchButton.type = "button";
+    watchButton.className =
+      "pointer-events-auto absolute top-16 left-3 hidden cursor-pointer rounded-base border-2 border-border bg-paper px-3 py-1.5 text-sm font-bold shadow-[0_3px_0_#111827] hover:bg-pink-100";
+    watchButton.addEventListener("click", () => toggleWatch());
+    ui.appendChild(watchButton);
+    const toggleWatch = () => {
+      watching = !watching;
+      if (!watching) camera.position.set(20, 30, 26);
+      renderWatch();
+    };
+    const crosshair = document.createElement("div");
+    crosshair.className = "absolute top-1/2 left-1/2 hidden size-2 -translate-1/2 rounded-full border-2 border-white bg-pink-500";
+    ui.appendChild(crosshair);
+    const renderWatch = () => {
+      const can = !third() && state?.phase === "seek" && !!seekerFlamingo();
+      watchButton.classList.toggle("hidden", !can);
+      watchButton.textContent = watching ? "See everything (C)" : "Watch the seeker (C)";
+    };
+
+    const banner = document.createElement("div");
+    banner.className =
+      "absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 scale-90 rounded-base border-2 border-border bg-pink-400 px-5 py-3 text-2xl font-black whitespace-nowrap shadow-[0_4px_0_#111827] opacity-0 transition duration-200 motion-reduce:transition-none";
+    ui.appendChild(banner);
+    const flash = document.createElement("div");
+    flash.className = "absolute inset-0 bg-pink-500/50 opacity-0 transition-opacity duration-700 motion-reduce:transition-none";
+    ui.appendChild(flash);
+    let bannerTimer = 0;
+    const announce = (text: string, me: boolean) => {
+      banner.textContent = text;
+      banner.classList.remove("opacity-0", "scale-90");
+      window.clearTimeout(bannerTimer);
+      bannerTimer = window.setTimeout(() => banner.classList.add("opacity-0", "scale-90"), 2400);
+      if (!me) return;
+      flash.style.transitionDuration = "0ms";
+      flash.classList.remove("opacity-0");
+      requestAnimationFrame(() => {
+        flash.style.transitionDuration = "";
+        flash.classList.add("opacity-0");
+      });
+    };
+
+    const found = (s: State, v: FlamingoView) => {
+      const by = v.tagged?.by ?? "";
+      const name = s.players[v.id]?.name ?? "";
+      const me = v.id === s.viewer_id;
+      announce(me ? "You've been tagged!" : by === s.viewer_id ? `You tagged ${name}!` : `${s.players[by]?.name ?? "The seeker"} tagged ${name}!`, me);
+      const f = flamingos.get(v.id);
+      const seeker = flamingos.get(by);
+      if (!f) return;
+      const at = f.bones[1].getWorldPosition(new THREE.Vector3());
+      splat(at, 0.3);
+      if (seeker && by !== s.viewer_id) tracer(seeker.group.position.clone().setY(EYE - 0.3), at);
+      if (me) watching = false;
     };
 
     const controls = new OrbitControls(camera, canvas);
@@ -633,7 +677,7 @@ const Chameleon = {
 
     const frame = () => {
       if (!state) return;
-      const key = `${state.round}:${state.phase}:${state.role}`;
+      const key = `${state.round}:${state.phase}:${state.role}:${out()}`;
       if (key === viewKey) return;
       viewKey = key;
       if (!canPaint()) {
@@ -642,12 +686,13 @@ const Chameleon = {
       }
       const own = mine();
       controls.autoRotate = state.phase === "reveal" || state.phase === "game_ended";
-      camera.fov = firstPerson() ? 70 : 42;
-      camera.updateProjectionMatrix();
+      if (!third() && locked()) document.exitPointerLock();
+      if (!live()) watching = false;
+      renderWatch();
       if (third() && own) {
         look.yaw = own.group.rotation.y + Math.PI;
-        look.pitch = firstPerson() ? 0.05 : 0.35;
-        look.dist = 2.6;
+        look.pitch = firstPerson() ? 0.05 : 0.3;
+        look.dist = 3.5;
       } else {
         controls.target.set(0, 0, 0);
         camera.position.set(20, 30, 26);
@@ -674,7 +719,7 @@ const Chameleon = {
     const labelText = (id: string) => {
       if (!state) return null;
       const name = state.players[id]?.name ?? "";
-      if (id === state.viewer_id && live()) return firstPerson() ? null : "You";
+      if (id === state.viewer_id && live()) return third() ? null : "You";
       if (state.phase === "reveal" || state.phase === "game_ended") return name;
       if (id === state.seeker_id) return `${name} (seeker)`;
       if (tagged(id)) return `${name} tagged`;
@@ -682,7 +727,7 @@ const Chameleon = {
     };
 
     const highlighted = (id: string) => {
-      if (!state || id === state.viewer_id) return false;
+      if (!state) return false;
       if (state.phase === "reveal" || state.phase === "game_ended") return true;
       return tagged(id);
     };
@@ -700,6 +745,7 @@ const Chameleon = {
 
     this.handleEvent<State>("chameleon_state", (s) => {
       const newRound = s.round !== round || !!s.scene;
+      const before = new Set(newRound || !state ? s.flamingos.map((v) => v.id) : state.flamingos.filter((v) => v.tagged).map((v) => v.id));
       if (s.scene) {
         if (world) scene.remove(world.group);
         sceneData = s.scene;
@@ -728,7 +774,6 @@ const Chameleon = {
           f.target.set(v.pos[0], v.pos[1], v.pos[2]);
           f.targetYaw = v.yaw;
           f.targetPitch = v.pitch;
-          f.mesh.castShadow = v.shadow;
           f.setPose(v.pose);
           if (fresh || newRound) {
             f.group.position.copy(f.target);
@@ -746,20 +791,20 @@ const Chameleon = {
         f.setSkin(skin, s.versions[id]);
       }
 
+      for (const v of s.flamingos) if (v.tagged && !before.has(v.id)) found(s, v);
+
       round = s.round;
       frame();
       renderPanel();
     });
 
     this.handleEvent<Delta>("chameleon_delta", (d) => {
-      if (d.kind === "call") return playCall(new THREE.Vector3(d.pos[0], 0, d.pos[2]));
       const f = flamingos.get(d.id);
       if (!f || d.id === state?.viewer_id) return;
       if (d.kind === "move") {
         f.target.set(d.pos[0], d.pos[1], d.pos[2]);
         f.targetYaw = d.yaw;
         f.targetPitch = d.pitch;
-        f.mesh.castShadow = d.shadow;
         f.setPose(d.pose);
       } else if (d.version === f.version + 1) {
         f.applyOps(d.ops, d.clear);
@@ -814,12 +859,15 @@ const Chameleon = {
         const speed = floating() ? FLOAT : WALK;
         const center = floating() ? own.bones[1].getWorldPosition(new THREE.Vector3()) : p.clone().setY(0.9);
         const offset = center.clone().sub(p);
-        center.add(new THREE.Vector3(dx, fy * 0.8, dz).multiplyScalar(speed * dt));
-        collide(sceneData, center, floating() ? 0.13 : 0.35, floating());
+        const move = new THREE.Vector3(dx, fy * 0.8, dz).multiplyScalar(speed * dt);
+        const steps = Math.max(1, Math.ceil(move.length() / STEP));
+        move.divideScalar(steps);
+        for (let i = 0; i < steps; i++) collide(sceneData, center.add(move), floating() ? BODY : 0.35, floating());
         center.y = THREE.MathUtils.clamp(center.y, 0.12, sceneData.height - 0.12);
         p.copy(center.sub(offset));
         if (!floating()) p.y = 0;
-        if ((fx || fz) && own.targetPitch === 0 && own.pose === "stand") own.targetYaw = Math.atan2(dx, dz);
+        if (firstPerson()) aim();
+        else if ((fx || fz) && own.targetPitch === 0 && own.pose === "stand") own.targetYaw = Math.atan2(dx, dz);
         if (performance.now() - lastMove > 100) sendMove(true);
       } else if (wasMoving) {
         sendMove(false);
@@ -842,10 +890,22 @@ const Chameleon = {
         let d = f.targetYaw - f.group.rotation.y;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         f.group.rotation.y += d * (f === own ? 1 - Math.exp(-dt * 14) : k);
-        f.group.rotation.x += (f.targetPitch - f.group.rotation.x) * (f === own ? 1 - Math.exp(-dt * 14) : k);
+        const pitch = f.id === state?.seeker_id ? 0 : f.targetPitch;
+        f.group.rotation.x += (pitch - f.group.rotation.x) * (f === own ? 1 - Math.exp(-dt * 14) : k);
       }
 
-      if (own) own.group.visible = !firstPerson();
+      const watched = watchingSeeker() ? seekerFlamingo() : null;
+      for (const f of flamingos.values()) f.group.visible = !(f === own && firstPerson()) && f !== watched;
+      const fov = firstPerson() || watched ? 75 : third() ? 62 : 42;
+      if (camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      gun.visible = firstPerson();
+      crosshair.classList.toggle("hidden", !firstPerson());
+      kick = Math.max(0, kick - dt * 6);
+      gun.position.z = -0.62 + kick * 0.08;
+      gun.rotation.x = kick * 0.3;
 
       if (firstPerson() && own) {
         walk(own, dt);
@@ -857,6 +917,12 @@ const Chameleon = {
         );
         camera.position.copy(eye);
         camera.lookAt(eye.sub(dir));
+      } else if (watched) {
+        const eye = watched.group.position.clone().setY(EYE);
+        const yaw = watched.group.rotation.y - Math.PI;
+        const pitch = watched.targetPitch;
+        camera.position.copy(eye);
+        camera.lookAt(eye.sub(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))));
       } else if (third() && own) {
         walk(own, dt);
         const target = own.bones[1].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, paintMode ? 0.1 : 0.25, 0));
@@ -885,12 +951,6 @@ const Chameleon = {
       if (own && brushCursor.visible) {
         brushCursor.lookAt(camera.position);
         brushCursor.scale.setScalar(size * own.group.scale.x);
-      }
-
-      if (callButton) {
-        const wait = Math.ceil((lastCall + CALL_COOLDOWN_MS - performance.now()) / 1000);
-        const text = wait > 0 ? `Call ready in ${wait}s` : aimingCall ? "Click where to honk" : "Honk to lure (H)";
-        if (callButton.textContent !== text) callButton.textContent = text;
       }
 
       for (const f of flamingos.values()) {
@@ -923,15 +983,15 @@ const Chameleon = {
       }
 
       const now = performance.now();
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const r = ripples[i];
-        const age = (now - r.born) / 1200;
+      for (let i = effects.length - 1; i >= 0; i--) {
+        const fx = effects[i];
+        const age = (now - fx.born) / fx.life;
         if (age >= 1) {
-          scene.remove(r.mesh);
-          ripples.splice(i, 1);
+          scene.remove(fx.obj);
+          effects.splice(i, 1);
         } else {
-          r.mesh.scale.setScalar(0.4 + age * 3);
-          (r.mesh.material as THREE.MeshBasicMaterial).opacity = 1 - age;
+          fx.obj.scale.setScalar(1 + age * fx.grow);
+          (fx.obj.material as THREE.MeshBasicMaterial).opacity = 1 - age;
         }
       }
       for (let i = marks.length - 1; i >= 0; i--) {

@@ -179,7 +179,25 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
     {"dtable", [15.5, 0, -9.5], 0, [1.6, 0.78, 1.0], [@wood]},
     {"chair", [15.5, 0, -8.5], @pi, [0.5, 0.9, 0.5], [@wood, @pink]},
     {"chair", [15.5, 0, -10.5], 0, [0.5, 0.9, 0.5], [@wood, @pink]},
-    {"pendant", [12.0, 2.75, -9.0], 0, [0.6, 0.65, 0.6], [@gold, "#fde68a"]}
+    {"pendant", [12.0, 2.75, -9.0], 0, [0.6, 0.65, 0.6], [@gold, "#fde68a"]},
+    {"statue", [5.5, 0, 6.0], -2.2, [0.4, 0.9, 0.4], [@pink]},
+    {"statue", [-5.5, 0, 6.5], 2.0, [0.4, 0.9, 0.4], [@gold]},
+    {"suitcase", [5.0, 0, 1.2], 0.3, [0.8, 0.55, 0.35], [@pink, @gold]},
+    {"suitcase", [5.1, 0.55, 1.3], -0.2, [0.8, 0.55, 0.35], [@teal, @gold]},
+    {"statue", [-8.2, 0, 9.5], 1.2, [0.4, 0.9, 0.4], [@teal]},
+    {"plant", [-17.3, 0, 0.8], 0, [0.9, 1.9, 0.9], [@gold | @leaf]},
+    {"statue", [-15.5, 0, -3.6], 0.5, [0.4, 0.9, 0.4], [@white]},
+    {"statue", [15.5, 0, -3.6], -0.5, [0.4, 0.9, 0.4], [@gold]},
+    {"fern", [-6.0, 0, -3.6], 0, [0.7, 1.0, 0.7], [@gold | @leaf]},
+    {"statue", [-14.5, 0, -8.5], 0.8, [0.4, 0.9, 0.4], [@pink]},
+    {"basket", [-15.5, 0, -13.4], 0, [0.55, 0.6, 0.55], ["#d6c29a"]},
+    {"fern", [-4.5, 0, -6.5], 0, [0.7, 1.0, 0.7], [@white | @leaf]},
+    {"statue", [2.0, 0, -6.0], -1.0, [0.4, 0.9, 0.4], [@white]},
+    {"statue", [8.0, 0, -6.0], 2.4, [0.4, 0.9, 0.4], [@pink]},
+    {"sack", [17.3, 0, -7.5], -0.3, [0.6, 0.8, 0.5], ["#e7d7b1"]},
+    {"crate", [15.8, 0, -13.3], 0.2, [0.9, 0.9, 0.9], ["#c08443", "#8a5a2b"]},
+    {"towels", [8.0, 0, 3.0], 0, [0.9, 0.9, 0.5], [@white, @pink, @teal]},
+    {"statue", [10.0, 0, 2.0], 0.6, [0.4, 0.9, 0.4], [@teal]}
   ]
   @spots [
     %{pos: [-17.5, 2.2, -6.8], yaw: 1.57, pose: "tuck", pattern: [@wood, @dark]},
@@ -203,7 +221,11 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
     %{pos: [2.4, 0.42, 8.05], yaw: 0.0, pose: "tuck", pattern: ["#db2777", "#9d174d"]},
     %{pos: [-6.5, 2.2, 1.0], yaw: 1.57, pose: "tuck", pattern: [@dark, @gold]},
     %{pos: [12.6, 1.1, 13.5], yaw: 3.14, pose: "tuck", pattern: @leaf},
-    %{pos: [-17.3, 0.0, 4.4], yaw: 1.57, pose: "tuck", pattern: ["#6e4a2a", @dark]}
+    %{pos: [-17.3, 0.0, 4.4], yaw: 1.57, pose: "tuck", pattern: ["#6e4a2a", @dark]},
+    %{pos: [5.4, 0.0, 4.9], yaw: -2.0, pose: "stand", pattern: [@pink, @pink]},
+    %{pos: [-15.0, 0.0, -8.0], yaw: 0.6, pose: "perch", pattern: [@pink, @pink]},
+    %{pos: [2.8, 0.0, -6.4], yaw: -0.8, pose: "stand", pattern: [@white, @white]},
+    %{pos: [10.8, 0.0, 2.3], yaw: 0.4, pose: "perch", pattern: [@teal, @teal]}
   ]
 
   @starts [

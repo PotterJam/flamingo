@@ -499,7 +499,6 @@ export class Flamingo {
       material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     }
     this.mesh = new THREE.SkinnedMesh(geometry, material);
-    this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.boundingSphere = new THREE.Sphere(v(0, 1.1, 0.1), 1.6);

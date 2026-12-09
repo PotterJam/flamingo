@@ -596,4 +596,3 @@ export const collide = (data: HotelData, center: THREE.Vector3, radius: number, 
   return center;
 };
 
-export const inHotel = (data: HotelData, x: number, z: number) => Math.abs(x) <= data.bounds[0] && Math.abs(z) <= data.bounds[1];
