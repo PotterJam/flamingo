@@ -422,6 +422,7 @@ defmodule FlamingoWeb.ScribbleLive do
         {{entrant, top}, top}
       end)
       |> elem(0)
+      |> Map.new(fn {entrant, top} -> {entrant.key, top} end)
 
     assigns =
       assign(assigns,
@@ -455,9 +456,8 @@ defmodule FlamingoWeb.ScribbleLive do
                 "C #{xa + h / 3},#{ya + ma * h / 3} #{xb - h / 3},#{yb - mb * h / 3} #{xb},#{yb}"
               end)
 
-            Map.put(entrant, :path, "M #{x0},#{y0} #{curve}")
+            Map.merge(entrant, %{path: "M #{x0},#{y0} #{curve}", label_top: labels[entrant.key]})
           end),
-        labels: labels,
         zero: if(low < 0, do: y.(0)),
         y_ticks: Enum.map(low..high//step, &{&1, y.(&1)}),
         x_ticks: Enum.map(1..steps, &{&1, &1 / steps * 100, rem(&1, ceil(steps / 10)) == 0}),
@@ -480,47 +480,71 @@ defmodule FlamingoWeb.ScribbleLive do
           </li>
         </ol>
         <div class="min-w-0 flex-1">
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            class="score-chart block h-48 w-full overflow-visible border-b-2 border-l-2 border-border"
-            aria-hidden="true"
-          >
-            <line
+          <div class="score-chart relative h-48 border-b-2 border-l-2 border-border">
+            <svg
               :if={@zero}
-              x1="0"
-              x2="100"
-              y1={@zero}
-              y2={@zero}
-              stroke="#9ca3af"
-              stroke-dasharray="4 4"
-              vector-effect="non-scaling-stroke"
-            />
-            <g
-              :for={entrant <- @entrants}
-              id={"score-chart-line-#{entrant.key}"}
-              class="score-chart-line"
-              style={"--line: #{entrant.color}"}
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              class="absolute inset-0 h-full w-full overflow-visible"
+              aria-hidden="true"
             >
-              <path
-                d={entrant.path}
-                fill="none"
-                stroke="transparent"
-                stroke-width="16"
-                pointer-events="stroke"
+              <line
+                x1="0"
+                x2="100"
+                y1={@zero}
+                y2={@zero}
+                stroke="#9ca3af"
+                stroke-dasharray="4 4"
                 vector-effect="non-scaling-stroke"
               />
-              <path
-                d={entrant.path}
-                fill="none"
-                stroke="var(--line)"
-                stroke-width="3"
-                stroke-linecap="round"
-                pointer-events="none"
-                vector-effect="non-scaling-stroke"
-              />
-            </g>
-          </svg>
+            </svg>
+            <ol class="pointer-events-none absolute inset-0">
+              <li
+                :for={entrant <- @entrants}
+                id={"score-chart-line-#{entrant.key}"}
+                class="score-chart-line absolute inset-0"
+                style={"--line: #{entrant.color}"}
+              >
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  class="absolute inset-0 h-full w-full overflow-visible"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={entrant.path}
+                    fill="none"
+                    stroke="transparent"
+                    stroke-width="16"
+                    pointer-events="stroke"
+                    vector-effect="non-scaling-stroke"
+                  />
+                  <path
+                    d={entrant.path}
+                    fill="none"
+                    stroke="var(--line)"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    pointer-events="none"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <span
+                  id={"score-chart-label-#{entrant.key}"}
+                  class="pointer-events-auto absolute left-full ml-2 flex -translate-y-1/2 items-end -space-x-2"
+                  style={"top: #{entrant.label_top}%"}
+                  title={"#{entrant.name}: #{List.last(entrant.scores)}"}
+                >
+                  <.flamingo_avatar
+                    :for={avatar <- entrant.avatars}
+                    avatar={avatar}
+                    class="h-6 w-6"
+                    label={entrant.name}
+                  />
+                </span>
+              </li>
+            </ol>
+          </div>
           <ol id="score-chart-x-axis" class="relative h-6 text-xs text-gray-600">
             <li
               :for={{turn, left, labelled?} <- @x_ticks}
@@ -534,22 +558,7 @@ defmodule FlamingoWeb.ScribbleLive do
           </ol>
           <p id="score-chart-unit" class="text-center text-xs text-gray-600">{@unit}</p>
         </div>
-        <ol class={["relative ml-2 h-48 shrink-0", if(@teams == %{}, do: "w-6", else: "w-14")]}>
-          <li
-            :for={{entrant, top} <- @labels}
-            id={"score-chart-label-#{entrant.key}"}
-            class="absolute left-0 flex -translate-y-1/2 items-end -space-x-2"
-            style={"top: #{top}%"}
-            title={"#{entrant.name}: #{List.last(entrant.scores)}"}
-          >
-            <.flamingo_avatar
-              :for={avatar <- entrant.avatars}
-              avatar={avatar}
-              class="h-6 w-6"
-              label={entrant.name}
-            />
-          </li>
-        </ol>
+        <span class={["ml-2 shrink-0", if(@teams == %{}, do: "w-6", else: "w-14")]}></span>
       </div>
     </section>
     """
