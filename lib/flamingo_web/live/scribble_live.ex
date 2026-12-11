@@ -48,6 +48,7 @@ defmodule FlamingoWeb.ScribbleLive do
        can_guess?: false,
        word_choices: nil,
        word_list_label: nil,
+       turn_start_time: nil,
        turn_end_time: nil,
        word: nil,
        show_word: false,
@@ -782,6 +783,7 @@ defmodule FlamingoWeb.ScribbleLive do
               word={@word}
               show_word={@show_word or MapSet.member?(@correct_guesses, @player_id)}
               revealed_indices={@revealed_indices}
+              turn_start_time={@turn_start_time}
               turn_end_time={@turn_end_time}
               show_timer={@phase == :playing}
             />
@@ -1298,6 +1300,7 @@ defmodule FlamingoWeb.ScribbleLive do
                 if id == snapshot.word_list, do: label
               end)
           ),
+        turn_start_time: snapshot.turn_start_time,
         turn_end_time: snapshot.turn_end_time,
         word: snapshot.word,
         show_word: snapshot.word_visible?,
@@ -1313,7 +1316,10 @@ defmodule FlamingoWeb.ScribbleLive do
     socket =
       if snapshot.turn_end_time && snapshot.phase in [:word_choice, :playing, :turn_reveal] &&
            (initial? || old_phase != snapshot.phase || old_turn_end_time != snapshot.turn_end_time) do
-        push_event(socket, "set_timer", %{end_time: DateTime.to_iso8601(snapshot.turn_end_time)})
+        push_event(socket, "set_timer", %{
+          start_time: DateTime.to_iso8601(snapshot.turn_start_time),
+          end_time: DateTime.to_iso8601(snapshot.turn_end_time)
+        })
       else
         socket
       end

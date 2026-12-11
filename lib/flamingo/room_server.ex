@@ -14,6 +14,7 @@ defmodule Flamingo.RoomServer do
     :saved_lobby,
     :phase_timer,
     :hint_timer,
+    :turn_start_time,
     :turn_end_time,
     :idle_timer,
     # The saved lobby a running game will be recorded against, fixed when it starts.
@@ -727,7 +728,7 @@ defmodule Flamingo.RoomServer do
     state = Map.put(state, field, %{key: key, generation: generation, ref: ref})
 
     if slot == :phase,
-      do: %{state | turn_end_time: DateTime.add(now, delay, :millisecond)},
+      do: %{state | turn_start_time: now, turn_end_time: DateTime.add(now, delay, :millisecond)},
       else: state
   end
 
@@ -740,7 +741,10 @@ defmodule Flamingo.RoomServer do
   defp cancel_slot(state, field) do
     if timer = Map.get(state, field), do: Process.cancel_timer(timer.ref)
     state = Map.put(state, field, nil)
-    if field == :phase_timer, do: %{state | turn_end_time: nil}, else: state
+
+    if field == :phase_timer,
+      do: %{state | turn_start_time: nil, turn_end_time: nil},
+      else: state
   end
 
   defp player_id(state, pid) do
@@ -761,6 +765,7 @@ defmodule Flamingo.RoomServer do
       saved_lobby: state.saved_lobby,
       mode_vote: mode_vote_view(state.mode_vote, id),
       viewer_id: id,
+      turn_start_time: nil,
       turn_end_time: nil
     })
   end
@@ -768,7 +773,11 @@ defmodule Flamingo.RoomServer do
   defp snapshot_for(state, id),
     do:
       state.game_module.view(state.game, id, Members.snapshot(state.members))
-      |> Map.merge(%{game_mode: state.game_mode, turn_end_time: state.turn_end_time})
+      |> Map.merge(%{
+        game_mode: state.game_mode,
+        turn_start_time: state.turn_start_time,
+        turn_end_time: state.turn_end_time
+      })
 
   defp mode_vote_view(nil, _id), do: nil
 

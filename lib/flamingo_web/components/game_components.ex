@@ -385,6 +385,7 @@ defmodule FlamingoWeb.GameComponents do
   attr :word, :string, default: nil
   attr :show_word, :boolean, default: false
   attr :revealed_indices, :list, default: []
+  attr :turn_start_time, :any, default: nil
   attr :turn_end_time, :any, default: nil
   attr :show_timer, :boolean, default: false
 
@@ -454,11 +455,10 @@ defmodule FlamingoWeb.GameComponents do
         </div>
       </div>
       <%= if @show_timer do %>
-        <.starburst_timer
-          position_class="absolute -top-4 -right-20 rotate-12"
-          size_class="h-24 w-24"
-          text_class="text-2xl"
-          timer_id="turn-timer"
+        <.sleigh_timer
+          id="turn-timer"
+          class="absolute bottom-full left-1/2 mb-2 w-[36rem] -translate-x-1/2"
+          start_time={@turn_start_time && DateTime.to_iso8601(@turn_start_time)}
           end_time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
         />
       <% end %>
@@ -686,6 +686,36 @@ defmodule FlamingoWeb.GameComponents do
         >
         </span>
       </div>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :start_time, :string, default: nil
+  attr :end_time, :string, default: nil
+  attr :class, :any, default: nil
+
+  def sleigh_timer(assigns) do
+    ~H"""
+    <div class={["flex items-end gap-2", @class]}>
+      <div
+        id={@id}
+        phx-hook="SleighTimer"
+        phx-update="ignore"
+        data-start-time={@start_time}
+        data-end-time={@end_time}
+        class="relative h-11 min-w-0 flex-1 border-b-2 border-dashed border-border"
+      >
+        <img src="/images/sleigh.svg" alt="" class="absolute bottom-0.5 left-0 h-10 max-w-none" />
+      </div>
+      <span
+        id={"#{@id}-seconds"}
+        phx-hook="CountdownTimer"
+        phx-update="ignore"
+        data-end-time={@end_time}
+        class="w-10 text-right font-hero text-2xl leading-none font-black tabular-nums"
+      >
+      </span>
     </div>
     """
   end
