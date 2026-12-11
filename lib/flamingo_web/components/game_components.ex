@@ -1080,4 +1080,203 @@ defmodule FlamingoWeb.GameComponents do
     </div>
     """
   end
+
+  attr :score_history, :list, required: true
+  attr :final_players, :map, required: true
+  attr :final_player_order, :list, required: true
+  attr :teams, :map, required: true
+
+  def score_chart(assigns) do
+    frames = [%{} | assigns.score_history]
+    steps = length(assigns.score_history)
+
+    entrants =
+      if assigns.teams == %{} do
+        Enum.map(assigns.final_player_order, &%{key: &1, name: assigns.final_players[&1].name})
+      else
+        assigns.teams
+        |> Map.values()
+        |> Enum.uniq()
+        |> Enum.sort()
+        |> Enum.map(&%{key: &1, name: "Team #{&1}"})
+      end
+      |> Enum.map(fn entrant ->
+        members =
+          if assigns.teams == %{},
+            do: [entrant.key],
+            else: Enum.filter(assigns.final_player_order, &(assigns.teams[&1] == entrant.key))
+
+        avatars = Enum.map(members, &Map.get(assigns.final_players[&1], :avatar, %{}))
+
+        Map.merge(entrant, %{
+          avatars: avatars,
+          color: Avatar.color(Avatar.normalize(hd(avatars))["body_color"]),
+          scores: Enum.map(frames, &Map.get(&1, entrant.key, 0))
+        })
+      end)
+
+    all = Enum.flat_map(entrants, & &1.scores)
+    span = max(Enum.max(all), 1) - min(0, Enum.min(all))
+    magnitude = Integer.pow(10, max(0, trunc(:math.log10(span / 4))))
+    step = Enum.find([1, 2, 5, 10], &(&1 * magnitude * 4 >= span)) * magnitude
+    low = Integer.floor_div(min(0, Enum.min(all)), step) * step
+    high = -Integer.floor_div(-max(Enum.max(all), 1), step) * step
+    y = fn score -> (high - score) / (high - low) * 100 end
+    gap = 100 / max(length(entrants), 8)
+
+    labels =
+      entrants
+      |> Enum.sort_by(&(-List.last(&1.scores)))
+      |> Enum.map_reduce(-gap, fn entrant, previous ->
+        top = max(y.(List.last(entrant.scores)), previous + gap)
+        {{entrant, top}, top}
+      end)
+      |> elem(0)
+      |> Enum.reverse()
+      |> Enum.map_reduce(100 + gap, fn {entrant, top}, below ->
+        top = min(top, below - gap)
+        {{entrant, top}, top}
+      end)
+      |> elem(0)
+      |> Map.new(fn {entrant, top} -> {entrant.key, top} end)
+
+    assigns =
+      assign(assigns,
+        entrants:
+          Enum.map(entrants, fn entrant ->
+            points =
+              entrant.scores
+              |> Enum.with_index()
+              |> Enum.map(fn {score, index} -> {index / steps * 100, y.(score)} end)
+
+            h = 100 / steps
+
+            slopes =
+              Enum.map(Enum.chunk_every(points, 2, 1, :discard), fn [{_, a}, {_, b}] ->
+                (b - a) / h
+              end)
+
+            tangents =
+              [hd(slopes)] ++
+                Enum.map(Enum.chunk_every(slopes, 2, 1, :discard), fn [a, b] ->
+                  if a * b > 0, do: 2 * a * b / (a + b), else: 0
+                end) ++ [List.last(slopes)]
+
+            [{x0, y0} | _] = points
+
+            curve =
+              points
+              |> Enum.zip(tangents)
+              |> Enum.chunk_every(2, 1, :discard)
+              |> Enum.map_join(" ", fn [{{xa, ya}, ma}, {{xb, yb}, mb}] ->
+                "C #{xa + h / 3},#{ya + ma * h / 3} #{xb - h / 3},#{yb - mb * h / 3} #{xb},#{yb}"
+              end)
+
+            Map.merge(entrant, %{path: "M #{x0},#{y0} #{curve}", label_top: labels[entrant.key]})
+          end),
+        zero: if(low < 0, do: y.(0)),
+        y_ticks: Enum.map(low..high//step, &{&1, y.(&1)}),
+        x_ticks: Enum.map(1..steps, &{&1, &1 / steps * 100, rem(&1, ceil(steps / 10)) == 0}),
+        unit: if(assigns.teams == %{}, do: "Turn", else: "Round")
+      )
+
+    ~H"""
+    <section id="score-chart" class="px-3" aria-label="Scores over time">
+      <div class="flex">
+        <span class="h-48 shrink-0 rotate-180 text-center text-xs text-gray-600 [writing-mode:vertical-rl]">
+          Score
+        </span>
+        <ol id="score-chart-y-axis" class="relative h-48 w-10 shrink-0 text-xs text-gray-600">
+          <li
+            :for={{score, top} <- @y_ticks}
+            class="absolute right-0 flex -translate-y-1/2 items-center gap-1 tabular-nums"
+            style={"top: #{top}%"}
+          >
+            {score}<span class="h-0.5 w-1.5 bg-border"></span>
+          </li>
+        </ol>
+        <div class="min-w-0 flex-1">
+          <div class="score-chart relative h-48 border-b-2 border-l-2 border-border">
+            <svg
+              :if={@zero}
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              class="absolute inset-0 h-full w-full overflow-visible"
+              aria-hidden="true"
+            >
+              <line
+                x1="0"
+                x2="100"
+                y1={@zero}
+                y2={@zero}
+                stroke="#9ca3af"
+                stroke-dasharray="4 4"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+            <ol class="pointer-events-none absolute inset-0">
+              <li
+                :for={entrant <- @entrants}
+                id={"score-chart-line-#{entrant.key}"}
+                class="score-chart-line absolute inset-0"
+                style={"--line: #{entrant.color}"}
+              >
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  class="absolute inset-0 h-full w-full overflow-visible"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={entrant.path}
+                    fill="none"
+                    stroke="transparent"
+                    stroke-width="16"
+                    pointer-events="stroke"
+                    vector-effect="non-scaling-stroke"
+                  />
+                  <path
+                    d={entrant.path}
+                    fill="none"
+                    stroke="var(--line)"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    pointer-events="none"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <span
+                  id={"score-chart-label-#{entrant.key}"}
+                  class="pointer-events-auto absolute left-full ml-2 flex -translate-y-1/2 items-end -space-x-2"
+                  style={"top: #{entrant.label_top}%"}
+                  title={"#{entrant.name}: #{List.last(entrant.scores)}"}
+                >
+                  <.flamingo_avatar
+                    :for={avatar <- entrant.avatars}
+                    avatar={avatar}
+                    class="h-6 w-6"
+                    label={entrant.name}
+                  />
+                </span>
+              </li>
+            </ol>
+          </div>
+          <ol id="score-chart-x-axis" class="relative h-6 text-xs text-gray-600">
+            <li
+              :for={{turn, left, labelled?} <- @x_ticks}
+              id={"score-chart-tick-#{turn}"}
+              class="absolute top-0 flex -translate-x-1/2 flex-col items-center tabular-nums"
+              style={"left: #{left}%"}
+            >
+              <span class="h-1.5 w-0.5 bg-border"></span>
+              <span :if={labelled?}>{turn}</span>
+            </li>
+          </ol>
+          <p id="score-chart-unit" class="text-center text-xs text-gray-600">{@unit}</p>
+        </div>
+        <span class={["ml-2 shrink-0", if(@teams == %{}, do: "w-6", else: "w-14")]}></span>
+      </div>
+    </section>
+    """
+  end
 end

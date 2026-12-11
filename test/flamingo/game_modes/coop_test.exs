@@ -130,13 +130,18 @@ defmodule Flamingo.GameModes.CoopTest do
       history = Coop.history(result)
       assert history.completed?
 
-      assert Enum.sort(Enum.map(history.players, &{&1.seat_id, &1.team, &1.score, &1.placement})) ==
+      assert Enum.sort(
+               Enum.map(
+                 history.players,
+                 &{&1.seat_id, &1.team, &1.score, &1.placement, &1.score_history}
+               )
+             ) ==
                [
-                 {"1", 1, 190, 2},
-                 {"2", 1, 190, 2},
-                 {"3", 2, 400, 1},
-                 {"4", 2, 400, 1},
-                 {"5", 2, 400, 1}
+                 {"1", 1, 190, 2, [190]},
+                 {"2", 1, 190, 2, [190]},
+                 {"3", 2, 400, 1, [400]},
+                 {"4", 2, 400, 1, [400]},
+                 {"5", 2, 400, 1, [400]}
                ]
     end
   end

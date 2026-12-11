@@ -103,9 +103,26 @@ defmodule FlamingoWeb.GameResultLive do
           player && player.id
       end
 
+    placed = Enum.reject(game.players, &is_nil(&1.placement))
+    chart_key = if game.mode == :coop, do: & &1.team, else: & &1.id
+
+    score_history =
+      if placed != [] and Enum.all?(placed, & &1.score_history) do
+        placed
+        |> Enum.map(fn player -> Enum.map(player.score_history, &{chart_key.(player), &1}) end)
+        |> Enum.zip_with(&Map.new/1)
+      else
+        []
+      end
+
     assign(socket,
       saved_lobby: saved_lobby,
       game: game,
+      score_history: score_history,
+      chart_players:
+        Map.new(placed, &{&1.id, %{name: &1.name, avatar: (&1.user && &1.user.avatar) || %{}}}),
+      chart_player_order: Enum.map(placed, & &1.id),
+      chart_teams: if(game.mode == :coop, do: Map.new(placed, &{&1.id, &1.team}), else: %{}),
       mode_mod: GameModes.get(game.mode),
       players_by_id: players_by_id,
       votes_by_player: votes_by_player,
@@ -277,6 +294,13 @@ defmodule FlamingoWeb.GameResultLive do
                   players={@game.players}
                   votes_by_player={@votes_by_player}
                   selected_player_id={@selected_key}
+                />
+                <.score_chart
+                  :if={@score_history != []}
+                  score_history={@score_history}
+                  final_players={@chart_players}
+                  final_player_order={@chart_player_order}
+                  teams={@chart_teams}
                 />
               </div>
 

@@ -11,6 +11,7 @@ defmodule Flamingo.GameHistory.GameResultPlayer do
     field :placement, :integer
     field :score, :integer
     field :team, :integer
+    field :score_history, {:array, :integer}
     belongs_to :game_result, Flamingo.GameHistory.GameResult
     belongs_to :user, Flamingo.Accounts.User
   end

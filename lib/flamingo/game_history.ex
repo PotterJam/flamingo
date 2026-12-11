@@ -38,7 +38,8 @@ defmodule Flamingo.GameHistory do
   `saved_lobby` name, game `mode` id, `started_at`, `finished_at`, and `seats`
   (name and account of everyone who held a seat during the game, by seat id).
 
-  A mode's history holds `players` (seat id, placement, score, team), its own
+  A mode's history holds `players` (seat id, placement, score, team, and
+  `score_history`, their running score after each turn or round), its own
   `details` row such as a `ScribbleResult`, and any `drawings`.
   """
   def record(record) do
@@ -76,7 +77,8 @@ defmodule Flamingo.GameHistory do
             name: seat.name,
             placement: player.placement,
             score: player.score,
-            team: player.team
+            team: player.team,
+            score_history: player.score_history
           })
 
         {player.seat_id, row}

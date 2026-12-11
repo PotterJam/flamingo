@@ -147,10 +147,12 @@ defmodule Flamingo.GameHistoryTest do
 
     # Each guessed once and drew once with one correct guess, so they tie for
     # the win. Cara left mid-game: she stays in the game unranked.
-    assert %{user_id: user_id, placement: 1, score: 500} = players["Alice"]
+    assert %{user_id: user_id, placement: 1, score: 500, score_history: [100, 500]} =
+             players["Alice"]
+
     assert user_id == user.id
-    assert %{user_id: nil, placement: 1, score: 500} = players["Bob"]
-    assert %{user_id: nil, placement: nil, score: 0} = players["Cara"]
+    assert %{user_id: nil, placement: 1, score: 500, score_history: [400, 500]} = players["Bob"]
+    assert %{user_id: nil, placement: nil, score: 0, score_history: nil} = players["Cara"]
 
     drawings =
       Repo.all(from d in ScribbleDrawing, where: d.game_result_id == ^game.id, order_by: d.turn)

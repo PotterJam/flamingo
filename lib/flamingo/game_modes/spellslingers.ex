@@ -906,7 +906,8 @@ defmodule Flamingo.GameModes.Spellslingers do
             seat_id: row.id,
             score: row.damage,
             placement: if(row.id not in result.forfeited, do: row.place + offset),
-            team: nil
+            team: nil,
+            score_history: nil
           }
         end),
       drawings: []

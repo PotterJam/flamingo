@@ -50,7 +50,8 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
             name: p.name,
             placement: p[:placement],
             score: p[:score],
-            team: p[:team]
+            team: p[:team],
+            score_history: p[:score_history]
           })
 
         {p.key, row}
@@ -138,6 +139,9 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
     history |> element("#filter-mode-spellslingers") |> render_click()
     refute has_element?(history, "#history-game-#{classic.id}")
     assert has_element?(history, "#history-game-#{spells.id}")
+
+    {:ok, classic_view, _} = live(conn, ~p"/saved-lobby/#{lobby.name}/history/#{classic.id}")
+    refute has_element?(classic_view, "#score-chart")
   end
 
   test "past Classic game shows account avatars only for signed-in players, badges guests/leavers, and hides forgotten names in share links",
@@ -152,9 +156,30 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
         mode: :classic,
         round_count: 2,
         players: [
-          %{key: :sam, user_id: sam.id, name: "Sam", placement: 1, score: 1200},
-          %{key: :guest, user_id: nil, name: "Tom", placement: 2, score: 640},
-          %{key: :deleted, user_id: deleted.id, name: "SecretName", placement: 3, score: 420},
+          %{
+            key: :sam,
+            user_id: sam.id,
+            name: "Sam",
+            placement: 1,
+            score: 1200,
+            score_history: [0, 400, 800, 1200]
+          },
+          %{
+            key: :guest,
+            user_id: nil,
+            name: "Tom",
+            placement: 2,
+            score: 640,
+            score_history: [300, 300, 640, 640]
+          },
+          %{
+            key: :deleted,
+            user_id: deleted.id,
+            name: "SecretName",
+            placement: 3,
+            score: 420,
+            score_history: [420, 420, 420, 420]
+          },
           %{key: :leaver, user_id: nil, name: "Leo", placement: nil, score: 100}
         ],
         drawings: [
@@ -178,6 +203,19 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
     assert has_element?(view, "#game-player-row-#{players.deleted.id}", "Former player")
     refute has_element?(view, "#game-player-row-#{players.deleted.id}", "Guest")
     assert has_element?(view, "#game-player-row-#{players.leaver.id}", "Left early")
+
+    assert has_element?(view, "#score-chart-label-#{players.sam.id}[title='Sam: 1200']")
+    assert has_element?(view, "#score-chart-label-#{players.guest.id}[title='Tom: 640']")
+
+    assert has_element?(
+             view,
+             "#score-chart-label-#{players.deleted.id}[title='Former player: 420']"
+           )
+
+    refute has_element?(view, "#score-chart-line-#{players.leaver.id}")
+    assert has_element?(view, "#score-chart-unit", "Turn")
+    assert has_element?(view, "#score-chart-tick-4")
+    refute has_element?(view, "#score-chart-tick-5")
 
     # Defaults to winner's drawings; selecting Former player switches drawings and strips old name from share link
     assert has_element?(view, "#game-drawings-heading", "cat")
@@ -211,8 +249,24 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
         mode: :coop,
         round_count: 2,
         players: [
-          %{key: :sam, user_id: sam.id, name: "Sam", placement: 1, score: 800, team: 1},
-          %{key: :priya, user_id: priya.id, name: "Priya", placement: 2, score: 500, team: 2}
+          %{
+            key: :sam,
+            user_id: sam.id,
+            name: "Sam",
+            placement: 1,
+            score: 800,
+            team: 1,
+            score_history: [300, 800]
+          },
+          %{
+            key: :priya,
+            user_id: priya.id,
+            name: "Priya",
+            placement: 2,
+            score: 500,
+            team: 2,
+            score_history: [400, 500]
+          }
         ],
         drawings: [
           %{drawer: :sam, round: 1, word: "rocket"},
@@ -223,6 +277,9 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
     {:ok, teams_view, _} = live(conn, ~p"/saved-lobby/#{lobby.name}/history/#{teams_game.id}")
     assert has_element?(teams_view, "#game-team-row-1", "Team 1")
     assert has_element?(teams_view, "#game-drawings-heading", "rocket")
+    assert has_element?(teams_view, "#score-chart-label-1[title='Team 1: 800']")
+    assert has_element?(teams_view, "#score-chart-label-2[title='Team 2: 500']")
+    assert has_element?(teams_view, "#score-chart-unit", "Round")
 
     teams_view |> element("#game-team-row-2 button") |> render_click()
     assert has_element?(teams_view, "#game-drawings-heading", "pizza")

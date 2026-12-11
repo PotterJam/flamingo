@@ -557,12 +557,24 @@ defmodule Flamingo.GameModes.Coop do
 
     present =
       for id <- result.player_order, team = result.teams[id] do
-        %{seat_id: id, score: result.team_scores[team], placement: placements[team], team: team}
+        %{
+          seat_id: id,
+          score: result.team_scores[team],
+          placement: placements[team],
+          team: team,
+          score_history: Enum.map(result.score_history, &Map.get(&1, team, 0))
+        }
       end
 
     departed =
       for {id, team} <- result.departed_teams do
-        %{seat_id: id, score: result.team_scores[team], placement: nil, team: team}
+        %{
+          seat_id: id,
+          score: result.team_scores[team],
+          placement: nil,
+          team: team,
+          score_history: nil
+        }
       end
 
     %{

@@ -580,12 +580,18 @@ defmodule Flamingo.GameModes.Scribble do
 
     present =
       Enum.map(result.player_order, fn id ->
-        %{seat_id: id, score: scores[id], placement: placements[id], team: nil}
+        %{
+          seat_id: id,
+          score: scores[id],
+          placement: placements[id],
+          team: nil,
+          score_history: Enum.map(result.score_history, &Map.get(&1, id, 0))
+        }
       end)
 
     departed =
       Enum.map(result.departed_scores, fn {id, score} ->
-        %{seat_id: id, score: score, placement: nil, team: nil}
+        %{seat_id: id, score: score, placement: nil, team: nil, score_history: nil}
       end)
 
     %{
