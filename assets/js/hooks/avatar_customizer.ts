@@ -39,6 +39,45 @@ const inputValue = (root: HTMLElement, id: string) => {
 const animalCount = (root: HTMLElement) =>
   root.querySelectorAll("template[data-avatar-template]").length;
 
+const drawingAnchor = (strokes: Stroke[], anchor: string) => {
+  const numbers = strokes.flatMap((stroke) => stroke.path.match(/-?[\d.]+/g)!.map(Number));
+  const xs = numbers.filter((_, index) => index % 2 === 0);
+  const ys = numbers.filter((_, index) => index % 2 === 1);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const y = anchor === "top" ? top + 3 : anchor === "neck" ? bottom - 3 : (top + bottom) / 2;
+  const scale = Math.min(1.2, Math.max(0.5, (right - left) / 70));
+  return [Math.round((left + right) * 5) / 10, Math.round(y * 10) / 10, Math.round(scale * 100) / 100, 0];
+};
+
+const placeAccessory = (root: HTMLElement) => {
+  const avatar = root.querySelector<SVGSVGElement>("svg");
+  avatar?.querySelectorAll("[data-avatar-accessory]").forEach((accessory) => accessory.remove());
+  const template = root.querySelector<HTMLTemplateElement>(
+    `template[data-avatar-accessory-template="${inputValue(root, "avatar-accessory-input")}"]`,
+  );
+  if (!avatar || !template) return;
+
+  const part = template.dataset.avatarAccessoryPart as AvatarPart;
+  const anchor = template.dataset.avatarAccessoryAnchor!;
+  const drawing = drawingValue(root, part);
+  const anchors: number[][] = JSON.parse(template.dataset.avatarAccessoryAnchors!);
+  const [x, y, scale, rotate] = drawing
+    ? drawingAnchor(readStrokes(drawing, part), anchor)
+    : anchors[inputValue(root, `avatar-${part}-input`)];
+  const accessory = template.content.querySelector("[data-avatar-accessory]")!.cloneNode(true) as SVGGElement;
+  accessory.setAttribute("transform", `translate(${x} ${y}) rotate(${rotate}) scale(${scale})`);
+  avatar.querySelector(`[data-avatar-part-root="${part}"]`)!.append(accessory);
+};
+
+const selectAccessory = (root: HTMLElement, value: number) => {
+  const labels = root.querySelectorAll<HTMLElement>("[data-avatar-accessory-label]");
+  const normalized = ((value % labels.length) + labels.length) % labels.length;
+  const input = root.querySelector<HTMLInputElement>("#avatar-accessory-input");
+  if (input) input.value = String(normalized);
+  labels.forEach((label, index) => (label.hidden = index !== normalized));
+  placeAccessory(root);
+};
+
 const selectPart = (root: HTMLElement, part: AvatarPart, value: number) => {
   const count = animalCount(root);
   const normalized = ((value % count) + count) % count;
@@ -59,6 +98,7 @@ const selectPart = (root: HTMLElement, part: AvatarPart, value: number) => {
   const drawButton = root.querySelector<HTMLElement>(`#avatar-${part}-draw`);
   if (drawingInput) drawingInput.value = "";
   drawButton?.classList.remove("text-pink-500");
+  placeAccessory(root);
 };
 
 const drawingValue = (root: HTMLElement, part: AvatarPart) =>
@@ -111,6 +151,7 @@ const showCustomDrawing = (root: HTMLElement, part: AvatarPart, drawing: string)
   renderStrokes(group, readStrokes(drawing, part), `var(--${part[0]})`);
   target.replaceChildren(group);
   drawButton?.classList.add("text-pink-500");
+  placeAccessory(root);
 };
 
 const selectColor = (root: HTMLElement, part: AvatarPart, value: number) => {
@@ -152,6 +193,7 @@ const restoreAvatar = (root: HTMLElement, avatar: StoredAvatar) => {
     selectColor(root, part, inputValue(root, `avatar-${part}-color-input`));
     showCustomDrawing(root, part, drawings[index]);
   }
+  selectAccessory(root, inputValue(root, "avatar-accessory-input"));
 };
 
 // `account` marks a guest avatar that has already been copied to that account.
@@ -349,8 +391,13 @@ const AvatarCustomizer = {
 
       const cycle = event.target.closest<HTMLElement>("[data-avatar-cycle]");
       if (cycle) {
-        const part = cycle.dataset.avatarPart as AvatarPart;
         const direction = cycle.dataset.avatarDirection === "previous" ? -1 : 1;
+        if (cycle.dataset.avatarPart === "accessory") {
+          selectAccessory(this.el, inputValue(this.el, "avatar-accessory-input") + direction);
+          this.saveAvatar();
+          return;
+        }
+        const part = cycle.dataset.avatarPart as AvatarPart;
         selectPart(this.el, part, inputValue(this.el, `avatar-${part}-input`) + direction);
         this.saveAvatar();
         return;
@@ -376,6 +423,10 @@ const AvatarCustomizer = {
           );
           selectColor(this.el, part, Math.floor(Math.random() * colors.length));
         }
+        selectAccessory(
+          this.el,
+          Math.floor(Math.random() * this.el.querySelectorAll("[data-avatar-accessory-label]").length),
+        );
         this.saveAvatar();
       }
     };

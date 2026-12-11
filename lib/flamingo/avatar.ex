@@ -6,9 +6,11 @@ defmodule Flamingo.Avatar do
   @parts ~w(head body legs feet)
   @animals ~w(flamingo cat frog bunny duck penguin dog bear pig axolotl)
   @colors ~w(#f472b6 #fb7185 #c084fc #fb923c #2dd4bf #facc15 #60a5fa #a3e635)
+  @accessories ~w(none santa_hat antlers scarf rudolph_nose snowman_buttons)
 
   @traits Map.new(@parts, &{&1, 0..(length(@animals) - 1)})
           |> Map.merge(Map.new(@parts, &{"#{&1}_color", 0..(length(@colors) - 1)}))
+          |> Map.put("accessory", 0..(length(@accessories) - 1))
 
   @custom_traits Map.new(@parts, &{"#{&1}_drawing", String.to_atom("#{&1}_drawing")})
 
@@ -26,7 +28,8 @@ defmodule Flamingo.Avatar do
     "legs_drawing" => "",
     "feet" => 0,
     "feet_color" => 0,
-    "feet_drawing" => ""
+    "feet_drawing" => "",
+    "accessory" => 0
   }
 
   def default, do: @default
@@ -57,9 +60,13 @@ defmodule Flamingo.Avatar do
   def parts, do: @parts
   def animals, do: Enum.with_index(@animals)
   def colors, do: Enum.with_index(@colors)
+  def accessories, do: Enum.with_index(@accessories)
 
   def animal_label(value),
     do: Enum.at(@animals, normalize_value(value, 0, 0..(length(@animals) - 1)))
+
+  def accessory_label(value),
+    do: Enum.at(@accessories, normalize_value(value, 0, 0..(length(@accessories) - 1)))
 
   def color(value),
     do: Enum.at(@colors, normalize_value(value, 0, 0..(length(@colors) - 1)))

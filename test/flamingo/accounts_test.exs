@@ -21,6 +21,7 @@ defmodule Flamingo.AccountsTest do
                "head_drawing" => drawing,
                "body_drawing" => "<script>",
                "feet_drawing" => String.duplicate("M", 24_001),
+               "accessory" => 99,
                "email" => other.email,
                "user_id" => other.id
              })
@@ -37,7 +38,8 @@ defmodule Flamingo.AccountsTest do
              "head_drawing" => drawing,
              "body_drawing" => "",
              "legs_drawing" => "",
-             "feet_drawing" => ""
+             "feet_drawing" => "",
+             "accessory" => 0
            }
 
     assert Repo.get!(User, user.id).avatar == updated.avatar

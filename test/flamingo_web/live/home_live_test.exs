@@ -91,7 +91,7 @@ defmodule FlamingoWeb.HomeLiveTest do
 
     view
     |> form("#lobby-form", lobby: %{name: "Alice", room_code: ""})
-    |> render_submit(%{lobby: %{head_drawing: drawing}})
+    |> render_submit(%{lobby: %{head_drawing: drawing, accessory: 1}})
 
     {path, _flash} = assert_redirect(view)
     uri = URI.parse(path)
@@ -110,6 +110,11 @@ defmodule FlamingoWeb.HomeLiveTest do
     assert has_element?(
              lobby,
              "[id^='lobby-player-row-'] [data-avatar-part-root='head'] path[stroke-width='10'][d='M 60 40 L 85 50']"
+           )
+
+    assert has_element?(
+             lobby,
+             "[id^='lobby-player-row-'] [data-avatar-part-root='head'] [data-avatar-accessory][transform='translate(57.5 23.0) rotate(0) scale(0.79)']"
            )
   end
 
