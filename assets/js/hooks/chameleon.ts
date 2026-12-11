@@ -52,7 +52,7 @@ const STEP = 0.05;
 const Chameleon = {
   mounted(this: ChameleonHook) {
     const el = this.el;
-    el.style.background = "linear-gradient(#f9a8d4, #fdc8b4 55%, #fde68a)";
+    el.style.background = "linear-gradient(#c7d2fe, #e0e7ff 55%, #fbcfe8)";
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
@@ -63,7 +63,7 @@ const Chameleon = {
     el.appendChild(canvas);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog("#fcd3bd", 70, 150);
+    scene.fog = new THREE.Fog("#e8ecf8", 50, 130);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 400);
     scene.add(camera);
     camera.position.set(30, 26, 30);

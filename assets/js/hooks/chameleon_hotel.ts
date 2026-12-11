@@ -20,6 +20,7 @@ export type HotelData = {
   seed: number;
   height: number;
   poses: Record<Pose, [number, number, number]>;
+  snow: string;
   bounds: [number, number];
   rooms: Room[];
   props: HotelProp[];
@@ -73,7 +74,8 @@ const statue = (g: THREE.Group, c: string[], r: () => number) => {
 };
 
 const builders: Record<string, Builder> = {
-  wall(g, w, h, d, [a, b]) {
+  wall(g, w, h, d, [a, b, snow], r) {
+    if (snow) add(g, lumpy(box(w, 0.14, d + 0.12), 0.05, r), snow, 0, h + 0.06, 0);
     add(g, box(w, h, d / 2), a, 0, h / 2, d / 4);
     add(g, box(w, h, d / 2), b, 0, h / 2, -d / 4);
     add(g, box(w, 0.14, d + 0.04), "#fff7ed", 0, h - 0.07, 0);
@@ -286,21 +288,22 @@ const builders: Record<string, Builder> = {
       add(g, box(w + 0.6, 0.12, 0.3), rim, 0, 0.06, s * (d / 2 + 0.15));
       add(g, box(0.3, 0.12, d), rim, s * (w / 2 + 0.15), 0.06, 0);
     }
-    add(g, tiled(w, d, water, "#7dd3fc", 0.8), vertexMat, 0, 0.03, 0).userData.water = true;
+    add(g, tiled(w, d, water, "#e0f2fe", 0.8), vertexMat, 0, 0.03, 0);
   },
   ring(g, w, h, d, [pink]) {
-    const t = add(g, new THREE.TorusGeometry(w * 0.35, w * 0.15, 6, 12), pink, 0, 0.12, 0, Math.PI / 2);
-    t.userData.bob = true;
+    add(g, new THREE.TorusGeometry(w * 0.35, w * 0.15, 6, 12), pink, 0, 0.12, 0, Math.PI / 2, 0, 0.06);
     add(g, ball(0.08), pink, w * 0.3, 0.3, 0).scale.set(1, 2, 1);
   },
-  lounger(g, w, h, d, [frame, pad]) {
+  lounger(g, w, h, d, [frame, pad, snow], r) {
+    add(g, lumpy(box(w, 0.1, d * 0.6), 0.04, r), snow, 0, h * 0.6 + 0.08, d * 0.15);
     add(g, box(w, 0.08, d * 0.65), pad, 0, h * 0.6, d * 0.15);
     const back = add(g, box(w, 0.08, d * 0.4), pad, 0, h * 0.85, -d * 0.32, -0.6);
     back.position.y += 0.05;
     legs(g, w, d * 0.9, h * 0.55, frame, 0.06, 0.05);
     add(g, box(w + 0.04, 0.04, d * 0.9), frame, 0, h * 0.55, 0);
   },
-  parasol(g, w, h, d, [a, b]) {
+  parasol(g, w, h, d, [a, b, snow]) {
+    add(g, new THREE.ConeGeometry(w * 0.36, 0.3, 10, 1), snow, 0, h + 0.12, 0);
     add(g, cyl(0.04, 0.04, h, 5), "#fff7ed", 0, h / 2, 0);
     add(g, cyl(0.25, 0.3, 0.12, 8), "#9ca3af", 0, 0.06, 0);
     add(g, striped(new THREE.ConeGeometry(w / 2, 0.6, 10, 1), a, b, 10), vertexMat, 0, h - 0.1, 0);
@@ -470,6 +473,52 @@ const builders: Record<string, Builder> = {
     add(g, lumpy(ball(1, 1), 0.15, r), cloth, 0, h * 0.45, 0).scale.set(w / 2, h / 2, d / 2);
     add(g, cyl(0.06, 0.1, 0.15, 5), cloth, 0, h * 0.95, 0);
   },
+  snowman(g, w, h, d, [snow, coal, carrot, scarf], r) {
+    const sizes = [w * 0.5, w * 0.36, w * 0.26];
+    let y = 0;
+    for (const [i, s] of sizes.entries()) {
+      y += i ? s * 0.8 : s * 0.9;
+      add(g, lumpy(ball(s, 1), s * 0.06, r), snow, 0, y, 0);
+      if (i < 2) y += s * 0.8;
+    }
+    const head = y;
+    for (const s of [-1, 1]) add(g, ball(0.035), coal, s * 0.08, head + 0.05, sizes[2] * 0.9);
+    add(g, new THREE.ConeGeometry(0.04, 0.25, 6), carrot, 0, head, sizes[2] + 0.1, Math.PI / 2);
+    add(g, new THREE.TorusGeometry(sizes[1] * 0.75, 0.06, 4, 12), scarf, 0, head - sizes[2] * 0.85, 0, Math.PI / 2);
+    for (let i = 0; i < 3; i++) add(g, ball(0.035), coal, 0, sizes[0] * 1.8 + 0.08 + i * 0.12, sizes[1] * 0.95);
+    for (const s of [-1, 1]) add(g, cyl(0.02, 0.025, w * 0.6, 3), "#78350f", s * (sizes[1] + w * 0.2), sizes[0] * 1.8 + sizes[1] * 0.8, 0, 0, 0, s * 1.1);
+  },
+  drift(g, w, h, d, [snow], r) {
+    add(g, lumpy(ball(1, 1), 0.2, r), snow, 0, 0, 0).scale.set(w / 2, h, d / 2);
+  },
+  xmastree(g, w, h, d, [dark, light, red, gold, white], r) {
+    add(g, cyl(0.12, 0.25, 0.3, 8), red, 0, 0.15, 0);
+    const tiers: [number, number, number][] = [[w * 1.05, 0.3, h * 0.42], [w * 0.8, h * 0.33, h * 0.36], [w * 0.55, h * 0.58, h * 0.3]];
+    for (const [i, [radius, base, tall]] of tiers.entries()) {
+      add(g, new THREE.ConeGeometry(radius, tall, 9), i % 2 ? light : dark, 0, base + tall / 2, 0);
+      for (let k = 0; k < 7; k++) {
+        const a = r() * Math.PI * 2;
+        const up = r() * 0.6;
+        const out = radius * (1 - up) + 0.03;
+        add(g, ball(0.06), k % 3 === 2 ? glow(white) : k % 2 ? gold : red, Math.cos(a) * out, base + up * tall, Math.sin(a) * out);
+      }
+    }
+    add(g, new THREE.OctahedronGeometry(0.16), glow(gold), 0, h - 0.05, 0);
+  },
+  gift(g, w, h, d, [paper, ribbon]) {
+    add(g, box(w, h, d), paper, 0, h / 2, 0);
+    add(g, box(w + 0.02, h + 0.02, 0.08), ribbon, 0, h / 2, 0);
+    add(g, box(0.08, h + 0.02, d + 0.02), ribbon, 0, h / 2, 0);
+    for (const s of [-1, 1]) add(g, ball(0.08, 0), ribbon, s * 0.07, h + 0.05, 0).scale.set(1, 0.6, 0.5);
+  },
+  wreath(g, w, h, d, [green, red]) {
+    add(g, new THREE.TorusGeometry(w * 0.35, w * 0.13, 5, 14), green, 0, 0, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      add(g, ball(0.045), red, Math.cos(a) * w * 0.35, Math.sin(a) * w * 0.35, w * 0.1);
+    }
+    add(g, ball(0.1, 0), red, 0, -w * 0.36, w * 0.12).scale.set(1.6, 0.8, 0.5);
+  },
   dtable(g, w, h, d, [wood]) {
     add(g, box(w, 0.07, d), wood, 0, h - 0.035, 0);
     legs(g, w, d, h - 0.07, wood, 0.08, 0.07);
@@ -480,21 +529,75 @@ const builders: Record<string, Builder> = {
 };
 const solid = (p: HotelProp) => p.size[1] > 0.06 && p.kind !== "pool" && p.kind !== "ring";
 
+const snowfall = (data: HotelData, r: () => number) => {
+  const [bx, bz] = data.bounds;
+  const top = 12;
+  const open = data.rooms.filter((room) => !room.ceiling);
+  const indoors = (x: number, z: number) => Math.abs(x) < bx + 0.5 && Math.abs(z) < bz + 0.5;
+  const count = 3600;
+  const base = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    let x: number;
+    let z: number;
+    if (i % 3 === 0) {
+      const room = open[i % open.length];
+      x = room.x[0] + r() * (room.x[1] - room.x[0]);
+      z = room.z[0] + r() * (room.z[1] - room.z[0]);
+    } else {
+      do {
+        x = (r() - 0.5) * (bx + 30) * 2;
+        z = (r() - 0.5) * (bz + 30) * 2;
+      } while (indoors(x, z));
+    }
+    base.set([x, r() * top, z], i * 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3));
+  const dot = document.createElement("canvas");
+  dot.width = dot.height = 32;
+  const ctx = dot.getContext("2d")!;
+  const fade = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  fade.addColorStop(0, "#ffffff");
+  fade.addColorStop(0.5, "rgba(255,255,255,0.9)");
+  fade.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 32, 32);
+  const flakes = new THREE.Points(
+    geometry,
+    new THREE.PointsMaterial({ color: data.snow, size: 0.18, map: new THREE.CanvasTexture(dot), transparent: true, depthWrite: false }),
+  );
+  flakes.raycast = () => {};
+  flakes.frustumCulled = false;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const p = geometry.attributes.position as THREE.BufferAttribute;
+  const update = (t: number) => {
+    if (still) return;
+    for (let i = 0; i < count; i++) {
+      const k = i * 3;
+      const speed = 0.6 + (i % 7) * 0.08;
+      p.array[k] = base[k] + Math.sin(t * 0.7 + i) * 0.35;
+      p.array[k + 1] = top - ((top - base[k + 1] + t * speed) % top);
+      p.array[k + 2] = base[k + 2] + Math.cos(t * 0.5 + i * 1.3) * 0.25;
+    }
+    p.needsUpdate = true;
+  };
+  return { flakes, update };
+};
+
 export const buildHotel = (data: HotelData): World => {
   const group = new THREE.Group();
   const [bx, bz] = data.bounds;
   const H = data.height;
   const r = random(data.seed);
 
-  add(group, new THREE.CircleGeometry(90, 24).rotateX(-Math.PI / 2), "#a7d99a", 0, -0.06, 0).castShadow = false;
-  add(group, box(bx * 2 + 1.6, 0.3, bz * 2 + 1.6), "#f5d0c5", 0, -0.2, 0);
+  add(group, new THREE.CircleGeometry(90, 24).rotateX(-Math.PI / 2), data.snow, 0, -0.06, 0).castShadow = false;
+  add(group, box(bx * 2 + 1.6, 0.3, bz * 2 + 1.6), "#e2e8f0", 0, -0.2, 0);
 
   group.add(new THREE.AmbientLight("#fff1f2", 0.45));
   const ceilings: THREE.Object3D[] = [];
   const tiles: Record<string, [string, number, boolean]> = {
     lobby: ["#f9d5e5", 1.0, false],
     lounge: ["#7a4e26", 0.45, true],
-    pool: ["#c8ebe6", 0.8, false],
     kitchen: ["#d6d3d1", 0.6, false],
     spa: ["#dbeafe", 0.5, false],
   };
@@ -514,38 +617,32 @@ export const buildHotel = (data: HotelData): World => {
     }
   }
 
-  const bobbers: THREE.Object3D[] = [];
-  const water: THREE.Object3D[] = [];
   for (const p of data.props) {
     const g = new THREE.Group();
     g.position.set(p.x, p.y, p.z);
     g.rotation.y = p.rot;
     const [w, h, d] = p.size;
     (builders[p.kind] ?? ((g: THREE.Group) => add(g, box(w, h, d), p.c[0], 0, h / 2, 0)))(g, w, h, d, p.c, random(data.seed + p.x * 1000 + p.z));
-    g.traverse((o) => {
-      o.userData.prop = p.id;
-      if (o.userData.bob) bobbers.push(o);
-      if (o.userData.water) water.push(o);
-    });
+    g.traverse((o) => (o.userData.prop = p.id));
     group.add(g);
   }
 
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + r() * 0.2;
     const tree = new THREE.Group();
-    add(tree, cyl(0.15, 0.22, 4.5, 6), "#a0703f", 0, 2.25, 0);
-    leaves(tree, 0, 4.8, 0, 1.8, ["#3f8f3f", "#5fae4f"], r);
+    add(tree, cyl(0.15, 0.22, 1.2, 6), "#78350f", 0, 0.6, 0);
+    for (let k = 0; k < 3; k++) {
+      const radius = 2.2 - k * 0.55;
+      const y = 1 + k * 1.5;
+      add(tree, new THREE.ConeGeometry(radius, 2.4, 8), k % 2 ? "#15803d" : "#166534", 0, y + 1.2, 0);
+      add(tree, new THREE.ConeGeometry(radius * 0.6, 1.1, 8), data.snow, 0, y + 1.86, 0);
+    }
     tree.position.set(Math.cos(a) * (bx + 6 + r() * 6), 0, Math.sin(a) * (bz + 6 + r() * 6));
     group.add(tree);
   }
 
-  const update = (t: number) => {
-    for (const b of bobbers) {
-      b.position.y = 0.12 + Math.sin(t * 1.4) * 0.03;
-      b.rotation.z = Math.sin(t * 0.8) * 0.06;
-    }
-    for (const w of water) w.position.y = 0.03 + Math.sin(t * 1.1) * 0.01;
-  };
+  const { flakes, update } = snowfall(data, r);
+  group.add(flakes);
 
   return { group, ceilings, update };
 };

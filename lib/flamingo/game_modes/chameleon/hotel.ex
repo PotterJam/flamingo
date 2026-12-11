@@ -1,7 +1,7 @@
 defmodule Flamingo.GameModes.Chameleon.Hotel do
   @moduledoc """
   The Flamingo Hotel, Hide & Seek's map: one floor of rooms off a corridor, with a
-  lobby, a lounge, a pool courtyard, a guest room, a spa and a kitchen.
+  lobby, a lounge, a snowy pool courtyard, a guest room, a spa and a kitchen.
 
   Clients draw every wall and piece of furniture from `build/1` and bump into them;
   the server keeps the routes an AI seeker walks between rooms, and the spots where
@@ -18,6 +18,8 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
   }
 
   @outside "#e9b8a8"
+  @snow "#f1f5f9"
+  @ice "#a5d8f0"
   @walls %{
     lobby: "#fce7f3",
     lounge: "#2f5d50",
@@ -31,7 +33,7 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
   @rooms [
     %{name: "lobby", x: [-7, 7], z: [0, 14], floor: "#f2e4d4", ceiling: true},
     %{name: "lounge", x: [-18, -7], z: [0, 14], floor: "#8a5a2b", ceiling: true},
-    %{name: "pool", x: [7, 18], z: [0, 14], floor: "#d9f2ef", ceiling: false},
+    %{name: "pool", x: [7, 18], z: [0, 14], floor: @snow, ceiling: false},
     %{name: "hall", x: [-18, 18], z: [-4, 0], floor: "#b83a66", ceiling: true},
     %{name: "room", x: [-18, -6], z: [-14, -4], floor: "#7fbfb0", ceiling: true},
     %{name: "spa", x: [-6, 6], z: [-14, -4], floor: "#eef2f7", ceiling: true},
@@ -78,6 +80,8 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
   @white "#fafaf9"
   @cream "#fdf2e9"
   @leaf ["#3f8f3f", "#5fae4f"]
+  @pine ["#166534", "#15803d"]
+  @red "#dc2626"
   @furniture [
     {"desk", [-3.5, 0, 2.6], 0, [3.4, 1.1, 0.8], [@pink, @gold, @cream]},
     {"cubbies", [-3.5, 1.0, 0.3], 0, [2.4, 1.8, 0.4], [@wood, @dark, @cream]},
@@ -89,7 +93,12 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
     {"armchair", [-3.6, 0, 9.0], @pi / 2, [0.95, 0.95, 0.9], [@teal, "#0f766e"]},
     {"armchair", [-3.6, 0, 11.2], @pi / 2, [0.95, 0.95, 0.9], [@teal, "#0f766e"]},
     {"sidetable", [-3.6, 0, 10.1], 0, [0.5, 0.6, 0.5], [@gold, @cream]},
-    {"plant", [-6.3, 0, 13.3], 0, [0.9, 1.9, 0.9], [@gold | @leaf]},
+    {"xmastree", [-5.6, 0, 12.6], 0, [0.8, 3.0, 0.8], @pine ++ [@red, @gold, @white]},
+    {"gift", [-4.45, 0, 12.2], 0.3, [0.5, 0.4, 0.5], [@red, @gold]},
+    {"gift", [-4.5, 0, 13.25], -0.2, [0.6, 0.35, 0.45], [@teal, @white]},
+    {"gift", [-5.4, 0, 11.45], 0.6, [0.4, 0.5, 0.4], [@pink, @red]},
+    {"wreath", [0, 2.95, 13.85], @pi, [0.7, 0.7, 0.1], [List.first(@pine), @red]},
+    {"wreath", [-13.8, 2.3, 13.85], @pi, [0.7, 0.7, 0.1], [List.first(@pine), @red]},
     {"plant", [6.3, 0, 13.3], 0, [0.9, 1.9, 0.9], [@gold | @leaf]},
     {"plant", [6.3, 0, 0.7], 0, [0.9, 1.9, 0.9], [@gold | @leaf]},
     {"chandelier", [0, 2.45, 7.5], 0, [1.6, 0.95, 1.6], [@gold, @cream]},
@@ -116,11 +125,16 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
     {"plant", [-7.8, 0, 13.3], 0, [0.9, 1.9, 0.9], [@gold | @leaf]},
     {"painting", [-15.0, 1.8, 0.13], 0, [1.4, 1.0, 0.05], [@gold, "#0f766e", @pink]},
     {"pendant", [-12.5, 2.75, 7.5], 0, [0.6, 0.65, 0.6], [@gold, "#fde68a"]},
-    {"pool", [12.6, 0, 9.0], 0, [5.6, 0.3, 6.0], ["#38bdf8", @white]},
+    {"pool", [12.6, 0, 9.0], 0, [5.6, 0.3, 6.0], [@ice, @white]},
     {"ring", [11.4, 0.02, 7.6], 0, [0.9, 0.2, 0.9], [@pink]},
-    {"lounger", [16.9, 0, 2.6], 0, [0.8, 0.5, 2.0], [@white, @pink]},
-    {"lounger", [16.9, 0, 5.6], 0, [0.8, 0.5, 2.0], [@white, @teal]},
-    {"parasol", [16.9, 0, 4.1], 0, [2.4, 2.5, 2.4], [@pink, @cream]},
+    {"lounger", [16.9, 0, 2.6], 0, [0.8, 0.5, 2.0], [@white, @pink, @snow]},
+    {"lounger", [16.9, 0, 5.6], 0, [0.8, 0.5, 2.0], [@white, @teal, @snow]},
+    {"parasol", [16.9, 0, 4.1], 0, [2.4, 2.5, 2.4], [@pink, @cream, @snow]},
+    {"snowman", [14.5, 0, 2.0], 0.4, [0.9, 1.7, 0.9], [@snow, "#111827", "#f97316", @red]},
+    {"snowman", [8.4, 0, 5.0], -0.9, [0.7, 1.3, 0.7], [@snow, "#111827", "#f97316", @teal]},
+    {"drift", [11.0, 0, 0.7], 0, [2.2, 0.5, 1.0], [@snow]},
+    {"drift", [17.2, 0, 9.0], @pi / 2, [2.4, 0.6, 1.0], [@snow]},
+    {"drift", [7.8, 0, 11.3], @pi / 2, [1.6, 0.45, 0.9], [@snow]},
     {"plant", [8.0, 0, 13.3], 0, [0.9, 1.9, 0.9], ["#e7e5e4" | @leaf]},
     {"plant", [17.3, 0, 13.3], 0, [0.9, 1.9, 0.9], ["#e7e5e4" | @leaf]},
     {"plant", [17.3, 0, 0.7], 0, [0.9, 1.9, 0.9], ["#e7e5e4" | @leaf]},
@@ -229,7 +243,12 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
     %{pos: [5.4, 0.0, 4.9], yaw: -2.0, pose: "stand", pattern: [@pink, @pink]},
     %{pos: [-15.0, 0.0, -8.0], yaw: 0.6, pose: "perch", pattern: [@pink, @pink]},
     %{pos: [2.8, 0.0, -6.4], yaw: -0.8, pose: "stand", pattern: [@white, @white]},
-    %{pos: [10.8, 0.0, 2.3], yaw: 0.4, pose: "perch", pattern: [@teal, @teal]}
+    %{pos: [10.8, 0.0, 2.3], yaw: 0.4, pose: "perch", pattern: [@teal, @teal]},
+    %{pos: [-4.8, 1.0, 12.6], yaw: 1.57, pose: "tuck", pattern: @pine},
+    %{pos: [-4.45, 0.4, 12.2], yaw: 0.3, pose: "tuck", pattern: [@red, @gold]},
+    %{pos: [15.3, 0.0, 2.1], yaw: -1.2, pose: "tuck", pattern: [@snow, "#e2e8f0"]},
+    %{pos: [16.3, 0.0, 9.0], yaw: 1.57, pose: "tuck", pattern: [@snow, "#e2e8f0"]},
+    %{pos: [11.6, 0.05, 10.6], yaw: 0.8, pose: "tuck", pattern: [@ice, "#cfeaf7"]}
   ]
 
   @starts [
@@ -288,6 +307,7 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
       seed: seed,
       height: @height,
       poses: @poses,
+      snow: @snow,
       bounds: [@half_x, @half_z],
       rooms: @rooms,
       props: props
@@ -310,7 +330,8 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
 
   defp wall(x, z, rot, length, a, b) do
     height = if :pool in [a, b] and :out in [a, b], do: 2.6, else: @height
-    item({"wall", [x, 0, z], rot, [length + 0.2, height, 0.2], [color(a), color(b)]})
+    snow = if :pool in [a, b] or :out in [a, b], do: [@snow], else: []
+    item({"wall", [x, 0, z], rot, [length + 0.2, height, 0.2], [color(a), color(b) | snow]})
   end
 
   defp color(:out), do: @outside
@@ -428,7 +449,7 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
       for prop <- scene.props, {near, _} <- [intersection(prop, center, stop)], do: {near, prop}
 
     case Enum.min(hits, fn -> nil end) do
-      {_, %{kind: "wall", c: [a, b]} = wall} ->
+      {_, %{kind: "wall", c: [a, b | _]} = wall} ->
         side = (x - wall.x) * :math.sin(wall.rot) + (z - wall.z) * :math.cos(wall.rot)
         if side > 0, do: [a], else: [b]
 
