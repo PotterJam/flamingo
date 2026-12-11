@@ -122,17 +122,17 @@ defmodule FlamingoWeb.GameComponents do
       {@rest}
     >
       <img
-        src="/images/brand/logo-pixel.png"
+        src="/images/brand/logo-pixel-christmas.png"
         alt=""
         class="flamingo-logo-image flamingo-logo-pixel absolute inset-0 size-full object-contain"
       />
       <img
-        src="/images/brand/logo-sketchbook.png"
+        src="/images/brand/logo-sketchbook-christmas.png"
         alt=""
         class="flamingo-logo-image flamingo-logo-sketchbook absolute inset-0 size-full object-contain"
       />
       <img
-        src="/images/brand/logo-classic.png"
+        src="/images/brand/logo-classic-christmas.png"
         alt=""
         class="flamingo-logo-image flamingo-logo-classic absolute inset-0 size-full object-contain"
       />
