@@ -124,6 +124,50 @@
   }
 }
 
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.absolute, .fixed, .sticky) {
+  position: relative;
+}
+
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::before,
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::after,
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(5n+3):not(:nth-child(3n+2))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::before,
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::after {
+  z-index: 1;
+}
+
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::before {
+  inset: -2px;
+  border-radius: inherit;
+  background: linear-gradient(#fff 0 5px, #d4e6f6 5px 6px, #0000 6px);
+}
+
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::after {
+  bottom: 100%;
+  left: 5px;
+  right: 5px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='12' viewBox='0 0 96 12' preserveAspectRatio='none'%3E%3Cpath d='M0.5 12C1 7 5 5 10 5C14 5 16 7 17 8C19 3 25 1 31 2C36 3 39 6 40 8C43 6 47 5 51 6C54 7 55 8 56 9C59 4 66 2 73 3C80 4 84 7 86 8C89 7 93 8 95.5 12Z' fill='%23fff'/%3E%3Cpath d='M0.5 12C1 7 5 5 10 5C14 5 16 7 17 8C19 3 25 1 31 2C36 3 39 6 40 8C43 6 47 5 51 6C54 7 55 8 56 9C59 4 66 2 73 3C80 4 84 7 86 8C89 7 93 8 95.5 12' fill='none' stroke='%23cfe2f4' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 100% / 96px 12px round no-repeat;
+}
+
+:is(.shadow-rounded, .rounded-full, .rounded-2xl, [class*="rounded-["]):nth-child(3n+2)::after {
+  left: 12px;
+  right: 12px;
+}
+
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(5n+3):not(:nth-child(3n+2))::after {
+  top: calc(100% + 5px);
+  right: 22%;
+  width: 46px;
+  height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='16' viewBox='0 0 46 16'%3E%3Cpath d='M1 0.5H45C45 2 44 2.5 43 3L40 9.5L37 3.5L31 4L28 15.5L25 4L18 3.5L15.5 8L13 3.5L8 3.5L5.5 11.5L3 3C1.5 2.5 1 2 1 0.5Z' fill='%23dcefff' stroke='%2393c3ea' stroke-width='1' stroke-linejoin='round'/%3E%3Cpath d='M27 5L28 11M5 4.5L5.6 8' stroke='%23fff' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat;
+}
+
 .flamingo-logo-image {
   opacity: 0;
 }
