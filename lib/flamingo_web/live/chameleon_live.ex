@@ -254,7 +254,7 @@ defmodule FlamingoWeb.ChameleonLive do
     |> Enum.sort_by(&{-&1.score, &1.name})
   end
 
-  @hex ~r/^#[0-9a-fA-F]{6}$/
+  @hex ~r/^#[0-9a-fA-F]{6}\z/
   @poses ~w(stand perch tuck)
 
   def handle_event(
@@ -269,7 +269,8 @@ defmodule FlamingoWeb.ChameleonLive do
         socket
       )
       when is_number(x) and is_number(y) and is_number(z) and is_number(yaw) and
-             is_number(pitch) and pose in @poses and is_boolean(moving) do
+             is_number(pitch) and abs(pitch) <= 3.16 and abs(yaw) < 1_000_000 and abs(y) <= 4 and
+             pose in @poses and is_boolean(moving) do
     Rooms.draw_event(socket.assigns.room_id, %{
       kind: :move,
       pos: [x, y, z],
@@ -284,18 +285,22 @@ defmodule FlamingoWeb.ChameleonLive do
 
   def handle_event("paint", %{"ops" => ops, "clear" => clear}, socket)
       when is_list(ops) and is_boolean(clear) do
+    count = Flamingo.GameModes.Chameleon.face_count()
+
     parsed =
       for [color, faces] <- ops,
           is_nil(color) or (is_binary(color) and color =~ @hex),
           is_list(faces),
-          do: {color, Enum.filter(faces, &(is_integer(&1) and &1 in 0..40_000))}
+          do: {color, Enum.filter(faces, &(is_integer(&1) and &1 >= 0 and &1 < count))}
 
     Rooms.draw_event(socket.assigns.room_id, %{kind: :paint, ops: parsed, clear: clear})
     {:noreply, socket}
   end
 
-  def handle_event("tag", %{"target" => target}, socket) when is_binary(target),
-    do: {:reply, reply(Rooms.command(socket.assigns.room_id, {:tag, target})), socket}
+  def handle_event("tag", %{"target" => target, "point" => [x, y, z] = point}, socket)
+      when is_binary(target) and is_number(x) and is_number(y) and is_number(z) and
+             abs(x) <= 50 and abs(y) <= 50 and abs(z) <= 50,
+      do: {:reply, reply(Rooms.command(socket.assigns.room_id, {:tag, target, point})), socket}
 
   def handle_event("rematch", _params, socket) do
     Rooms.command(socket.assigns.room_id, :rematch)
@@ -311,7 +316,7 @@ defmodule FlamingoWeb.ChameleonLive do
 
   defp reply({:found, id}), do: %{result: "found", id: id}
   defp reply(:miss), do: %{result: "miss"}
-  defp reply(_), do: %{result: "miss"}
+  defp reply(_), do: %{result: "error"}
 
   def handle_info({:room_snapshot, snapshot}, socket),
     do: {:noreply, route_snapshot(socket, snapshot)}

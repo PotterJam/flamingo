@@ -19,6 +19,7 @@ export type HotelData = {
   map: "hotel";
   seed: number;
   height: number;
+  poses: Record<Pose, [number, number, number]>;
   bounds: [number, number];
   rooms: Room[];
   props: HotelProp[];
@@ -595,4 +596,3 @@ export const collide = (data: HotelData, center: THREE.Vector3, radius: number, 
   center.z = THREE.MathUtils.clamp(center.z, -bz + radius, bz - radius);
   return center;
 };
-

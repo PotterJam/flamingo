@@ -11,7 +11,11 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
   @height 3.4
   @half_x 18.0
   @half_z 14.0
-  @float_top 4.0
+  @poses %{
+    "stand" => [0.71, 0.05, 0.05],
+    "perch" => [0.52, 0.05, 0.18],
+    "tuck" => [0.30, 0.04, 0.28]
+  }
 
   @outside "#e9b8a8"
   @walls %{
@@ -283,6 +287,7 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
       map: "hotel",
       seed: seed,
       height: @height,
+      poses: @poses,
       bounds: [@half_x, @half_z],
       rooms: @rooms,
       props: props
@@ -358,8 +363,86 @@ defmodule Flamingo.GameModes.Chameleon.Hotel do
   @doc "Whether x, z is inside the hotel."
   def walkable?(_scene, x, z), do: abs(x) <= @half_x and abs(z) <= @half_z
 
-  @doc "Whether a flamingo's feet may be at height y: floating up to the ceiling, or hanging from it."
-  def height_ok?(y), do: y >= -0.6 and y <= @float_top
+  def height_ok?(y, pose, pitch) do
+    [height, back, front] = @poses[pose]
+    rise = height * :math.cos(pitch)
+    tilt = :math.sin(pitch)
+    low = min(0, rise) + min(back * tilt, -front * tilt)
+    high = max(0, rise) + max(back * tilt, -front * tilt)
+    y + low >= -0.01 and y + high <= @height + 0.01
+  end
+
+  def center(%{pos: [x, y, z], yaw: yaw, pitch: pitch, pose: pose}) do
+    [height, back, front] = @poses[pose]
+    offset = (height * :math.sin(pitch) + (front - back) * :math.cos(pitch)) / 2
+    lift = (height * :math.cos(pitch) - (front - back) * :math.sin(pitch)) / 2
+    [x + offset * :math.sin(yaw), y + lift, z + offset * :math.cos(yaw)]
+  end
+
+  def clear?(scene, from, to, blockers) do
+    not Enum.any?(scene.props, fn prop ->
+      prop.kind in blockers and intersection(prop, from, to) != nil
+    end)
+  end
+
+  defp intersection(prop, [x, y, z], [tx, ty, tz]) do
+    [w, h, d] = prop.size
+    c = :math.cos(prop.rot)
+    s = :math.sin(prop.rot)
+    dx = x - prop.x
+    dz = z - prop.z
+    vx = tx - x
+    vz = tz - z
+
+    {0.0, 1.0}
+    |> clip(dx * c - dz * s, vx * c - vz * s, w / 2)
+    |> clip(dx * s + dz * c, vx * s + vz * c, d / 2)
+    |> clip(y - prop.y - h / 2, ty - y, h / 2)
+  end
+
+  defp clip(nil, _, _, _), do: nil
+
+  defp clip(range, offset, delta, half) when abs(delta) < 1.0e-8 do
+    if abs(offset) < half, do: range
+  end
+
+  defp clip({near, far}, offset, delta, half) do
+    a = (-half - offset) / delta
+    b = (half - offset) / delta
+    enter = max(near, min(a, b))
+    exit = min(far, max(a, b))
+    if enter < exit, do: {enter, exit}
+  end
+
+  def background(scene, [sx, sy, sz], [x, y, z] = center) do
+    scale =
+      cond do
+        y < sy -> y / (sy - y)
+        y > sy -> (@height - y) / (y - sy)
+        true -> 100
+      end
+
+    [tx, _, tz] = stop = [x + (x - sx) * scale, y + (y - sy) * scale, z + (z - sz) * scale]
+
+    hits =
+      for prop <- scene.props, {near, _} <- [intersection(prop, center, stop)], do: {near, prop}
+
+    case Enum.min(hits, fn -> nil end) do
+      {_, %{kind: "wall", c: [a, b]} = wall} ->
+        side = (x - wall.x) * :math.sin(wall.rot) + (z - wall.z) * :math.cos(wall.rot)
+        if side > 0, do: [a], else: [b]
+
+      {_, prop} ->
+        prop.c
+
+      nil when y >= sy ->
+        ["#f3e3d3"]
+
+      nil ->
+        name = room_of(tx, tz) || room_of(x, z)
+        [Enum.find(scene.rooms, &(&1.name == name)).floor]
+    end
+  end
 
   @doc "A random point on the seeker's routes."
   def wander_node(rng) do

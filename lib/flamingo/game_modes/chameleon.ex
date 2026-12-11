@@ -22,9 +22,11 @@ defmodule Flamingo.GameModes.Chameleon do
   @bot_speed 4.5
   @max_bots 5
   @poses ~w(stand perch tuck)
-  @covered_faces 14_000
+  @blockers ~w(wall desk bar wardrobe fridge counter island stove crate bookshelf)
+  @faces 20_784
 
   def max_bots, do: @max_bots
+  def face_count, do: @faces
   def paces, do: Map.keys(@paces)
 
   def new do
@@ -48,6 +50,7 @@ defmodule Flamingo.GameModes.Chameleon do
       round_points: %{},
       ends_at: nil,
       seek_started: nil,
+      last_shot: nil,
       bot_path: [],
       rng: nil,
       settings: nil,
@@ -72,19 +75,24 @@ defmodule Flamingo.GameModes.Chameleon do
 
   def remove_member(state, id, _removed, context) do
     host_id = if state.host_id == id, do: context.roster.host_id, else: state.host_id
+    {played, upcoming} = Enum.split(state.seekers, state.round)
+    seekers = played ++ (upcoming -- [id])
 
     state = %{
       state
       | participants: Map.delete(state.participants, id),
         flamingos: Map.delete(state.flamingos, id),
+        seekers: seekers,
+        rounds: length(seekers),
         host_id: host_id
     }
 
     cond do
-      state.phase not in [:hide, :seek] -> ok(state)
-      humans(state) == [] -> finish(state)
-      id == state.seeker_id -> reveal(state, context)
-      true -> maybe_end_seek(state, context)
+      state.phase not in [:hide, :seek, :reveal] -> ok(state)
+      humans(state) == [] or length(actives(state)) < 2 -> finish(state)
+      state.phase == :reveal -> ok(state)
+      id == state.seeker_id -> reveal(state)
+      true -> maybe_end_seek(state)
     end
   end
 
@@ -155,18 +163,12 @@ defmodule Flamingo.GameModes.Chameleon do
   def command(state, actor, {:draw, %{kind: :move} = move}, context) do
     flamingo = state.flamingos[actor]
 
-    [x, y, z] = move.pos
+    [x, _, z] = move.pos
 
     if flamingo && can_move?(state, actor) && move.pose in @poses &&
-         Hotel.walkable?(state.scene, x, z) && Hotel.height_ok?(y) do
-      moved =
-        Map.merge(flamingo, %{
-          pos: Enum.map(move.pos, &Float.round(&1 * 1.0, 2)),
-          yaw: Float.round(move.yaw * 1.0, 2),
-          pitch: Float.round(move.pitch * 1.0, 2),
-          pose: move.pose,
-          moved_at: if(move.moving, do: context.now, else: flamingo.moved_at)
-        })
+         Hotel.walkable?(state.scene, x, z) && valid_move?(state, flamingo, move, context) do
+      moved = %{flamingo | pos: move.pos, yaw: move.yaw, pitch: move.pitch, pose: move.pose}
+      moved = if moved == flamingo, do: moved, else: %{moved | moved_at: context.now}
 
       state = put_in(state.flamingos[actor], moved)
 
@@ -212,32 +214,39 @@ defmodule Flamingo.GameModes.Chameleon do
   def command(
         %{phase: :seek, seeker_id: actor} = state,
         actor,
-        {:tag, target},
+        {:tag, target, point},
         context
       ) do
-    if tag_reaches?(state, actor, target) do
-      ms = DateTime.diff(context.now, state.seek_started, :millisecond)
-      points = 100 + round(50 * time_left(state, context))
-
-      state =
-        state
-        |> update_in([:flamingos, target], &Map.put(&1, :tagged, %{by: actor, ms: ms}))
-        |> Map.update!(:finds, &(&1 ++ [%{seeker: actor, hider: target, points: points}]))
-        |> add_score(actor, points)
-
-      maybe_end_seek(state, context, {:found, target})
+    if state.last_shot && DateTime.diff(context.now, state.last_shot, :millisecond) < 400 do
+      :ignored
     else
-      penalise(state, context)
+      state = %{state | last_shot: context.now}
+
+      if tag_reaches?(state, actor, target, point) do
+        maybe_end_seek(tag(state, target, context), {:found, target})
+      else
+        penalise(state, context)
+      end
     end
   end
 
   def command(_state, _actor, _command, _context), do: {:error, :invalid_command}
 
   def timeout(%{phase: :hide} = state, :hide, context), do: begin_seek(state, context)
-  def timeout(%{phase: :seek} = state, :seek, context), do: reveal(state, context)
+  def timeout(%{phase: :seek} = state, :seek, _context), do: reveal(state)
 
   def timeout(%{phase: :reveal} = state, :reveal, context) do
-    if state.round < state.rounds, do: begin_round(state, context), else: finish(state)
+    {played, upcoming} = Enum.split(state.seekers, state.round)
+
+    remaining =
+      Enum.drop_while(
+        upcoming,
+        &(not bot?(state, &1) and not match?(%{connected: true}, context.roster.players[&1]))
+      )
+
+    seekers = played ++ remaining
+    state = %{state | seekers: seekers, rounds: length(seekers)}
+    if remaining == [], do: finish(state), else: begin_round(state, context)
   end
 
   def timeout(%{phase: :seek} = state, :bot_step, context), do: bot_step(state, context)
@@ -321,6 +330,7 @@ defmodule Flamingo.GameModes.Chameleon do
         round_points: %{},
         bot_path: [],
         seek_started: nil,
+        last_shot: nil,
         ends_at: DateTime.add(context.now, state.hide_ms, :millisecond),
         rng: rng
     }
@@ -344,18 +354,13 @@ defmodule Flamingo.GameModes.Chameleon do
     ok(state, [{:schedule_phase_timeout, :seek, state.seek_ms} | bots])
   end
 
-  defp reveal(state, context) do
-    seek_ms =
-      if state.seek_started,
-        do: DateTime.diff(context.now, state.seek_started, :millisecond),
-        else: 0
-
+  defp reveal(state) do
     hider_points =
-      for hider <- hiders(state), into: %{} do
+      for hider <- hiders(state), state.phase == :seek, into: %{} do
         points =
           case state.flamingos[hider].tagged do
             %{ms: ms} -> div(ms, 1000) * 2
-            nil -> div(seek_ms, 1000) * 2 + 100
+            nil -> div(state.seek_ms, 1000) * 2 + 100
           end
 
         {hider, points}
@@ -388,14 +393,17 @@ defmodule Flamingo.GameModes.Chameleon do
       winner_id: List.first(standings)
     }
 
-    ok(%{state | phase: :game_ended, final_result: result}, [:cancel_hint_timeout])
+    ok(%{state | phase: :game_ended, final_result: result}, [
+      :cancel_phase_timeout,
+      :cancel_hint_timeout
+    ])
   end
 
-  defp maybe_end_seek(state, context, reply \\ :ok) do
+  defp maybe_end_seek(state, reply \\ :ok) do
     done? = Enum.all?(hiders(state), &state.flamingos[&1].tagged)
 
     with {:ok, result} <-
-           if(done? and state.phase == :seek, do: reveal(state, context), else: ok(state)),
+           if(done? and state.phase == :seek, do: reveal(state), else: ok(state)),
          do: {:ok, %{result | reply: reply}}
   end
 
@@ -403,7 +411,7 @@ defmodule Flamingo.GameModes.Chameleon do
     left = DateTime.diff(state.ends_at, context.now, :millisecond) - @miss_penalty_ms
 
     if left <= 0 do
-      with {:ok, result} <- reveal(state, context), do: {:ok, %{result | reply: :miss}}
+      with {:ok, result} <- reveal(state), do: {:ok, %{result | reply: :miss}}
     else
       state = %{state | ends_at: DateTime.add(context.now, left, :millisecond)}
       {:ok, result} = ok(state, [{:schedule_phase_timeout, :seek, left}])
@@ -435,7 +443,7 @@ defmodule Flamingo.GameModes.Chameleon do
 
     {state, spotted} = bot_spot(state, nx, nz, context)
 
-    case maybe_end_seek(state, context) do
+    case maybe_end_seek(state) do
       {:ok, %{state: %{phase: :seek}} = result} ->
         timers = [{:schedule_hint_timeout, :bot_step, @bot_step_ms}]
         {:ok, %{result | timers: result.timers ++ timers, reply: spotted}}
@@ -465,42 +473,76 @@ defmodule Flamingo.GameModes.Chameleon do
   end
 
   defp bot_spot(state, x, z, context) do
+    eye = [x, @eye, z]
+    yaw = state.flamingos[state.seeker_id].yaw
+
     Enum.reduce(hiders(state), {state, :ok}, fn id, {state, spotted} ->
       f = state.flamingos[id]
-      [hx, hy, hz] = f.pos
-      d = :math.sqrt((hx - x) ** 2 + (hy + 0.3 - @eye) ** 2 + (hz - z) ** 2)
-      sight = if Hotel.room_of(hx, hz) == Hotel.room_of(x, z), do: max(0.0, 1 - d / 9), else: 0.0
+      [hx, _, hz] = center = Hotel.center(f)
+      sight = max(0.0, 1 - distance(eye, center) / 9)
+      forward = (hx - x) * :math.sin(yaw) + (hz - z) * :math.cos(yaw)
       {roll, rng} = :rand.uniform_s(state.rng)
       state = %{state | rng: rng}
 
-      if f.tagged == nil and roll < notice_chance(state, id, context) * 0.18 * sight do
-        ms = DateTime.diff(context.now, state.seek_started, :millisecond)
-        points = 100 + round(50 * time_left(state, context))
-
-        state =
-          state
-          |> update_in([:flamingos, id], &Map.put(&1, :tagged, %{by: state.seeker_id, ms: ms}))
-          |> Map.update!(:finds, &(&1 ++ [%{seeker: state.seeker_id, hider: id, points: points}]))
-          |> add_score(state.seeker_id, points)
-
-        {state, {:found, id}}
+      if f.tagged == nil and forward >= 0 and roll < 0.18 * sight and
+           Hotel.clear?(
+             state.scene,
+             eye,
+             center,
+             @blockers ++ ~w(sofa bed armchair piano plant trolley)
+           ) and
+           roll < notice_chance(state, f, eye, center, context) * 0.18 * sight do
+        {tag(state, id, context), {:found, id}}
       else
         {state, spotted}
       end
     end)
   end
 
-  defp notice_chance(state, id, context) do
-    skin = state.skins[id]
-    covered = if skin.pattern, do: 1.0, else: min(1.0, map_size(skin.faces) / @covered_faces)
-    moved_at = state.flamingos[id].moved_at
+  defp notice_chance(state, f, eye, center, context) do
+    skin = state.skins[f.id]
 
-    moving =
-      if moved_at && DateTime.diff(context.now, moved_at, :millisecond) < 2_000,
-        do: 1.0,
-        else: 0.0
+    cond do
+      f.moved_at && DateTime.diff(context.now, f.moved_at, :millisecond) < 2_000 ->
+        1.0
 
-    min(1.0, 0.1 + 0.9 * (1 - covered) + moving)
+      skin.pattern != nil ->
+        0.1
+
+      true ->
+        colors = Hotel.background(state.scene, eye, center) |> Enum.map(&rgb/1)
+
+        match =
+          skin.faces
+          |> Map.values()
+          |> Enum.frequencies()
+          |> Enum.reduce(0.0, fn {hex, count}, sum ->
+            paint = rgb(hex)
+            contrast = colors |> Enum.map(&distance(paint, &1)) |> Enum.min()
+            sum + count * max(0, 1 - contrast / 180)
+          end)
+
+        1 - 0.9 * match / @faces
+    end
+  end
+
+  defp rgb("#" <> hex), do: Base.decode16!(hex, case: :mixed) |> :binary.bin_to_list()
+
+  defp valid_move?(%{seeker_id: id} = state, %{id: id} = f, move, context) do
+    [x, y, z] = move.pos
+    [sx, _, sz] = f.pos
+    elapsed = DateTime.diff(context.now, f.moved_at || state.seek_started, :millisecond)
+
+    y == 0 and distance(f.pos, move.pos) <= min(2.5, 0.3 + elapsed * 0.0042) and
+      Hotel.clear?(state.scene, [sx, @eye, sz], [x, @eye, z], ["wall"])
+  end
+
+  defp valid_move?(state, f, move, _) do
+    [_, y, _] = move.pos
+    [x, _, z] = center = Hotel.center(move)
+
+    Hotel.height_ok?(y, move.pose, move.pitch) and Hotel.walkable?(state.scene, x, z) and
+      Hotel.clear?(state.scene, Hotel.center(f), center, ["wall"])
   end
 
   defp can_move?(%{phase: :hide} = state, actor), do: actor != state.seeker_id
@@ -534,13 +576,40 @@ defmodule Flamingo.GameModes.Chameleon do
     end
   end
 
-  defp tag_reaches?(state, seeker, target) do
-    with %{pos: [x, y, z], tagged: nil} <- target != seeker && state.flamingos[target],
-         %{pos: [sx, _, sz]} <- state.flamingos[seeker] do
-      :math.sqrt((x - sx) ** 2 + (y + 0.3 - @eye) ** 2 + (z - sz) ** 2) <= @tag_range
+  defp tag_reaches?(state, seeker, target, point) do
+    with %{tagged: nil} = hider <- target != seeker && state.flamingos[target],
+         %{pos: [sx, _, sz], yaw: yaw, pitch: pitch} <- state.flamingos[seeker] do
+      eye = [sx, @eye, sz]
+      range = distance(eye, point)
+      horizontal = range * :math.cos(pitch)
+
+      aim = [
+        sx + horizontal * :math.sin(yaw),
+        @eye - range * :math.sin(pitch),
+        sz + horizontal * :math.cos(yaw)
+      ]
+
+      center = Hotel.center(hider)
+
+      range <= @tag_range + 0.01 and distance(aim, point) <= 0.02 + range * 0.008 and
+        distance(center, point) <= 0.5 and Hotel.clear?(state.scene, point, center, ["wall"]) and
+        Hotel.clear?(state.scene, eye, point, @blockers)
     else
       _ -> false
     end
+  end
+
+  defp distance([x, y, z], [a, b, c]), do: :math.sqrt((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2)
+
+  defp tag(state, target, context) do
+    actor = state.seeker_id
+    ms = DateTime.diff(context.now, state.seek_started, :millisecond)
+    points = 100 + round(50 * time_left(state, context))
+
+    state
+    |> update_in([:flamingos, target], &Map.put(&1, :tagged, %{by: actor, ms: ms}))
+    |> Map.update!(:finds, &(&1 ++ [%{seeker: actor, hider: target, points: points}]))
+    |> add_score(actor, points)
   end
 
   defp time_left(state, context) do

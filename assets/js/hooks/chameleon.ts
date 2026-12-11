@@ -364,9 +364,22 @@ const Chameleon = {
 
     let lastMove = 0;
     let wasMoving = false;
+    const fitHider = (own: Flamingo, data: HotelData) => {
+      const [height, back, front] = data.poses[own.pose];
+      const rotation = new THREE.Euler(own.targetPitch, own.targetYaw, 0, "YXZ");
+      const offset = new THREE.Vector3(0, height / 2, (front - back) / 2).applyEuler(rotation);
+      const center = own.group.position.clone().add(offset);
+      const half = (height * Math.abs(Math.cos(own.targetPitch)) + (front + back) * Math.abs(Math.sin(own.targetPitch))) / 2;
+      center.y = THREE.MathUtils.clamp(center.y, half, data.height - half);
+      collide(data, center, BODY, true);
+      center.y = THREE.MathUtils.clamp(center.y, half, data.height - half);
+      own.group.position.copy(center.sub(offset));
+    };
+
     const sendMove = (moving: boolean) => {
       const own = mine();
       if (!own) return;
+      if (floating() && sceneData) fitHider(own, sceneData);
       const p = own.group.position;
       this.pushEvent("move", {
         pos: [round2(p.x), round2(p.y), round2(p.z)],
@@ -599,8 +612,10 @@ const Chameleon = {
       tracer(gun.localToWorld(new THREE.Vector3(0, 0.02, -0.5)), end);
       if (hit) splat(end, 0.08);
       const owner = hit ? ownerOf(hit.object) : null;
-      this.pushEvent("tag", { target: owner || "miss" }, (reply) => {
-        if (reply.result === "found") return;
+      aim();
+      sendMove(false);
+      this.pushEvent("tag", { target: owner || "miss", point: end.toArray() }, (reply) => {
+        if (reply.result !== "miss") return;
         if (hit) mark(end);
         say("Missed. -3s");
       });
@@ -857,17 +872,16 @@ const Chameleon = {
         dz /= len;
         const p = own.group.position;
         const speed = floating() ? FLOAT : WALK;
-        const center = floating() ? own.bones[1].getWorldPosition(new THREE.Vector3()) : p.clone().setY(0.9);
-        const offset = center.clone().sub(p);
+        if (!firstPerson() && (fx || fz) && own.targetPitch === 0 && own.pose === "stand") own.targetYaw = Math.atan2(dx, dz);
         const move = new THREE.Vector3(dx, fy * 0.8, dz).multiplyScalar(speed * dt);
         const steps = Math.max(1, Math.ceil(move.length() / STEP));
         move.divideScalar(steps);
-        for (let i = 0; i < steps; i++) collide(sceneData, center.add(move), floating() ? BODY : 0.35, floating());
-        center.y = THREE.MathUtils.clamp(center.y, 0.12, sceneData.height - 0.12);
-        p.copy(center.sub(offset));
-        if (!floating()) p.y = 0;
+        for (let i = 0; i < steps; i++) {
+          p.add(move);
+          if (floating()) fitHider(own, sceneData);
+          else collide(sceneData, p, 0.35, false);
+        }
         if (firstPerson()) aim();
-        else if ((fx || fz) && own.targetPitch === 0 && own.pose === "stand") own.targetYaw = Math.atan2(dx, dz);
         if (performance.now() - lastMove > 100) sendMove(true);
       } else if (wasMoving) {
         sendMove(false);
