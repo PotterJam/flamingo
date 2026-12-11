@@ -684,3 +684,48 @@
 .workshop-frame { flex: none; cursor: pointer; border: 2px solid transparent; border-radius: 4px; background: repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
 .workshop-frame:hover { border-color: var(--color-border); }
 .workshop-frame.is-current { border-color: var(--color-border); background-color: var(--color-pink-300); }
+
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.snowflake {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  will-change: transform;
+  animation: snow-fall var(--fall) linear var(--delay) infinite;
+}
+
+.snowflake::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--opacity);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.18);
+  animation: snow-sway var(--sway) ease-in-out var(--delay) infinite alternate;
+}
+
+@keyframes snow-fall {
+  from { transform: translate3d(0, -1rem, 0); }
+  to { transform: translate3d(0, calc(100vh + 1rem), 0); }
+}
+
+@keyframes snow-sway {
+  from { transform: translateX(calc(var(--drift) * -1)); }
+  to { transform: translateX(var(--drift)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall { display: none; }
+}

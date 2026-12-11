@@ -3,6 +3,33 @@ defmodule FlamingoWeb.Layouts do
 
   embed_templates "layouts/*"
 
+  @snowflakes (
+                :rand.seed(:exsss, {12, 25, 2026})
+
+                for _ <- 1..50 do
+                  size = 3 + :rand.uniform() * 5
+                  fall = 26 - size * 2 + :rand.uniform() * 4
+
+                  "--x: #{Float.round(:rand.uniform() * 100, 2)}%; " <>
+                    "--size: #{Float.round(size, 2)}px; " <>
+                    "--fall: #{Float.round(fall, 2)}s; " <>
+                    "--delay: #{Float.round(-:rand.uniform() * fall, 2)}s; " <>
+                    "--sway: #{Float.round(2 + :rand.uniform() * 3, 2)}s; " <>
+                    "--drift: #{Float.round(4 + :rand.uniform() * 16, 2)}px; " <>
+                    "--opacity: #{Float.round(0.6 + size / 20, 2)}"
+                end
+              )
+
+  def snowfall(assigns) do
+    assigns = assign(assigns, :flakes, @snowflakes)
+
+    ~H"""
+    <div id="snowfall" class="snowfall" aria-hidden="true">
+      <span :for={flake <- @flakes} class="snowflake" style={flake}></span>
+    </div>
+    """
+  end
+
   attr :current_scope, :map, required: true
 
   def account_menu(assigns) do
