@@ -145,7 +145,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
   const cover = createCover(world, room.lighting);
   const motions = new Map<string, Motion>();
-  const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; lit: boolean }>();
+  const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number }>();
   const draw = (
     time: number,
     players: Player[],
@@ -168,7 +168,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
         let body = bodies.get(player.id);
         if (
           !body ||
-          body.lit !== !!room.glow ||
+          body.revision !== room.lighting.revision ||
           body.player.x !== player.x ||
           body.player.y !== player.y ||
           body.player.aim !== angle ||
@@ -177,7 +177,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
           const image = layer(96, 96);
           image.translate(48 - player.x, 48 - player.y);
           drawCharacter(image, player, angle, 0, world, room.lighting, { x: player.x, y: player.y, angle, time: 0 });
-          body = { player, canvas: image.canvas, lit: !!room.glow };
+          body = { player, canvas: image.canvas, revision: room.lighting.revision };
           bodies.set(player.id, body);
         }
         ctx.save();

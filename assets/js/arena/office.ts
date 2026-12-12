@@ -1,4 +1,5 @@
 import type { World } from "./protocol";
+import { createLamps } from "./lamps";
 
 export const layer = (width: number, height: number) =>
   Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
@@ -17,87 +18,97 @@ export function office(world: World) {
     walls = layer(width, height),
     spill = layer(width, height);
   let lights: HTMLCanvasElement | null = null;
-  const lamps: number[][] = [];
-  const radius = 134;
-  const lighting = {
-    spill: spill.canvas,
-    at(x: number, y: number) {
-      let dx = -0.12,
-        dy = -1,
-        strength = 0;
-      for (const [a, b] of lamps) {
-        const u = a - x,
-          v = b - y;
-        if (v > 0 || v < -radius) continue;
-        const power = Math.min(1, (36 - (v * 94) / radius - Math.abs(u)) / 24) * (1 - Math.hypot(u, v) / radius);
-        if (power > strength && Math.abs(u) < 130 && Math.hypot(u, v) < radius) {
-          strength = power;
-          const weight = Math.min(1, power * 2);
-          dx = -0.12 * (1 - weight) + (u / 48) * weight;
-          dy = -1 + (v / 48 + 0.9) * weight;
-        }
-      }
-      const length = Math.hypot(dx, dy);
-      return {
-        x: dx / length,
-        y: dy / length,
-        elevation: 0.483 + strength * 0.86,
-        level: Math.min(1, 0.312 + strength),
-      };
-    },
+  const { lamps, fixtures, paint, at, update } = createLamps(world);
+  const lit = layer(width, height);
+  let revision = 0;
+
+  const relight = () => {
+    revision++;
+    paint(spill);
+    spill.save();
+    spill.globalCompositeOperation = "source-atop";
+    spill.fillRect(0, 0, width, height);
+    spill.restore();
+
+    lit.save();
+    lit.drawImage(floor.canvas, 0, 0);
+    lit.globalCompositeOperation = "screen";
+    lit.globalAlpha = 0.69;
+    lit.drawImage(spill.canvas, 0, 0);
+    lit.globalCompositeOperation = "soft-light";
+    lit.globalAlpha = 0.25;
+    lit.fillStyle = "#ff8936";
+    lit.fillRect(0, 0, width, height);
+    lit.restore();
+
+    spill.save();
+    spill.globalCompositeOperation = "destination-in";
+    spill.globalAlpha = 0.42;
+    spill.fillStyle = "black";
+    spill.fillRect(0, 0, width, height);
+    spill.restore();
   };
-  floor.fillStyle = "#484760";
+
+  floor.fillStyle = "#16172c";
   floor.fillRect(0, 0, width, height);
-  walls.fillStyle = "#232338";
-  const names = ["floor-carpet", "floor-stone", "wall-concrete", "sunlight"];
+  walls.fillStyle = "#f2eee6";
+  const names = new Set([
+    ...world.floors.map(({ texture }) => `floor-${texture}`),
+    ...world.decals.map(({ sprite }) => sprite),
+  ]);
   let stopped = false;
-  Promise.all(names.map(load))
-    .then(([carpet, stone, concrete, sunlight]) => {
+  const ready = Promise.all(Array.from(names, async name => [name, await load(name)] as const))
+    .then((loaded) => {
       if (stopped) return;
-      function tile(ctx: CanvasRenderingContext2D, img: HTMLImageElement, h: number) {
-        const pattern = ctx.createPattern(img, "repeat")!;
-        pattern.setTransform(new DOMMatrix().scale(60 / img.width, h / img.height));
-        return pattern;
-      }
+      const images = Object.fromEntries(loaded);
       for (const { texture, points } of world.floors) {
-        floor.fillStyle = tile(floor, { carpet, stone }[texture], 60);
+        const image = images[`floor-${texture}`];
+        const pattern = floor.createPattern(image, "repeat")!;
+        pattern.setTransform(new DOMMatrix().scale(60 / image.width, 60 / image.height));
+        floor.fillStyle = pattern;
         floor.beginPath();
         for (const [x, y] of points) floor.lineTo(x, y);
         floor.fill();
       }
-      for (const { at, angle, size: [w, h] } of world.decals) {
-        floor.save();
-        floor.translate(...at);
-        floor.rotate(angle * Math.PI / 180);
-        floor.drawImage(sunlight, -w / 2, -h / 2, w, h);
-        floor.restore();
+      function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: World["decals"][number]) {
+        ctx.save();
+        ctx.translate(...at);
+        ctx.rotate(angle * Math.PI / 180);
+        const width = sprite === "bay-window" ? w + 4 : w;
+        ctx.drawImage(images[sprite], -width / 2, -h / 2, width, h);
+        ctx.restore();
       }
-      for (const { material, x, y, c, s, w, h } of pieces) {
+      const facade = world.decals.filter(({ sprite }) =>
+        ["bay-window", "sconce", "display", "display-off", "elevators"].includes(sprite),
+      );
+      for (const decal of world.decals) if (!facade.includes(decal)) drawDecal(floor, decal);
+      walls.beginPath();
+      for (const { material, x, y, c, s, w, h, inward } of pieces) {
         if (material !== "concrete") continue;
+        if (inward) {
+          walls.lineWidth = h;
+          walls.lineTo(x - c * w / 2, y - s * w / 2);
+          continue;
+        }
         walls.save();
         walls.transform(c, s, -s, c, x, y);
-        walls.translate(-w / 2, -h / 2);
-        walls.fillStyle = tile(walls, concrete, h);
-        walls.fillRect(0, 0, w, h);
-        if (s === 0 && w >= 180 && y < height - h) {
-          const count = Math.round(w / 270);
-          for (let i = 0; i < count; i++) lamps.push([x - w / 2 + (i + 0.5) * w / count, y + h / 2 - 5]);
-        }
+        walls.fillRect(-w / 2, -h / 2, w, h);
         walls.restore();
       }
-      const shade = layer(width, height);
-      shade.drawImage(walls.canvas, 0, 0);
-      for (let n = 1; n <= 32; n *= 2) shade.drawImage(shade.canvas, n * 0.12, n);
-      shade.globalCompositeOperation = "source-in";
-      shade.fillStyle = "#262649";
-      shade.fillRect(0, 0, width, height);
-      floor.globalAlpha = 0.36;
-      floor.drawImage(shade.canvas, 0, 0);
-      floor.globalAlpha = 1;
+      walls.closePath();
+      walls.strokeStyle = walls.fillStyle;
+      walls.stroke();
+
+      walls.save();
+      walls.globalCompositeOperation = "destination-over";
+      walls.shadowColor = "#63617b";
+      walls.shadowOffsetY = 4;
+      walls.drawImage(walls.canvas, 0, 0);
+      walls.restore();
+
       floor.save();
-      floor.shadowColor = "#0c0f2eaa";
-      floor.shadowBlur = 13;
-      floor.shadowOffsetY = 5;
+      floor.shadowColor = "#0c0f2edb";
+      floor.shadowBlur = 22;
       floor.drawImage(walls.canvas, 0, 0);
       floor.restore();
       let seed = 21;
@@ -116,77 +127,83 @@ export function office(world: World) {
           ctx.lineTo(x + random() * 25, y + random() * 3);
           ctx.stroke();
         }
-        ctx.globalAlpha = ctx === floor ? 0.64 : 0.48;
-        ctx.fillStyle = "#10173c";
+        ctx.globalAlpha = ctx === floor ? 0.43 : 0.11;
+        ctx.fillStyle = "#0d1c49";
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
       }
+      for (const decal of facade) drawDecal(walls, decal);
+
       const glow = layer(width / 2, height / 2);
       glow.scale(0.5, 0.5);
       glow.fillStyle = "black";
       glow.fillRect(0, 0, width, height);
-      for (const [x, y] of lamps) {
-        const g = spill.createRadialGradient(x, y, 0, x, y, radius);
-        g.addColorStop(0, "#ffcc83");
-        g.addColorStop(0.55, "#ff97496a");
-        g.addColorStop(1, "#ff985000");
-        spill.fillStyle = g;
-        spill.beginPath();
-        spill.moveTo(x - 24, y);
-        spill.lineTo(x + 24, y);
-        spill.lineTo(x + 118, y + radius);
-        spill.lineTo(x - 118, y + radius);
-        spill.fill();
-        walls.fillStyle = "#353144";
-        walls.fillRect(x - 26, y - 6, 52, 12);
-        walls.fillStyle = "#ffb247";
-        walls.fillRect(x - 22, y - 3, 44, 6);
-        walls.fillStyle = "#fffdda";
-        walls.fillRect(x - 19, y - 2, 38, 4);
+      glow.globalCompositeOperation = "lighten";
+      for (const { x, y, angle, light, sprite } of lamps) {
+        if (sprite === "bay-window" || sprite === "linear" || sprite === "globe") continue;
+        if (fixtures) {
+          walls.save();
+          walls.translate(x, y);
+          walls.rotate(angle);
+          walls.fillStyle = "#353144";
+          walls.fillRect(-26, -6, 52, 12);
+          walls.fillStyle = light === "cold" ? "#5bccff" : "#ffb247";
+          walls.fillRect(-22, -3, 44, 6);
+          walls.fillStyle = light === "cold" ? "#edffff" : "#fffdda";
+          walls.fillRect(-19, -2, 38, 4);
+          walls.restore();
+        }
+
         glow.save();
+        glow.globalAlpha = sprite === "display" ? 0.12 : 0.27;
         glow.translate(x, y);
-        glow.scale(1.65, 1);
+        glow.rotate(angle);
+        glow.scale(sprite === "display" ? 3 : 1.65, 1);
         const bloom = glow.createRadialGradient(0, 0, 0, 0, 0, 44);
-        ["white", "white", "#ffec00", "#af2600", "#350000", "black"].forEach((color, i) =>
+        const mask = light === "cold" ? ["#00ecff", "#0026af", "#000035"] : ["#ffec00", "#af2600", "#350000"];
+        const core = fixtures ? "white" : mask[0];
+        [core, core, ...mask, "black"].forEach((color, i) =>
           bloom.addColorStop([0, 0.065, 0.12, 0.28, 0.65, 1][i], color),
         );
         glow.fillStyle = bloom;
         glow.fillRect(-44, -44, 88, 88);
         glow.restore();
       }
-      spill.globalCompositeOperation = "source-atop";
-      for (let i = 0; i < 9500; i++) {
-        const x = random() * width,
-          y = random() * height;
-        spill.strokeStyle = random() > 0.5 ? "#603955" : "#fff2be";
-        spill.globalAlpha = 0.04 + random() * 0.18;
-        spill.lineWidth = random() ** 2 * 18 + 1;
-        spill.beginPath();
-        spill.moveTo(x, y);
-        spill.lineTo(x + random() * 85, y - random() * 10);
-        spill.stroke();
+      const brush = layer(512, 512);
+      for (let i = 0; i < 1280; i++) {
+        const x = random() * 512, y = random() * 512;
+        brush.strokeStyle = random() > 0.5 ? "#603955" : "#fff2be";
+        brush.globalAlpha = 0.04 + random() * 0.18;
+        brush.lineWidth = random() ** 2 * 18 + 1;
+        brush.beginPath();
+        brush.moveTo(x, y);
+        brush.lineTo(x + random() * 85, y - random() * 10);
+        brush.stroke();
       }
-      floor.globalCompositeOperation = "screen";
-      floor.globalAlpha = 0.69;
-      floor.drawImage(spill.canvas, 0, 0);
-      floor.globalCompositeOperation = "soft-light";
-      floor.globalAlpha = 0.25;
-      floor.fillStyle = "#ff8936";
-      floor.fillRect(0, 0, width, height);
-      spill.globalCompositeOperation = "destination-in";
-      spill.globalAlpha = 0.42;
-      spill.fillStyle = "black";
-      spill.fillRect(0, 0, width, height);
+      spill.fillStyle = spill.createPattern(brush.canvas, "repeat")!;
+      relight();
       lights = glow.canvas;
     })
     .catch((error) => console.error("Arena office textures unavailable", error));
   return {
-    floor: floor.canvas,
+    get floor() {
+      return lights ? lit.canvas : floor.canvas;
+    },
     walls: walls.canvas,
     get glow() {
       return lights;
     },
-    lighting,
+    lighting: {
+      spill: spill.canvas,
+      ready,
+      at,
+      get revision() {
+        return revision;
+      },
+      update(ids: Map<number, number>) {
+        if (update(ids) && lights) relight();
+      },
+    },
     stop() {
       stopped = true;
     },

@@ -1,6 +1,12 @@
 {
   "floors": ["carpet", "stone"],
   "props": {
+    "bay-window": {"size": [121, 30]},
+    "globe": {"size": [18, 18]},
+    "linear": {"size": [112, 7]},
+    "display": {"size": [108, 14]},
+    "display-off": {"size": [108, 14]},
+    "sconce": {"size": [27, 10]},
     "desk": {"size": [60, 27], "hits": 3},
     "studio": {"size": [60, 34], "hits": 3},
     "hotdesk": {"size": [60, 34], "hits": 3},

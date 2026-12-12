@@ -3,6 +3,7 @@ export type Piece = {
   material: "glass" | "wood" | "concrete" | "desk" | "workstation" | "chair" | "sofa" | "copier"
     | "plant" | "espresso" | "studio" | "hotdesk";
   hits: number | null;
+  inward?: 1 | -1;
 };
 export type World = {
   width: number;
@@ -14,8 +15,8 @@ export type World = {
   pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
-  floors: { texture: "carpet" | "stone"; points: [number, number][] }[];
-  decals: { sprite: "sunlight"; at: [number, number]; angle: number; size: [number, number] }[];
+  floors: { texture: string; points: [number, number][] }[];
+  decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
   pieces: Piece[];
   you: string;
 };

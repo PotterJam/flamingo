@@ -2,15 +2,22 @@ defmodule Flamingo.GameModes.Arena.Geometry do
   @far 1.0e9
 
   def pieces(%{"version" => 1, "bounds" => bounds, "walls" => walls, "decals" => decals}, props) do
+    segments = Enum.zip(bounds, tl(bounds) ++ [hd(bounds)])
+    winding = Enum.sum(for {[x, y], [u, v]} <- segments, do: x * v - y * u)
+
     edges =
-      for {a, b} <- Enum.zip(bounds, tl(bounds) ++ [hd(bounds)]),
-          do: %{
+      for {a, b} <- segments do
+        [piece] =
+          split(%{
             "from" => a,
             "to" => b,
             "material" => "concrete",
             "thickness" => 30,
             "indestructible" => true
-          }
+          })
+
+        Map.put(piece, :inward, if(winding > 0, do: 1, else: -1))
+      end
 
     furniture =
       for %{"sprite" => sprite, "at" => [x, y], "angle" => angle} <- decals,
@@ -29,7 +36,7 @@ defmodule Flamingo.GameModes.Arena.Geometry do
         }
       end
 
-    Enum.flat_map(edges ++ walls, &split/1) ++ furniture
+    edges ++ Enum.flat_map(walls, &split/1) ++ furniture
   end
 
   defp split(%{"from" => [x, y], "to" => [u, v], "material" => material, "thickness" => h} = wall) do

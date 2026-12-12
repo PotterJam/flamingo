@@ -60,8 +60,11 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  col=mix(col,blurred,controls.z*.93);vec2 drift=px*d*.72;
  col.r+=(texture(scene,uv+drift).r-texture(scene,uv).r)*.8;col.b+=(texture(scene,uv-drift).b-texture(scene,uv).b)*.8;
  vec2 lightUV=(camera+uv/px)/(2.*vec2(textureSize(lights,0)));
- vec3 m=texture(lights,lightUV).rgb;vec3 tint=vec3(1.,.56,.17);
- col+=(1.-col)*(tint*m.r*controls.x*1.9+vec3(1.,.17,.055)*m.g*controls.y*2.)*(1.-m.b);
+ vec3 m=texture(lights,lightUV).rgb;
+ bool cold=m.b>m.r;
+ vec3 tint=cold?vec3(.17,.67,1.):vec3(1.,.56,.17);
+ vec3 fringe=cold?vec3(.055,.45,1.):vec3(1.,.17,.055);
+ col+=(1.-col)*(tint*max(m.r,m.b)*controls.x*1.9+fringe*m.g*controls.y*2.)*(1.-min(m.r,m.b));
  col*=1.-.34*dot(d,d)*1.6;
  float luma=clamp(dot(col,vec3(.2126,.7152,.0722)),0.,1.);
  float response=mix(1.,4.*luma*(1.-luma),grain.y);
