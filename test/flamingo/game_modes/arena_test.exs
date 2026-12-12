@@ -1,0 +1,139 @@
+defmodule Flamingo.GameModes.ArenaTest do
+  use ExUnit.Case, async: true
+
+  alias Flamingo.GameModes.Arena
+  alias Arena.{Bots, Level, Rules}
+
+  defp game(a, b) do
+    state =
+      Enum.reduce([:a, :b], Arena.new(), fn id, state ->
+        context = %{roster: %{players: %{id => %{avatar: %{"head" => 0}}}}}
+        {:ok, %{state: state}} = Arena.admit_member(state, %{id: id}, context)
+        state
+      end)
+
+    {:ok, %{state: state}} = Arena.start(state, %{}, %{})
+
+    state
+    |> update_in([:players, :a], &Map.merge(&1, Level.centre(a)))
+    |> update_in([:players, :b], &Map.merge(&1, Level.centre(b)))
+  end
+
+  defp fire(state) do
+    Enum.reduce(state.players.a.cooldown..0//-1, state, fn left, state ->
+      input = %{
+        seq: state.tick + 1,
+        move: {0, 0},
+        aim: 0,
+        fire: left == 0,
+        reload: false,
+        view_tick: state.tick
+      }
+
+      {:continue, state} = state |> Arena.input(:a, input) |> Arena.tick()
+      state
+    end)
+  end
+
+  test "every player start has room for the full player radius" do
+    walls = Level.fresh().walls
+    assert [_ | _] = Level.spawns()
+
+    for point <- Level.spawns() do
+      assert Rules.clear?(point, point, walls, :movement)
+      assert Rules.settle(point, walls) == point
+    end
+  end
+
+  test "hunters can navigate from every other start toward the first player" do
+    [target | starts] = Level.spawns()
+
+    for start <- starts do
+      state = game(Level.cell_of(target), Level.cell_of(start))
+      {%{b: [input]}, _} = Bots.inputs(%{state | bots: %{b: Bots.hunter()}})
+      refute input.move == {0, 0}, "Hunter stranded at #{inspect(start)}"
+    end
+  end
+
+  test "rotated pieces stop a ray and push a player along the wall normal" do
+    wall = %{"from" => [88, 91], "to" => [112, 109], "material" => "wood", "thickness" => 12}
+
+    map = %{
+      "version" => 1,
+      "walls" => [wall],
+      "decals" => [],
+      "bounds" => [[0, 0], [200, 0], [200, 200], [0, 200]]
+    }
+
+    walls = Arena.Geometry.pieces(map, %{}) |> Enum.with_index()
+    assert {40.0, [{_, 40.0}]} = Rules.trace(%{x: 50, y: 100}, 1, 0, walls)
+    assert %{x: 88.0, y: 116.0} = Rules.settle(%{x: 94, y: 108}, walls)
+  end
+
+  test "glass blocks movement but not vision or damage, and panes past the target survive" do
+    state = game({10, 3}, {18, 3})
+    %{a: a, b: b} = state.players
+    assert Rules.sees?(a, b, state.level.walls)
+    refute Rules.clear?(a, b, state.level.walls, :movement)
+    assert Rules.settle(%{x: 362, y: 105}, state.level.walls).x == 358
+    state = fire(state)
+    assert %{broken: [[id, 0]], shots: [%{hit: :b}]} = Arena.frame(state)
+    assert %{material: "glass", x: 375.0, y: 105.0} = Enum.at(Level.pieces(), id)
+    assert Rules.clear?(a, b, state.level.walls, :movement)
+    assert state.players.b.health == 66
+    refute Rules.clear?(b, %{x: 800, y: 105}, state.level.walls, :movement)
+  end
+
+  test "wood splinters on the first shot and opens on the second until the round resets" do
+    state = game({8, 7}, {16, 7})
+    %{a: a, b: b} = state.players
+    refute Rules.sees?(a, b, state.level.walls)
+    state = fire(state)
+    assert %{broken: [], damage: damage, shots: [%{hit: nil, x2: 369.0}]} = Arena.frame(state)
+    assert [{id, 1}] = Map.to_list(damage)
+    refute Rules.sees?(a, b, state.level.walls)
+    state = fire(state)
+    assert %{broken: [[^id, 0]], shots: [%{hit: nil, x2: 369.0}]} = Arena.frame(state)
+    assert Rules.sees?(a, b, state.level.walls)
+    refute Rules.clear?(%{a | y: 255}, %{b | y: 255}, state.level.walls, :movement)
+    {:continue, reset} = Arena.tick(%{state | phase: :round_over, resume_at: state.tick})
+    assert %{broken: [], round: 2} = Arena.frame(reset)
+    refute Rules.sees?(a, b, reset.level.walls)
+  end
+
+  test "a desk absorbs three hits before the next shot can reach the player behind it" do
+    state = game({5, 6}, {11, 6}) |> fire()
+    assert %{broken: [], shots: [%{hit: nil, x2: 225.0}]} = Arena.frame(state)
+    state = fire(state)
+    assert %{broken: [], shots: [%{hit: nil}]} = Arena.frame(state)
+    state = fire(state)
+    assert %{broken: [[id, 0]], shots: [%{hit: nil}]} = Arena.frame(state)
+    assert %{material: "desk"} = Enum.at(Level.pieces(), id)
+    assert %{shots: [%{hit: :b}]} = state |> fire() |> Arena.frame()
+  end
+
+  test "a chair breaks immediately while larger furniture retains cover for two hits" do
+    level = Level.fresh()
+
+    for {material, hits} <- [
+          {"chair", 1},
+          {"workstation", 3},
+          {"sofa", 3},
+          {"copier", 3},
+          {"espresso", 2},
+          {"plant", 1}
+        ] do
+      {piece, id} = Enum.find(level.walls, fn {p, _} -> p.material == material end)
+      from = %{x: piece.x - piece.c * piece.w, y: piece.y - piece.s * piece.w}
+      damaged = Level.damage(level, List.duplicate({id, 90}, hits - 1))
+      refute Rules.clear?(from, piece, damaged.walls, :movement)
+      assert %{broken: [[^id, -35]], walls: walls} = Level.damage(damaged, [{id, -35}, {id, 80}])
+      assert Rules.clear?(from, piece, walls, :movement)
+    end
+  end
+
+  test "the perimeter stays solid" do
+    assert %{broken: [], shots: [%{x2: 1770.0}]} =
+             game({57, 6}, {52, 6}) |> fire() |> Arena.frame()
+  end
+end

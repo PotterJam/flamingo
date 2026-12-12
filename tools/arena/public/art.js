@@ -15,7 +15,7 @@ export function patterns(step) {
 }
 
 export function prop({ sprite, at, angle }, index, selected, art) {
-  const [w,h] = props[sprite];
+  const [w,h] = props[sprite].size;
   const box = `x="${-w/2}" y="${-h/2}" width="${w}" height="${h}"`;
   return `<g data-index="${index}" data-layer="decals" transform="translate(${at}) rotate(${angle})">
     ${art ? `<image href="art/${sprite}.png" ${box}/>` : `<rect ${box} fill="#ba7aa366"/>`}

@@ -19,6 +19,7 @@ defmodule Flamingo.GameModes.Arena do
       bots: %{},
       inputs: %{},
       tick: 0,
+      level: Level.fresh(),
       history: [],
       shots: []
     }
@@ -42,25 +43,15 @@ defmodule Flamingo.GameModes.Arena do
     if bots in 0..@max_bots do
       hunters = for n <- 1..bots//1, do: {"bot-#{n}", Bots.hunter()}
 
-      sentries =
-        for {home, n} <- Enum.with_index(Level.guards(), 1),
-            bots > 0,
-            do: {"sentry-#{n}", Bots.sentry(Spawns.facing(home))}
-
       state = %{
         state
-        | bots: Map.new(hunters ++ sentries),
+        | bots: Map.new(hunters),
           settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
       }
 
       state =
         Enum.reduce(hunters, state, fn {id, _}, state ->
           add_player(state, id, Spawns.at(map_size(state.players)), bot_animal(state))
-        end)
-
-      state =
-        Enum.reduce(sentries, state, fn {id, brain}, state ->
-          add_player(state, id, brain.home, bot_animal(state))
         end)
 
       ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
@@ -108,13 +99,18 @@ defmodule Flamingo.GameModes.Arena do
           inputs
           |> Map.get(id, [])
           |> Enum.reverse()
-          |> Enum.reduce({player, fired}, &apply_input(id, &1, &2))
+          |> Enum.reduce({player, fired}, &apply_input(id, &1, &2, state.level.walls))
 
         {{id, player}, fired}
       end)
 
     players = Map.new(players)
-    shots = Enum.map(fired, &Shots.resolve(&1, state.tick, state.history, players))
+
+    {shots, impacts} =
+      fired
+      |> Enum.map(&Shots.resolve(&1, state.tick, state.history, players, state.level.walls))
+      |> Enum.unzip()
+
     tick = state.tick + 1
 
     players =
@@ -130,6 +126,7 @@ defmodule Flamingo.GameModes.Arena do
         bots: bots,
         inputs: %{},
         tick: tick,
+        level: Level.damage(state.level, List.flatten(impacts)),
         shots: shots,
         history: Shots.record(state.history, tick, players)
     }
@@ -138,6 +135,8 @@ defmodule Flamingo.GameModes.Arena do
   def frame(state) do
     %{
       tick: state.tick,
+      broken: state.level.broken,
+      damage: state.level.damage,
       round: state.round,
       wins: state.wins,
       phase: state.phase,
@@ -192,13 +191,11 @@ defmodule Flamingo.GameModes.Arena do
   defp advance(state), do: state
 
   defp next_round(state) do
-    homes = Bots.homes(state.bots)
-
     players =
       state.players
       |> Enum.with_index(state.round)
       |> Map.new(fn {{id, player}, i} ->
-        {id, fresh(Map.get_lazy(homes, id, fn -> Spawns.at(i) end), player.seq, player.animal)}
+        {id, fresh(Spawns.at(i), player.seq, player.animal)}
       end)
 
     %{
@@ -208,6 +205,7 @@ defmodule Flamingo.GameModes.Arena do
         winner: nil,
         resume_at: nil,
         players: players,
+        level: Level.fresh(),
         history: [],
         shots: []
     }
@@ -239,12 +237,12 @@ defmodule Flamingo.GameModes.Arena do
 
   defp damage(player, _shot), do: player
 
-  defp apply_input(id, input, {%{alive: true} = player, fired}) do
-    player = %{Rules.move(player, input.move) | aim: input.aim, seq: input.seq}
+  defp apply_input(id, input, {%{alive: true} = player, fired}, walls) do
+    player = %{Rules.move(player, input.move, walls) | aim: input.aim, seq: input.seq}
     Shots.trigger(id, player, input, fired)
   end
 
-  defp apply_input(_id, input, {player, fired}), do: {%{player | seq: input.seq}, fired}
+  defp apply_input(_id, input, {player, fired}, _walls), do: {%{player | seq: input.seq}, fired}
 
   defp ok(state, timers \\ []),
     do: {:ok, %{state: state, reply: :ok, timers: timers, status: status(state)}}

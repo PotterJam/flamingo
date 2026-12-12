@@ -4,6 +4,7 @@ import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
 import { createFog } from "./fog";
 import { connect } from "./net";
+import { createDestruction } from "./destruction";
 import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import type { Position } from "./rules";
@@ -28,8 +29,8 @@ const ArenaGame = {
     let renderer: ReturnType<typeof createRenderer> | null = null;
     const input = trackInput(canvas);
     const sounds = createSounds();
-    let heard = new Set<string>();
     let world: World | null = null;
+    let destruction: ReturnType<typeof createDestruction>;
     let frame: Frame | null = null;
     let prediction: ReturnType<typeof predict> | null = null;
     let fog: ReturnType<typeof createFog> | null = null;
@@ -65,15 +66,25 @@ const ArenaGame = {
 
     window.addEventListener("resize", resize);
 
+    const updateCover = (update: ReturnType<typeof destruction.present>) => {
+      if (!update) return;
+      const { displayed } = destruction;
+      if (update.changed) fog = createFog(displayed);
+      renderer?.cover(update.broken, update.damage, !!frame && !reducedMotion.matches);
+      const listener = prediction?.position();
+      if (listener) sounds.environment(displayed, listener, update.struck, update.shattered);
+    };
+
     const net = connect(canvas.dataset.room!, canvas.dataset.token!, {
       onJoin: (joined) => {
         world = joined;
-        prediction = predict(joined);
+        destruction = createDestruction(joined);
+        frame = null;
+        prediction = predict(joined, destruction.before);
         others = interpolate(joined);
-        fog = createFog(joined);
         resize();
         renderer?.stop();
-        renderer = createRenderer(ctx, joined);
+        renderer = createRenderer(ctx, destruction.displayed);
       },
       onFrame: (next) => {
         if (frame && next.round !== frame.round) {
@@ -85,6 +96,12 @@ const ArenaGame = {
           angles.clear();
           pending = [];
         }
+        const server = next.players.find((player) => player.id === world?.you);
+        if (server) {
+          updateCover(destruction.receive(next, server.seq));
+          prediction?.reconcile(server);
+          pending = pending.filter((shot) => shot.seq > server.seq);
+        }
         frame = next;
         others?.push(next);
         next.shots.forEach((shot) => {
@@ -93,9 +110,6 @@ const ArenaGame = {
           angles.set(shot.hit, angle);
           if (shot.hit === world?.you) camera.hit(angle, performance.now());
         });
-        const server = me();
-        if (server) prediction?.reconcile(server);
-        if (server) pending = pending.filter((shot) => shot.seq > server.seq);
       },
     });
 
@@ -119,9 +133,10 @@ const ArenaGame = {
         const targets = others
           .players()
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
-        const { hit, to } = shoot(from, next.aim, targets, world);
+        const { hit, to, impacts } = shoot(from, next.aim, targets, world);
         fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, age: 0, at: performance.now() });
         sounds.shot();
+        if (impacts.length) updateCover(destruction.predict(seq, impacts, next.aim));
         if (hit) {
           const latest = frame?.players.find((player) => player.id === hit.id) ?? hit;
           const owed = pending.filter((shot) => shot.id === hit.id).length * world.pistol.damage;
@@ -183,17 +198,19 @@ const ArenaGame = {
         }
       });
       alive = new Map(raw.map((player) => [player.id, player.alive]));
+      const { due: frames, tracers: remote } = others.shots();
+      for (const next of frames) {
+        for (const shot of next.shots) {
+          if (shot.shooter === you) continue;
+          sounds.otherShot(destruction.displayed, own, { x: shot.x1, y: shot.y1 });
+          if (shot.hit) effects.hit({ x: shot.x2, y: shot.y2 }, Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1));
+        }
+        const player = next.players.find((player) => player.id === you);
+        if (player) updateCover(destruction.present(next, player.seq));
+      }
       const seen = server.alive && fogged ? fog!.view(own, drawn) : null;
       const players = [...(seen?.visible ?? drawn), own];
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
-      const theirs = others.shots().filter((shot) => shot.shooter !== you);
-      const keys = theirs.map((shot) => `${shot.shooter}:${Math.round(others!.renderTick() - shot.age)}`);
-      theirs.forEach((shot, i) => {
-        if (heard.has(keys[i])) return;
-        sounds.otherShot(shot.x1, world!.width);
-        if (shot.hit) effects.hit({ x: shot.x2, y: shot.y2 }, Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1));
-      });
-      heard = new Set(keys);
       const banner =
         frame!.phase !== "round_over"
           ? null
@@ -201,7 +218,7 @@ const ArenaGame = {
             ? `Round won · ${frame!.wins[you]}`
             : "Round lost";
       const tracers = [
-        ...theirs,
+        ...remote.filter((shot) => shot.shooter !== you),
         ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
       ];
       renderer?.draw(

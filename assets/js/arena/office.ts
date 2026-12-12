@@ -1,10 +1,9 @@
 import type { World } from "./protocol";
-import { solid } from "./rules";
 
 export const layer = (width: number, height: number) =>
   Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
 
-const load = (name: string) => {
+export const load = (name: string) => {
   const image = new Image();
   image.src = `/images/arena/${name}.png`;
   return image.decode().then(() => image);
@@ -13,7 +12,7 @@ const load = (name: string) => {
 export type Lighting = ReturnType<typeof office>["lighting"];
 
 export function office(world: World) {
-  const { width, height, cell } = world;
+  const { width, height, pieces } = world;
   const floor = layer(width, height),
     walls = layer(width, height),
     spill = layer(width, height);
@@ -50,58 +49,41 @@ export function office(world: World) {
   floor.fillStyle = "#484760";
   floor.fillRect(0, 0, width, height);
   walls.fillStyle = "#232338";
-  const cells: number[][] = [];
-  world.walls.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++)
-      if (solid(world, i, j)) {
-        cells.push([i, j]);
-        walls.fillRect(i * cell, j * cell, cell, cell);
-      }
-  });
-  const names = ["floor-carpet", "floor-stone", "wall-concrete", "wall-wood", "desk", "plant"];
+  const names = ["floor-carpet", "floor-stone", "wall-concrete", "sunlight"];
   let stopped = false;
   Promise.all(names.map(load))
-    .then(([carpet, stone, concrete, wood, desk, plant]) => {
+    .then(([carpet, stone, concrete, sunlight]) => {
       if (stopped) return;
       function tile(ctx: CanvasRenderingContext2D, img: HTMLImageElement, h: number) {
         const pattern = ctx.createPattern(img, "repeat")!;
         pattern.setTransform(new DOMMatrix().scale(60 / img.width, h / img.height));
         return pattern;
       }
-      floor.fillStyle = tile(floor, carpet, 60);
-      floor.fillRect(0, 0, width, height);
-      floor.fillStyle = tile(floor, stone, 60);
-      floor.fillRect(0, 9 * cell, width, 5 * cell);
-      floor.fillRect(38 * cell, 25 * cell, width, height);
-      const masonry = tile(walls, concrete, cell),
-        panel = tile(walls, wood, cell);
-      const furniture = layer(width, height);
-      for (const [i, j] of cells) {
-        const x = i * cell,
-          y = j * cell;
-        const left = solid(world, i - 1, j),
-          right = solid(world, i + 1, j),
-          up = solid(world, i, j - 1),
-          down = solid(world, i, j + 1);
-        const vertical = (up || down) && !left && !right;
+      for (const { texture, points } of world.floors) {
+        floor.fillStyle = tile(floor, { carpet, stone }[texture], 60);
+        floor.beginPath();
+        for (const [x, y] of points) floor.lineTo(x, y);
+        floor.fill();
+      }
+      for (const { at, angle, size: [w, h] } of world.decals) {
+        floor.save();
+        floor.translate(...at);
+        floor.rotate(angle * Math.PI / 180);
+        floor.drawImage(sunlight, -w / 2, -h / 2, w, h);
+        floor.restore();
+      }
+      for (const { material, x, y, c, s, w, h } of pieces) {
+        if (material !== "concrete") continue;
         walls.save();
-        if (vertical) {
-          walls.translate(x + cell, 0);
-          walls.rotate(Math.PI / 2);
-          walls.fillStyle = i > 0 && i < world.walls[j].length - 1 ? panel : masonry;
-          walls.fillRect(y, 0, cell, cell);
-        } else {
-          walls.fillStyle = masonry;
-          walls.fillRect(x, y, cell, cell);
+        walls.transform(c, s, -s, c, x, y);
+        walls.translate(-w / 2, -h / 2);
+        walls.fillStyle = tile(walls, concrete, h);
+        walls.fillRect(0, 0, w, h);
+        if (s === 0 && w >= 180 && y < height - h) {
+          const count = Math.round(w / 270);
+          for (let i = 0; i < count; i++) lamps.push([x - w / 2 + (i + 0.5) * w / count, y + h / 2 - 5]);
         }
         walls.restore();
-        if (!left && !right && !up && !down) furniture.drawImage(plant, x - 6, y - 6, cell + 12, cell + 12);
-        if (!left && right && down && solid(world, i + 1, j + 1) && !up && j > 0) {
-          let n = 2;
-          while (solid(world, i + n, j) && solid(world, i + n, j + 1)) n++;
-          furniture.drawImage(desk, x, y, n * cell, 2 * cell);
-        }
-        if (left && right && !down && !up && (i + j) % 9 === 4) lamps.push([x + cell / 2, y + cell - 5]);
       }
       const shade = layer(width, height);
       shade.drawImage(walls.canvas, 0, 0);
@@ -139,10 +121,6 @@ export function office(world: World) {
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
       }
-      furniture.globalCompositeOperation = "source-atop";
-      furniture.fillStyle = "#10173c66";
-      furniture.fillRect(0, 0, width, height);
-      walls.drawImage(furniture.canvas, 0, 0);
       const glow = layer(width / 2, height / 2);
       glow.scale(0.5, 0.5);
       glow.fillStyle = "black";

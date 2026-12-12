@@ -49,13 +49,13 @@ defmodule Flamingo.GameModes.Arena.Shots do
     Enum.take([{tick, positions} | history], @history_ticks)
   end
 
-  def resolve(shot, tick, history, players) do
+  def resolve(shot, tick, history, players, walls) do
     at = shot.view_tick |> max(tick - @rewind_ticks) |> min(tick)
     seen = positions_at(history, at)
     dx = :math.cos(shot.aim)
     dy = :math.sin(shot.aim)
 
-    wall = Rules.sight(shot, dx, dy)
+    {wall, pieces} = Rules.trace(shot, dx, dy, walls)
 
     hit =
       for {id, %{alive: true} = p} <- players,
@@ -66,21 +66,24 @@ defmodule Flamingo.GameModes.Arena.Shots do
 
     {target, length} = Enum.min_by(hit, &elem(&1, 1), fn -> {nil, wall} end)
 
-    %{
+    result = %{
       shooter: shot.shooter,
       hit: target,
       damage: if(target, do: Rules.pistol().damage, else: 0),
-      body: target && knocked(Map.get(seen, target, players[target]), dx, dy),
+      body: target && knocked(Map.get(seen, target, players[target]), dx, dy, walls),
       x1: shot.x,
       y1: shot.y,
       x2: shot.x + dx * length,
       y2: shot.y + dy * length
     }
+
+    direction = round(shot.aim * 180 / :math.pi())
+    {result, for({id, distance} <- pieces, distance <= length, do: {id, direction})}
   end
 
-  defp knocked(at, dx, dy) do
+  defp knocked(at, dx, dy, walls) do
     push = Rules.pistol().knockback
-    Rules.settle(%{x: at.x + dx * push, y: at.y + dy * push})
+    Rules.settle(%{x: at.x + dx * push, y: at.y + dy * push}, walls)
   end
 
   defp positions_at(history, at) do

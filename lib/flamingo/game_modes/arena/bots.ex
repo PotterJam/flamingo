@@ -5,11 +5,9 @@ defmodule Flamingo.GameModes.Arena.Bots do
   @reaction_ticks 8
   @wobble 0.12
 
-  def hunter, do: %{kind: :hunter, target: nil, since: 0}
-  def sentry(home), do: %{kind: :sentry, home: home, target: nil, since: 0}
+  def hunter, do: %{target: nil, since: 0}
 
-  def homes(bots),
-    do: for({id, %{kind: :sentry, home: home}} <- bots, into: %{}, do: {id, home})
+  def inputs(state) when map_size(state.bots) == 0, do: {%{}, %{}}
 
   def inputs(state) do
     humans =
@@ -17,10 +15,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
           p.alive,
           do: {id, p}
 
-    fields =
-      if Enum.any?(state.bots, &match?({_, %{kind: :hunter}}, &1)),
-        do: Map.new(humans, fn {id, p} -> {id, field(p)} end),
-        else: %{}
+    fields = Map.new(humans, fn {id, p} -> {id, field(p, state.level.blocked)} end)
 
     decisions =
       Map.new(state.bots, fn {id, brain} ->
@@ -31,14 +26,14 @@ defmodule Flamingo.GameModes.Arena.Bots do
      Map.new(decisions, fn {id, {_, brain}} -> {id, brain} end)}
   end
 
-  defp decide(state, %{alive: true} = me, %{kind: :hunter} = brain, humans, fields) do
+  defp decide(state, %{alive: true} = me, brain, humans, fields) do
     case nearest(me, humans) do
       nil ->
         idle(state, me, brain)
 
       {target_id, target} ->
-        seen = Rules.sees?(me, target)
-        open = Rules.clear?(me, target)
+        seen = Rules.sees?(me, target, state.level.walls)
+        open = Rules.clear?(me, target, state.level.walls, :movement)
         brain = watch(brain, target_id, seen, state.tick)
 
         move =
@@ -56,17 +51,6 @@ defmodule Flamingo.GameModes.Arena.Bots do
           end
 
         {input(state, me, move, aim, fire?(state, brain, seen)), brain}
-    end
-  end
-
-  defp decide(state, %{alive: true} = me, %{kind: :sentry} = brain, humans, _fields) do
-    case nearest(me, Enum.filter(humans, fn {_, p} -> Rules.sees?(me, p) end)) do
-      nil ->
-        idle(state, me, brain)
-
-      {target_id, target} ->
-        brain = watch(brain, target_id, true, state.tick)
-        {input(state, me, {0, 0}, aim_at(state, me, target), fire?(state, brain, true)), brain}
     end
   end
 
@@ -109,7 +93,8 @@ defmodule Flamingo.GameModes.Arena.Bots do
           {dx, dy} != {0, 0},
           next <- [{x + dx, y + dy}],
           Map.has_key?(field, next),
-          dx == 0 or dy == 0 or not (Level.solid?(x + dx, y) or Level.solid?(x, y + dy)),
+          dx == 0 or dy == 0 or
+            (Map.has_key?(field, {x + dx, y}) and Map.has_key?(field, {x, y + dy})),
           do: next
 
     case Enum.min_by(options, &field[&1], fn -> nil end) do
@@ -118,12 +103,12 @@ defmodule Flamingo.GameModes.Arena.Bots do
     end
   end
 
-  defp field(target) do
+  defp field(target, walls) do
     start = Level.cell_of(target)
-    spread(:queue.from_list([start]), %{start => 0})
+    spread(:queue.from_list([start]), %{start => 0}, walls)
   end
 
-  defp spread(queue, field) do
+  defp spread(queue, field, walls) do
     case :queue.out(queue) do
       {:empty, _} ->
         field
@@ -132,14 +117,15 @@ defmodule Flamingo.GameModes.Arena.Bots do
         d = field[cell] + 1
 
         {queue, field} =
-          for next <- [{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}],
-              not Level.solid?(elem(next, 0), elem(next, 1)),
+          for {i, j} = next <- [{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}],
+              i >= 0 and j >= 0 and i * 30 < Level.width() and j * 30 < Level.height(),
+              not Map.has_key?(walls, next),
               not Map.has_key?(field, next),
               reduce: {rest, field} do
             {queue, field} -> {:queue.in(next, queue), Map.put(field, next, d)}
           end
 
-        spread(queue, field)
+        spread(queue, field, walls)
     end
   end
 end

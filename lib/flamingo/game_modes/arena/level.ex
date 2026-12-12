@@ -1,64 +1,65 @@
 defmodule Flamingo.GameModes.Arena.Level do
-  @cell 30
-  @rows """
-        ############################################################
-        #...........#...........#...........#...........#..........#
-        #...........#...........#......s....#...........#..........#
-        #...s.......#...........#...........#...........#......s...#
-        #...........#....s......#...........#...........#..........#
-        #...........#...........#...........#......s....#..........#
-        #...........#...........#...........#...........#..........#
-        #...........#g..........#...........#...........#..........#
-        #...........#...........#...........#...........#..........#
-        ######...########...#########...########...#########...#####
-        #..........................................................#
-        #.................#...........#....g......#................#
-        #..........................................................#
-        ####....############....###############...#########...######
-        #........g..........................#..........#...........#
-        #................................s..#..........#...........#
-        #....#####....#####....#####........#..........#.........s.#
-        #....#####....#####....#####........#..........#...........#
-        #..............................##.......####...#...####....#
-        #.s............................##.......####...#...####....#
-        #..............................##.......####...#...####....#
-        #......#####....#####....#####......#..........#...........#
-        #......#####....#####....#####......#........s.#...........#
-        #...................................#g.........#...........#
-        #...................................#..........#...........#
-        ##########...################...####################...#####
-        #..................#.....................#.................#
-        #..................#g.................s..#.................#
-        #..................#.....##.......##.....#...............s.#
-        #.....######.............##.......##.......................#
-        #.....######...............................................#
-        #.............................................#...#...#....#
-        #..................#........#####........#g...#...#...#....#
-        #..s...............#.....................#....#...#...#....#
-        #..................#....s................#....#...#...#....#
-        ############################################################
-        """
-        |> String.split("\n", trim: true)
-        |> Enum.map(&String.trim/1)
+  alias Flamingo.GameModes.Arena.Geometry
 
-  @cells for {row, y} <- Enum.with_index(@rows),
-             {char, x} <- row |> String.graphemes() |> Enum.with_index(),
-             do: {{x, y}, char}
+  @file "priv/arena/levels/gearset_office.json"
+  @catalog "priv/static/images/arena/catalog.json"
+  @external_resource @file
+  @external_resource @catalog
+  @map @file |> File.read!() |> Jason.decode!()
+  @props (@catalog |> File.read!() |> Jason.decode!())["props"]
+  @pieces Geometry.pieces(@map, @props)
+  @walls Enum.with_index(@pieces)
+  @cells Map.new(@walls, fn {p, id} -> {id, Geometry.cells(p)} end)
+  @starts for %{"kind" => "player", "at" => [x, y]} <- @map["markers"], do: %{x: x, y: y}
+  @width Enum.max(Enum.map(@map["bounds"], &hd/1)) + 15
+  @height Enum.max(Enum.map(@map["bounds"], &List.last/1)) + 15
 
-  @solid for {at, "#"} <- @cells, into: MapSet.new(), do: at
-  @spawns for {{x, y}, "s"} <- Enum.sort_by(@cells, fn {{x, y}, _} -> {y, x} end),
-              do: {x, y}
-  @guards for {{x, y}, "g"} <- Enum.sort_by(@cells, fn {{x, y}, _} -> {y, x} end),
-              do: {x, y}
+  def width, do: @width
+  def height, do: @height
+  def pieces, do: @pieces
+  def floors, do: @map["floors"]
 
-  def cell, do: @cell
-  def width, do: String.length(hd(@rows)) * @cell
-  def height, do: length(@rows) * @cell
-  def walls, do: Enum.map(@rows, &String.replace(&1, ~r/[^#]/, "."))
-  def solid?(x, y), do: MapSet.member?(@solid, {x, y})
-  def spawns, do: Enum.map(@spawns, &centre/1)
-  def guards, do: Enum.map(@guards, &centre/1)
+  def decals do
+    for %{"sprite" => name} = decal <- @map["decals"],
+        not Map.has_key?(@props[name], "hits"),
+        do: Map.put(decal, "size", @props[name]["size"])
+  end
 
-  def cell_of(point), do: {floor(point.x / @cell), floor(point.y / @cell)}
-  def centre({x, y}), do: %{x: (x + 0.5) * @cell, y: (y + 0.5) * @cell}
+  def spawns, do: @starts
+  def cell_of(point), do: {floor(point.x / 30), floor(point.y / 30)}
+  def centre({x, y}), do: %{x: x * 30 + 15, y: y * 30 + 15}
+
+  def fresh, do: %{walls: @walls, blocked: blocked(@walls), broken: [], damage: %{}}
+
+  defp blocked(walls) do
+    for {_, id} <- walls, cell <- @cells[id], into: %{}, do: {cell, true}
+  end
+
+  def damage(state, impacts) do
+    grouped = Enum.group_by(impacts, &elem(&1, 0), &elem(&1, 1))
+    updated = Enum.reduce(grouped, state, &apply_hits/2)
+
+    if updated.broken == state.broken,
+      do: updated,
+      else: %{updated | blocked: blocked(updated.walls)}
+  end
+
+  defp apply_hits({id, directions}, state) do
+    previous = Map.get(state.damage, id, 0)
+    hits = previous + length(directions)
+    threshold = Enum.at(@pieces, id).hits
+
+    if hits < threshold do
+      %{state | damage: Map.put(state.damage, id, hits)}
+    else
+      direction = Enum.at(directions, threshold - previous - 1)
+
+      %{
+        state
+        | walls: List.keydelete(state.walls, id, 1),
+          broken: [[id, direction] | state.broken],
+          damage: Map.delete(state.damage, id)
+      }
+    end
+  end
 end

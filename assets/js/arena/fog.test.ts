@@ -1,22 +1,18 @@
 import { expect, test } from "bun:test";
 import { createFog } from "./fog";
-import type { World } from "./protocol";
+import { interpolate } from "./interpolation";
+import { createDestruction } from "./destruction";
+import { predict } from "./prediction";
+import type { Frame, World } from "./protocol";
+import { settle, shoot, sight } from "./rules";
 
 const world: World = {
   width: 300,
   height: 240,
   view: { width: 300, height: 240 },
-  cell: 30,
-  walls: [
-    "##########",
-    "#........#",
-    "#........#",
-    "#...##...#",
-    "#...##...#",
-    "#...##...#",
-    "#........#",
-    "##########",
-  ],
+  floors: [],
+  decals: [],
+  pieces: [{ x: 150, y: 135, w: 60, h: 90, c: 1, s: 0, material: "concrete", hits: null }],
   vision: { eyes: 8, reach: 0.85, sense: 90 },
   radius: 14,
   you: "observer",
@@ -54,4 +50,102 @@ test("nearby opponents are sensed through cover up to and including the sense ra
   const nearby = { ...cat, x: 195 };
   expect(fog.view({ x: 105, y: 108 }, [nearby])).toMatchObject({ visible: [], sensed: [nearby] });
   expect(fog.view({ x: 104, y: 108 }, [nearby])).toMatchObject({ visible: [], sensed: [] });
+});
+
+test("prediction sees and shoots through a pane but only crosses it once broken", () => {
+  const room: World = { ...world, pieces: [{ x: 135, y: 75, w: 30, h: 6, c: 0, s: 1, material: "glass", hits: 1 }] };
+  const observer = { x: 60, y: 75 };
+  const target = { ...cat, y: 75 };
+  expect(createFog(room).view(observer, [target]).visible).toEqual([target]);
+  const [pane] = room.pieces;
+  const beyond = { ...pane, x: 235 };
+  room.pieces.push(beyond);
+  const cover = createDestruction(room);
+  const frame = { broken: [], damage: {}, round: 1 };
+  cover.receive(frame, 0);
+  const shot = shoot(observer, 0, [target], room);
+  expect(shot.hit).toEqual(target);
+  expect(settle({ x: 123, y: 75 }, room).x).toBe(118);
+  expect(cover.predict(3, shot.impacts, 0)?.shattered).toEqual([pane]);
+  expect(room.pieces).toEqual([beyond]);
+  expect(settle({ x: 123, y: 75 }, room).x).toBe(123);
+  cover.receive({ ...frame, broken: [[0, 0]] }, 3);
+  expect(cover.present(frame, 2)).toBeUndefined();
+  expect(cover.present({ ...frame, broken: [[0, 0]] }, 3)).toBeUndefined();
+  cover.receive({ ...frame, round: 2 }, 4);
+  expect(room.pieces).toEqual([pane, beyond]);
+  expect(cover.displayed.pieces).toEqual([pane, beyond]);
+});
+
+test("only movement after the breaking input crosses the pane during replay", () => {
+  const pane = { x: 135, y: 75, w: 30, h: 6, c: 0, s: 1, material: "glass" as const, hits: 1 };
+  const room = { ...world, pieces: [pane] };
+  const cover = createDestruction(room);
+  const prediction = predict(room, cover.before);
+  const frame = { broken: [], damage: {}, round: 1 };
+  const player = { ...cat, x: 118, y: 75 };
+  cover.receive(frame, 0);
+  prediction.reconcile(player);
+  for (const seq of [1, 2, 3, 4]) {
+    prediction.apply({ seq, x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, view_tick: 0 });
+    if (seq === 3) cover.predict(seq, [pane], 0);
+  }
+  expect(prediction.position()?.x).toBe(126);
+  for (const seq of [0, 2, 3]) {
+    cover.receive(seq === 3 ? { ...frame, broken: [[0, 0]] } : frame, seq);
+    prediction.reconcile({ ...player, seq });
+    expect(prediction.position()?.x).toBe(126);
+  }
+});
+
+test("a remote break arrives once with its tracer, even when rendering skips a tick", () => {
+  const pane = { ...world.pieces[0], material: "glass" as const, hits: 1 };
+  const room = { ...world, pieces: [pane] };
+  const remote = interpolate(room);
+  const cover = createDestruction(room);
+  cover.receive({ round: 1, broken: [], damage: {} }, 0);
+  const shot = { shooter: cat.id, hit: null, damage: 0, x1: 200, y1: 108, x2: 0, y2: 108 };
+  const frame: Frame = {
+    tick: 10, round: 1, phase: "playing", players: [cat], winner: null, wins: {},
+    shots: [shot], broken: [[0, 180]], damage: {},
+  };
+  remote.push(frame);
+  cover.receive(frame, 1);
+  expect(room.pieces).toEqual([]);
+  expect(cover.displayed.pieces).toEqual([pane]);
+  expect(remote.shots(9.9)).toEqual({ due: [], tracers: [] });
+  const visible = remote.shots(11);
+  expect(visible).toEqual({ due: [frame], tracers: [{ ...shot, age: 1 }] });
+  expect(cover.present(visible.due[0], 1)?.shattered).toEqual([pane]);
+  expect(cover.displayed.pieces).toEqual([]);
+  expect(remote.shots(12)).toEqual({ due: [], tracers: [{ ...shot, age: 2 }] });
+  remote.push({ ...frame, round: 2, tick: 13, shots: [], broken: [] });
+  expect(remote.shots(12.5)).toEqual({ due: [], tracers: [] });
+});
+
+test("two local hits open wood before either acknowledgement and a correction restores it", () => {
+  const wood = { ...world.pieces[0], material: "wood" as const, hits: 2 };
+  const room = { ...world, pieces: [wood] };
+  const cover = createDestruction(room);
+  const frame = { broken: [], damage: {}, round: 1 };
+  cover.receive(frame, 0);
+  const fire = (seq: number, aim: number) => cover.predict(seq, [wood], aim);
+  expect(fire(1, 0)?.struck).toEqual([wood]);
+  expect(room.pieces).toEqual([wood]);
+  const broken = fire(5, -Math.PI / 4);
+  expect(broken?.shattered).toEqual([wood]);
+  expect(broken?.broken.get(0)).toBe(-45);
+  expect(room.pieces).toEqual([]);
+  const damaged = { ...frame, damage: { 0: 1 } };
+  cover.receive(damaged, 1);
+  expect(cover.present(damaged, 1)).toBeUndefined();
+  cover.receive(damaged, 5);
+  expect(cover.present(damaged, 5)?.shattered).toEqual([]);
+  expect(room.pieces).toEqual([wood]);
+});
+
+test("a diagonal partition stops a ray and pushes a player along its normal", () => {
+  const room: World = { ...world, pieces: [{ x: 100, y: 100, w: 30, h: 12, c: 0.8, s: 0.6, material: "wood", hits: 1 }] };
+  expect(sight({ x: 50, y: 100 }, 1, 0, room)).toBeCloseTo(40);
+  expect(settle({ x: 94, y: 108 }, room)).toEqual({ x: 88, y: 116 });
 });

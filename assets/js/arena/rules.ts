@@ -1,4 +1,4 @@
-import type { Gun, Input, Player, World } from "./protocol";
+import type { Gun, Input, Piece, Player, World } from "./protocol";
 
 export type Position = { x: number; y: number };
 
@@ -6,26 +6,18 @@ const clamp = (value: number, low: number, high: number) => Math.min(Math.max(va
 
 const FAR = 1e9;
 
-export const solid = (world: World, x: number, y: number) => world.walls[y]?.[x] === "#";
-
-const cellOf = (at: Position, world: World) => [Math.floor(at.x / world.cell), Math.floor(at.y / world.cell)];
-
-export const settle = (point: Position, world: World) => {
-  const [x0, y0] = cellOf({ x: point.x - world.radius, y: point.y - world.radius }, world);
-  const [x1, y1] = cellOf({ x: point.x + world.radius, y: point.y + world.radius }, world);
-  let at = point;
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
-      if (!solid(world, x, y)) continue;
-      const dx = at.x - clamp(at.x, x * world.cell, (x + 1) * world.cell);
-      const dy = at.y - clamp(at.y, y * world.cell, (y + 1) * world.cell);
-      const d2 = dx * dx + dy * dy;
-      if (d2 > 0 && d2 < world.radius * world.radius) {
-        const d = Math.sqrt(d2);
-        const k = (world.radius - d) / d;
-        at = { x: at.x + dx * k, y: at.y + dy * k };
-      }
+export const settle = (at: Position, { pieces, radius }: World) => {
+  for (const p of pieces) {
+    const x = (at.x - p.x) * p.c + (at.y - p.y) * p.s;
+    const y = (at.y - p.y) * p.c - (at.x - p.x) * p.s;
+    const dx = x - clamp(x, -p.w / 2, p.w / 2);
+    const dy = y - clamp(y, -p.h / 2, p.h / 2);
+    const d2 = dx * dx + dy * dy;
+    if (d2 > 0 && d2 < radius * radius) {
+      const k = radius / Math.sqrt(d2) - 1;
+      at = { x: at.x + (dx * p.c - dy * p.s) * k, y: at.y + (dx * p.s + dy * p.c) * k };
     }
+  }
   return at;
 };
 
@@ -35,26 +27,26 @@ export const move = (at: Position, input: Input, world: World): Position => {
   return settle({ x: at.x + input.x * step, y: at.y + input.y * step }, world);
 };
 
-const axis = (p: number, at: number, d: number, cell: number) =>
-  d > 0 ? [1, ((at + 1) * cell - p) / d, cell / d] : d < 0 ? [-1, (at * cell - p) / d, -cell / d] : [0, FAR, FAR];
+export const distance = (from: Position, dx: number, dy: number, p: Piece) => {
+  const x = (from.x - p.x) * p.c + (from.y - p.y) * p.s;
+  const y = (from.y - p.y) * p.c - (from.x - p.x) * p.s;
+  const u = dx * p.c + dy * p.s;
+  const v = dy * p.c - dx * p.s;
+  if ((!u && Math.abs(x) > p.w / 2) || (!v && Math.abs(y) > p.h / 2)) return FAR;
+  const a = u ? (-p.w / 2 - x) / u : -FAR;
+  const b = u ? (p.w / 2 - x) / u : FAR;
+  const c = v ? (-p.h / 2 - y) / v : -FAR;
+  const d = v ? (p.h / 2 - y) / v : FAR;
+  const enter = Math.max(0, Math.min(a, b), Math.min(c, d));
+  return enter <= Math.min(Math.max(a, b), Math.max(c, d)) ? enter : FAR;
+};
 
-export const sight = (from: Position, dx: number, dy: number, world: World) => {
-  let [cx, cy] = cellOf(from, world);
-  const [sx, tx0, ddx] = axis(from.x, cx, dx, world.cell);
-  const [sy, ty0, ddy] = axis(from.y, cy, dy, world.cell);
-  let tx = tx0;
-  let ty = ty0;
-  for (;;) {
-    if (tx < ty) {
-      cx += sx;
-      if (solid(world, cx, cy)) return tx;
-      tx += ddx;
-    } else {
-      cy += sy;
-      if (solid(world, cx, cy)) return ty;
-      ty += ddy;
-    }
+export const sight = (from: Position, dx: number, dy: number, world: Pick<World, "pieces">) => {
+  let nearest = FAR;
+  for (const p of world.pieces) {
+    if (p.material !== "glass") nearest = Math.min(nearest, distance(from, dx, dy, p));
   }
+  return nearest;
 };
 
 export type Trigger = "fired" | "reloading" | "dry" | null;
@@ -80,7 +72,19 @@ export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event
 export const shoot = (from: Position, aim: number, targets: Player[], world: World) => {
   const dx = Math.cos(aim);
   const dy = Math.sin(aim);
-  const wall = sight(from, dx, dy, world);
+  let wall = FAR;
+  let solid: Piece | null = null;
+  const panes: { piece: Piece; t: number }[] = [];
+  for (const piece of world.pieces) {
+    const t = distance(from, dx, dy, piece);
+    if (t >= wall) continue;
+    if (piece.material === "glass") {
+      if (piece.hits) panes.push({ piece, t });
+    } else {
+      wall = t;
+      solid = piece;
+    }
+  }
   const hits = targets.flatMap((target) => {
     const ox = target.x - from.x;
     const oy = target.y - from.y;
@@ -89,6 +93,8 @@ export const shoot = (from: Position, aim: number, targets: Player[], world: Wor
     return crosses ? [{ target, t }] : [];
   });
   const nearest = hits.sort((a, b) => a.t - b.t)[0];
-  if (!nearest) return { hit: null, to: { x: from.x + dx * wall, y: from.y + dy * wall } };
-  return { hit: nearest.target, to: { x: from.x + dx * nearest.t, y: from.y + dy * nearest.t } };
+  const length = nearest?.t ?? wall;
+  const impacts = panes.filter(({ t }) => t <= length).map(({ piece }) => piece);
+  if (!nearest && solid?.hits) impacts.push(solid);
+  return { hit: nearest?.target ?? null, to: { x: from.x + dx * length, y: from.y + dy * length }, impacts };
 };

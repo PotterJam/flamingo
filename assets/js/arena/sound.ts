@@ -1,8 +1,8 @@
-const FILES = { pistol: "/sounds/arena/pistol.mp3", reload: "/sounds/arena/reload.mp3" };
-const OTHERS_GAIN = 0.45;
-const PAN = 0.6;
+import { cues, environment, spatial } from "./acoustics";
+import type { Piece, World } from "./protocol";
+import type { Position } from "./rules";
 
-type Clip = keyof typeof FILES;
+type Clip = keyof typeof cues | "reload";
 
 const volume = () => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100;
 
@@ -17,8 +17,8 @@ export const createSounds = () => {
   const noise = ctx.createBuffer(1, ctx.sampleRate / 4, ctx.sampleRate);
   noise.getChannelData(0).forEach((_, i, data) => (data[i] = Math.random() * 2 - 1));
 
-  (Object.keys(FILES) as Clip[]).forEach((clip) =>
-    fetch(FILES[clip])
+  ([...Object.keys(cues), "reload"] as Clip[]).forEach((clip) =>
+    fetch(`/sounds/arena/${clip}.mp3`)
       .then((response) => response.arrayBuffer())
       .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => (clips[clip] = buffer)),
@@ -37,29 +37,35 @@ export const createSounds = () => {
     return level;
   };
 
-  const play = (clip: Clip, gain = 1, pan = 0) => {
+  const play = (clip: Clip, gain = 1, pan = 0, cutoff = 0) => {
     const buffer = clips[clip];
     if (!buffer || volume() === 0) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = 0.96 + Math.random() * 0.08;
-    source.connect(voice(gain, pan));
+    const level = voice(gain, pan);
+    if (cutoff) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = cutoff;
+      source.connect(filter).connect(level);
+    } else source.connect(level);
     source.start();
   };
 
-  const blip = (frequency: number, duration: number, gain: number, wave: OscillatorType) => {
+  const dry = () => {
     if (volume() === 0) return;
     const at = ctx.currentTime;
     const osc = ctx.createOscillator();
-    osc.type = wave;
-    osc.frequency.setValueAtTime(frequency, at);
-    osc.frequency.exponentialRampToValueAtTime(frequency * 0.6, at + duration);
+    osc.type = "square";
+    osc.frequency.setValueAtTime(2400, at);
+    osc.frequency.exponentialRampToValueAtTime(1440, at + 0.03);
     const level = voice(1, 0);
-    level.gain.setValueAtTime(gain, at);
-    level.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    level.gain.setValueAtTime(0.25, at);
+    level.gain.exponentialRampToValueAtTime(0.0001, at + 0.03);
     osc.connect(level);
     osc.start(at);
-    osc.stop(at + duration);
+    osc.stop(at + 0.03);
   };
 
   const thud = (from: number, to: number, duration: number, gain: number) => {
@@ -87,15 +93,21 @@ export const createSounds = () => {
     slap.stop(at + duration / 2);
   };
 
-  const panFor = (x: number, width: number) => ((x / width) * 2 - 1) * PAN;
-
   return {
     shot: () => play("pistol"),
-    otherShot: (x: number, width: number) => play("pistol", OTHERS_GAIN, panFor(x, width)),
+    otherShot(world: World, listener: Position, source: Position) {
+      const mix = spatial(world, listener, source, "pistol");
+      if (mix) play(mix.clip, mix.gain, mix.pan, mix.cutoff);
+    },
     reload: () => play("reload", 0.8),
-    dry: () => blip(2400, 0.03, 0.25, "square"),
+    dry,
     hit: () => thud(170, 60, 0.07, 0.9),
     kill: () => thud(120, 38, 0.15, 1),
+    environment(world: World, listener: Position, struck: Piece[], shattered: Piece[]) {
+      for (const mix of environment(world, listener, struck, shattered)) {
+        play(mix.clip, mix.gain, mix.pan, mix.cutoff);
+      }
+    },
     stop: () => {
       window.removeEventListener("pointerdown", unlock);
       ctx.close();

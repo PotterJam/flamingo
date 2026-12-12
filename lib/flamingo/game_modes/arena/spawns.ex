@@ -3,10 +3,7 @@ defmodule Flamingo.GameModes.Arena.Spawns do
 
   def at(index) do
     spawns = Level.spawns()
-    facing(Enum.at(spawns, rem(index, length(spawns))))
-  end
-
-  def facing(point) do
+    point = Enum.at(spawns, rem(index, length(spawns)))
     aim = :math.atan2(Rules.height() / 2 - point.y, Rules.width() / 2 - point.x)
     Map.put(point, :aim, aim)
   end

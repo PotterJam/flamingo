@@ -1,5 +1,16 @@
 {
   "floors": ["carpet", "stone"],
-  "props": {"desk": [60, 27], "plant": [30, 30], "sunlight": [150, 120]},
+  "props": {
+    "desk": {"size": [60, 27], "hits": 3},
+    "studio": {"size": [60, 34], "hits": 3},
+    "hotdesk": {"size": [60, 34], "hits": 3},
+    "espresso": {"size": [36, 43], "hits": 2},
+    "workstation": {"size": [68, 35], "hits": 3},
+    "chair": {"size": [24, 27], "hits": 1},
+    "copier": {"size": [36, 40], "hits": 3},
+    "sofa": {"size": [84, 44], "hits": 3},
+    "plant": {"size": [30, 30], "hits": 1},
+    "sunlight": {"size": [150, 120]}
+  },
   "repeat": 60
 }

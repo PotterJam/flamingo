@@ -17,6 +17,9 @@ defmodule ArenaEditor.Level do
         not list?(map["markers"], &marker?/1) ->
           "Check marker positions and weapon types."
 
+        not Enum.any?(map["markers"], &(&1["kind"] == "player")) ->
+          "Add at least one player start."
+
         not list?(map["floors"], &floor?/1) ->
           "Check floor textures and outlines for crossing edges."
 

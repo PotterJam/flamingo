@@ -1,17 +1,19 @@
-import type { Player, World } from "./protocol";
-import { sight, solid, type Position } from "./rules";
+import type { Piece, Player, World } from "./protocol";
+import { sight, type Position } from "./rules";
 
 const NUDGE = 0.0001;
+const SECTORS = 64;
+const TURN = Math.PI * 2;
+const sector = (angle: number) => Math.floor((angle / TURN + 1) * SECTORS);
 
 export const createFog = (world: World) => {
-  const corners: Position[] = [];
-  for (let y = 0; y <= world.walls.length; y++)
-    for (let x = 0; x <= world.walls[0].length; x++) {
-      const around = [solid(world, x - 1, y - 1), solid(world, x, y - 1), solid(world, x, y), solid(world, x - 1, y)];
-      const count = around.filter(Boolean).length;
-      const straight = count === 2 && around[0] !== around[2];
-      if (count > 0 && count < 4 && !straight) corners.push({ x: x * world.cell, y: y * world.cell });
-    }
+  const walls = world.pieces.filter((p) => p.material !== "glass").map((p) => {
+    const corners: Position[] = [];
+    for (const x of [-p.w / 2, p.w / 2])
+      for (const y of [-p.h / 2, p.h / 2])
+        corners.push({ x: p.x + x * p.c - y * p.s, y: p.y + x * p.s + y * p.c });
+    return { p, corners };
+  });
 
   const eyes = (at: Position) =>
     Array.from({ length: world.vision.eyes }, (_, i) => {
@@ -20,19 +22,28 @@ export const createFog = (world: World) => {
       return { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach };
     });
 
-  const polygon = (from: Position) =>
-    corners
-      .flatMap((corner) => {
-        const towards = Math.atan2(corner.y - from.y, corner.x - from.x);
-        return [towards - NUDGE, towards, towards + NUDGE];
-      })
-      .sort((a, b) => a - b)
-      .map((angle) => {
-        const dx = Math.cos(angle);
-        const dy = Math.sin(angle);
-        const reach = sight(from, dx, dy, world);
-        return { x: from.x + dx * reach, y: from.y + dy * reach };
-      });
+  const polygon = (from: Position) => {
+    const buckets = Array.from({ length: SECTORS }, () => ({ pieces: [] as Piece[] }));
+    const angles: number[] = [];
+    for (const { p, corners } of walls) {
+      const centre = Math.atan2(p.y - from.y, p.x - from.x);
+      let low = centre, high = centre;
+      for (const corner of corners) {
+        const a = Math.atan2(corner.y - from.y, corner.x - from.x);
+        angles.push(a - NUDGE, a, a + NUDGE);
+        const unwrapped = a + Math.round((centre - a) / TURN) * TURN;
+        low = Math.min(low, unwrapped);
+        high = Math.max(high, unwrapped);
+      }
+      for (let i = sector(low); i <= sector(high); i++) buckets[i % SECTORS].pieces.push(p);
+    }
+    return angles.sort((a, b) => a - b).map((angle) => {
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      const reach = sight(from, dx, dy, buckets[sector(angle) % SECTORS]);
+      return { x: from.x + dx * reach, y: from.y + dy * reach };
+    });
+  };
 
   let last: Position | undefined;
   let origins: Position[] = [];

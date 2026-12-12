@@ -4,6 +4,7 @@ import type { Position } from "./rules";
 import { drawCharacter, type Motion } from "./characters";
 import { layer, office } from "./office";
 import { createFilm } from "./film";
+import { createCover } from "./cover";
 
 const INK = "#111827";
 const YOU = "#f472b6";
@@ -142,6 +143,7 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   const room = office(world);
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
+  const cover = createCover(world, room.lighting);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; lit: boolean }>();
   const draw = (
@@ -211,6 +213,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
     ctx.drawImage(room.floor, 0, 0);
+    cover.draw(ctx);
     drawDots(ctx, effects.splats, DRIED);
     tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
     players.forEach(drawPlayer);
@@ -221,6 +224,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     ctx.translate(-camera.x, -camera.y);
     seen?.sensed.forEach(drawPlayer);
     ctx.drawImage(room.walls, 0, 0);
+    ctx.drawImage(cover.canvas, 0, 0);
     ctx.restore();
     if (room.glow) film?.apply(ctx, room.glow, camera, time);
     if (gun) drawAmmo(ctx, world, gun);
@@ -229,6 +233,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   };
   return {
     draw,
+    cover: cover.update,
     reset() {
       motions.clear();
       bodies.clear();

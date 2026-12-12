@@ -16,6 +16,9 @@ const storage = files(load, snapshot);
 
 function load(level) {
   map = level;
+  for (const wall of map.walls) {
+    if (wall.material === 'concrete') wall.indestructible = true;
+  }
   undo.length = redo.length = 0;
   fit();
   choose('select');
@@ -43,6 +46,9 @@ function render() {
   $('floor').hidden = tool !== 'floor' && selection?.layer !== 'floors';
   $('prop').hidden = tool !== 'prop' && selection?.layer !== 'decals';
   $('pickup').hidden = tool !== 'weapon' && item()?.kind !== 'weapon';
+  if (tool === 'prop') $('hint').textContent = props[$('sprite').value].hits
+    ? 'Click to place. This prop blocks movement until it breaks.'
+    : 'Click to place. This prop is decorative.';
   if (tool === 'select') $('hint').textContent = selection?.layer === 'floors'
     ? 'Drag a blue midpoint to add a corner. Delete removes the selected corner or floor.'
     : 'Drag to move. Select a wall to edit it or drag either end. P = player, W = weapon.';
@@ -60,7 +66,6 @@ function choose(next) {
     wall: 'Drag to draw. Shift snaps to 15°. Turn artwork off to see indestructible stripes.',
     floor: 'Drag a rectangle. Use Select to move its corners.',
     player: 'Click to place a player start. Humans and bots use the same spots.',
-    prop: 'Click to place. Props are decorative.',
   }[tool] ?? `Click to place a ${tool}.`;
   render();
 }
@@ -81,6 +86,12 @@ function restore(from, to) {
   choose(tool);
 }
 
+function setMaterial(material, fixed) {
+  $('material').value = material;
+  $('fixed').disabled = material === 'concrete';
+  $('fixed').checked = $('fixed').disabled || fixed;
+}
+
 function wallOptions() {
   return { material: $('material').value, thickness: +$('thickness').value, indestructible: $('fixed').checked };
 }
@@ -88,6 +99,7 @@ function wallOptions() {
 for (const id of ['material', 'thickness', 'fixed', 'weapon', 'name', 'texture', 'sprite', 'angle']) {
   $(id).onchange = () => {
     const before = snapshot();
+    if (id === 'material') setMaterial($('material').value, !$('fixed').disabled && $('fixed').checked);
     if (!$('thickness').value || !$('thickness').validity.valid) $('thickness').value = item()?.thickness ?? 15;
     if (id === 'name') map.name = $('name').value.trim() || map.name;
     else if (selection?.layer === 'walls') Object.assign(item(), wallOptions());
@@ -137,9 +149,8 @@ svg.onpointerdown = e => {
       const target = item();
       drag = { before, at, original: structuredClone(target) };
       if (selection.layer === 'walls') {
-        $('material').value = target.material;
+        setMaterial(target.material, target.indestructible);
         $('thickness').value = target.thickness;
-        $('fixed').checked = target.indestructible;
         if (handle) Object.assign(drag, { wall: target, end: handle });
       } else if (selection.layer === 'decals') {
         $('sprite').value = target.sprite;

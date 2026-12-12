@@ -1,4 +1,4 @@
-import type { Frame, Player, Shot, World } from "./protocol";
+import type { Frame, Player, World } from "./protocol";
 
 const DELAY_TICKS = 2;
 const KEEP_SHOT_TICKS = 10;
@@ -11,18 +11,20 @@ const lerpAngle = (a: number, b: number, t: number) =>
 export const interpolate = (world: World) => {
   const tickMs = 1000 / world.tick_rate;
   const frames: Frame[] = [];
-  let recent: { tick: number; shot: Shot }[] = [];
+  let presented = -1;
   let origin = Infinity;
 
   const renderTick = () => (performance.now() - origin) / tickMs - DELAY_TICKS;
 
   const push = (frame: Frame) => {
+    if (frames.at(-1)?.round !== frame.round) {
+      frames.length = 0;
+      presented = -1;
+    }
     origin = Math.min(origin, performance.now() - frame.tick * tickMs);
     frames.push(frame);
-    while (frames.length > 2 && frames[1].tick <= renderTick()) frames.shift();
-    const at = renderTick();
-    recent = recent.filter(({ tick }) => tick > at - KEEP_SHOT_TICKS);
-    frame.shots.forEach((shot) => recent.push({ tick: frame.tick, shot }));
+    const oldest = renderTick() - KEEP_SHOT_TICKS;
+    while (frames.length > 2 && frames[0].tick <= oldest) frames.shift();
   };
 
   const players = (): Player[] => {
@@ -46,11 +48,12 @@ export const interpolate = (world: World) => {
     });
   };
 
-  const shots = () => {
-    const at = renderTick();
-    return recent
-      .filter(({ tick }) => tick <= at)
-      .map(({ tick, shot }) => ({ ...shot, age: at - tick }));
+  const shots = (at = renderTick()) => {
+    const visible = frames.filter(({ tick }) => tick <= at);
+    const due = visible.filter(({ tick }) => tick > presented);
+    presented = due.at(-1)?.tick ?? presented;
+    const tracers = visible.flatMap(({ tick, shots }) => shots.map((shot) => ({ ...shot, age: at - tick })));
+    return { due, tracers };
   };
 
   return { push, players, shots, renderTick };

@@ -1,3 +1,9 @@
+export type Piece = {
+  x: number; y: number; w: number; h: number; c: number; s: number;
+  material: "glass" | "wood" | "concrete" | "desk" | "workstation" | "chair" | "sofa" | "copier"
+    | "plant" | "espresso" | "studio" | "hotdesk";
+  hits: number | null;
+};
 export type World = {
   width: number;
   height: number;
@@ -8,8 +14,9 @@ export type World = {
   pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
-  cell: number;
-  walls: string[];
+  floors: { texture: "carpet" | "stone"; points: [number, number][] }[];
+  decals: { sprite: "sunlight"; at: [number, number]; angle: number; size: [number, number] }[];
+  pieces: Piece[];
   you: string;
 };
 export type Player = {
@@ -33,6 +40,8 @@ export type Shot = {
   y2: number;
 };
 export type Frame = {
+  broken: [id: number, direction: number][];
+  damage: Record<number, number>;
   tick: number;
   round: number;
   wins: Record<string, number>;

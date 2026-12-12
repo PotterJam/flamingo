@@ -1,7 +1,7 @@
 import type { Gun, Input, Player, World } from "./protocol";
 import { move, trigger, type Position, type Trigger } from "./rules";
 
-export const predict = (world: World) => {
+export const predict = (world: World, before: (seq: number) => World) => {
   let pending: Input[] = [];
   let position: Position | null = null;
   let previous: Position | null = null;
@@ -19,7 +19,7 @@ export const predict = (world: World) => {
 
   const reconcile = (server: Player) => {
     pending = pending.filter((input) => input.seq > server.seq);
-    const corrected = pending.reduce((at, input) => move(at, input, world), {
+    const corrected = pending.reduce((at, input) => move(at, input, before(input.seq)), {
       x: server.x,
       y: server.y,
     });
