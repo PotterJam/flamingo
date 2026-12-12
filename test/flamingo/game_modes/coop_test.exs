@@ -206,6 +206,89 @@ defmodule Flamingo.GameModes.CoopTest do
     assert result.players["1"].thumbs_up == 2
   end
 
+  test "an empty winning team forfeits its present before or during opening" do
+    {_, context} = game(4)
+    {:ok, %{state: state}} = Coop.start(Coop.new(), %{round_count: 1, presents: true}, context)
+    state = command(state, "1", {:select_word, "cat"}, context)
+    state = command(state, "4", {:guess, "cat"}, context)
+    {:ok, %{state: reveal}} = Coop.timeout(state, :playing, context)
+    {:ok, %{state: pending}} = Coop.timeout(reveal, :turn_reveal, context)
+
+    {_, remaining} = game(2)
+    {:ok, %{status: {:finished, result}}} = Coop.timeout(reveal, :turn_reveal, remaining)
+    assert result.team_scores == reveal.team_scores
+
+    {:ok, %{status: {:finished, result}}} =
+      Coop.remove_member(pending, "4", context.roster.players["4"], remaining)
+
+    assert result.team_scores == reveal.team_scores
+  end
+
+  test "the winning team opens a present, then every team draws a Christmas jumper for votes" do
+    {_, context} = game(4)
+
+    {:ok, %{state: state}} =
+      Coop.start(
+        Coop.new(),
+        %{round_count: 1, turn_length: 30, presents: true, jumper: true},
+        context
+      )
+
+    state = command(state, "1", {:select_word, "cat"}, context)
+    state = command(state, "4", {:guess, "cat"}, context)
+    {:ok, %{state: state}} = Coop.timeout(state, :playing, context)
+    {:ok, %{state: state}} = Coop.timeout(state, :turn_reveal, context)
+
+    assert %{present: %{name: "Team 2", members: ["3", "4"]}, can_open_present?: false} =
+             Coop.view(state, "1", context.roster)
+
+    assert {:error, :present_unavailable} = Coop.command(state, "1", :open_present, context)
+    {:ok, %{state: state}} = Coop.timeout(state, :present, context)
+    assert state.team_scores == %{1 => 0, 2 => 700}
+    {:ok, %{state: state}} = Coop.timeout(state, :present, context)
+
+    view = Coop.view(state, "2", context.roster)
+
+    assert {state.phase, view.word, view.can_guess?, view.current_round, view.round_count} ==
+             {:playing, "Christmas jumper", false, 1, 2}
+
+    assert {:error, :not_guessing} =
+             Coop.command(state, "2", {:guess, "Christmas jumper"}, context)
+
+    {leaver, remaining} = pop_in(context.roster.players["1"])
+    remaining = update_in(remaining.roster.player_order, &List.delete(&1, "1"))
+    {:ok, %{state: solo}} = Coop.remove_member(state, "1", leaver, remaining)
+    event = %{"event_type" => "start", "x" => 310, "y" => 180}
+    assert {:ok, _} = Coop.command(solo, "2", {:draw, event}, remaining)
+
+    {:ok, %{state: state}} = Coop.timeout(state, :playing, context)
+
+    assert {:error, :own_team} = Coop.command(state, "1", {:rate_jumper, 1, 5}, context)
+    assert {:error, _} = Coop.command(state, "1", {:rate_jumper, 2, 6}, context)
+    {:ok, %{state: unrated}} = Coop.timeout(state, :turn_reveal, context)
+    assert unrated.team_scores == state.team_scores
+
+    state = command(state, "3", {:rate_jumper, 1, 5}, context)
+    state = command(state, "3", {:rate_jumper, 1, 3}, context)
+    assert [%{stars: 3, average: nil}, _] = Coop.view(state, "3", context.roster).team_reveals
+    assert [%{stars: 0, average: nil}, _] = Coop.view(state, "4", context.roster).team_reveals
+    state = command(state, "4", {:rate_jumper, 1, 5}, context)
+    state = command(state, "1", {:rate_jumper, 2, 4}, context)
+    {:ok, %{state: tied}} = Coop.timeout(state, :turn_reveal, context)
+    assert tied.team_scores == %{1 => 300, 2 => 1000}
+
+    state = command(state, "1", {:rate_jumper, 2, 5}, context)
+    {:ok, %{state: state}} = Coop.timeout(state, :turn_reveal, context)
+
+    assert [%{team: 2, average: 5.0, gain: 300}, %{team: 1, average: 4.0, gain: 0}] =
+             Coop.view(state, "3", context.roster).team_reveals
+
+    {:ok, %{status: {:finished, result}}} = Coop.timeout(state, :jumper_results, context)
+    assert result.team_scores == %{1 => 0, 2 => 1000}
+    assert result.round_count == 2
+    assert Enum.count(result.drawings, &(&1.constraint == :jumper)) == 2
+  end
+
   test "timeouts pick the word for everyone, hints reveal for every team and the picking team rotates" do
     {state, context} = game(5, 3)
     {:ok, %{state: state}} = Coop.timeout(state, :word_choice, context)

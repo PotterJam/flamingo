@@ -54,7 +54,7 @@ interface Point {
 }
 
 type ActiveTool = "pen" | "fill";
-export type DrawingConstraint = "hidden_canvas" | "single_stroke" | "straight_lines" | "rotating_canvas" | "mirror" | "big_brush" | "rainbow_strokes" | "fading_ink" | "kaleidoscope" | "";
+export type DrawingConstraint = "hidden_canvas" | "single_stroke" | "straight_lines" | "rotating_canvas" | "mirror" | "big_brush" | "rainbow_strokes" | "fading_ink" | "kaleidoscope" | "wrapped_present" | "jumper" | "";
 
 interface DrawingCanvasHook {
   el: HTMLElement;
@@ -75,6 +75,8 @@ interface DrawingCanvasHook {
   fadeTimer?: number;
   spinFrame?: number;
   syncSpin: () => void;
+  wrapTimer?: number;
+  syncWrap: () => void;
   voteFlash?: Animation;
   clockOffset: number;
   redraw: () => void;
@@ -98,9 +100,41 @@ const isUndoBoundary = (type: string) =>
 // back on every stroke segment piles the noise up into static around lines.
 const pixels = new WeakMap<CanvasRenderingContext2D, ImageData>();
 
+const jumper = "M280 36 Q350 112 420 36 L506 70 Q528 78 546 108 L666 338 L579 384 L500 222 L500 461 H200 V222 L121 384 L34 338 L154 108 Q172 78 194 70 Z";
+const seams = "M255 46 Q350 164 445 46 M200 425 H500 M50 308 L137 353 M650 308 L563 353";
+
+let jumperMask: ImageData | undefined;
+
+const jumperEdges = () => {
+  if (!jumperMask) {
+    const ctx = new OffscreenCanvas(CANVAS_WIDTH, CANVAS_HEIGHT).getContext("2d")!;
+    ctx.lineWidth = 4;
+    ctx.stroke(new Path2D(`${jumper} ${seams}`));
+    jumperMask = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
+  return jumperMask;
+};
+
+const frameJumper = (ctx: CanvasRenderingContext2D) => {
+  ctx.save();
+  ctx.fillStyle = "#fff";
+  ctx.fill(new Path2D(`M0 0H700V500H0Z ${jumper}`), "evenodd");
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = "#151118";
+  ctx.stroke(new Path2D(jumper));
+  ctx.lineWidth = 5;
+  ctx.stroke(new Path2D(seams));
+  ctx.lineWidth = 2;
+  ctx.setLineDash([3, 8]);
+  ctx.stroke(new Path2D("M245 51 Q350 184 455 51 M200 415 H500 M55 299 L142 344 M645 299 L558 344"));
+  ctx.restore();
+};
+
 const canvasEffect = (
   ctx: CanvasRenderingContext2D,
-  fn: (imageData: ImageData) => void
+  fn: (imageData: ImageData) => void,
+  constraint: DrawingConstraint = ""
 ) => {
   let imageData = pixels.get(ctx);
   if (!imageData) {
@@ -110,6 +144,7 @@ const canvasEffect = (
   }
   fn(imageData);
   ctx.putImageData(imageData, 0, 0);
+  if (constraint === "jumper") frameJumper(ctx);
 };
 
 const renderDrawEvent = (imageData: ImageData, event: DrawEvent) => {
@@ -168,6 +203,10 @@ export const kaleidoscopeEvents = (event: DrawEvent) => {
 };
 
 const renderConstrainedEvent = (imageData: ImageData, event: DrawEvent, constraint: DrawingConstraint) => {
+  if (constraint === "jumper" && event.event_type === "fill") {
+    fill(event.x, event.y, event.color, imageData, jumperEdges());
+    return;
+  }
   const events = constraint === "kaleidoscope" ? kaleidoscopeEvents(event) : [event];
   for (const e of events) renderDrawEvent(imageData, e);
 };
@@ -195,7 +234,7 @@ const renderEvents = (
       const visible = now === undefined ? e : fadingEvent(e, now);
       if (visible) renderConstrainedEvent(imageData, visible, constraint);
     }
-  });
+  }, constraint);
 };
 
 export const replayEvents = (
@@ -205,7 +244,7 @@ export const replayEvents = (
   constraint: DrawingConstraint = "",
   delayMs = 15
 ) => {
-  canvasEffect(ctx, (imageData) => clear(imageData));
+  canvasEffect(ctx, (imageData) => clear(imageData), constraint);
 
   if (events.length === 0) return;
 
@@ -216,7 +255,7 @@ export const replayEvents = (
 
     canvasEffect(ctx, (imageData) => {
       renderConstrainedEvent(imageData, events[index], constraint);
-    });
+    }, constraint);
 
     index += 1;
 
@@ -249,6 +288,13 @@ const translatePointerToCanvas = (
   return [constraint === "mirror" ? CANVAS_WIDTH - localX : localX, localY];
 };
 
+export const tornStrips = (strips: number, endsAt: number, turnLength: number, now: number) => {
+  const sinceFirst = now - (endsAt - turnLength * 900);
+  return Math.max(0, Math.min(strips, Math.floor(sinceFirst * (strips - 1) / (turnLength * 800)) + 1));
+};
+
+const TEAR_ORDER = [3, 6, 1, 4, 7, 0, 5, 2];
+
 // One second of warning, then one eight-second rotation. Absolute server time
 // means reconnects and unrelated LiveView patches cannot restart the effect.
 export const spinProgress = (startedAt: number, now: number) =>
@@ -277,7 +323,7 @@ const DrawingCanvas = {
       this.fadeTimer = window.setInterval(() => this.redraw(), 100);
     }
 
-    canvasEffect(this.ctx, (imageData: ImageData) => clear(imageData));
+    canvasEffect(this.ctx, clear, this.constraint);
 
     if (this.isDrawer && this.constraint === "hidden_canvas") {
       this.canvas.classList.add("roulette-hidden-canvas");
@@ -323,7 +369,7 @@ const DrawingCanvas = {
       this.eventStack.push(event);
       canvasEffect(this.ctx, (imageData: ImageData) => {
         renderConstrainedEvent(imageData, event, this.constraint);
-      });
+      }, this.constraint);
     });
 
     this.handleEvent("drawing_state", (data: { events: DrawEvent[]; server_now?: number }) => {
@@ -333,6 +379,7 @@ const DrawingCanvas = {
       this.redoStack = [];
       this.redraw();
       this.syncSpin();
+      this.syncWrap();
     });
 
     this.handleEvent("drawing_vote", ({ vote }: { vote: "up" | "down" }) => {
@@ -354,6 +401,24 @@ const DrawingCanvas = {
     };
     window.addEventListener("flamingo:replay-final-drawings", this.replayFinalDrawingListener);
     this.syncSpin();
+    this.syncWrap();
+  },
+
+  syncWrap(this: DrawingCanvasHook) {
+    window.clearInterval(this.wrapTimer);
+    const wrap = this.el.querySelector<HTMLElement>("[data-wrap]");
+    if (!wrap) return;
+    const { constraint, phase, turnEndsAt, turnLength } = this.el.dataset;
+    wrap.hidden = constraint !== "wrapped_present" || phase !== "playing" || !turnEndsAt || !turnLength;
+    if (wrap.hidden) return;
+
+    const strips = wrap.querySelectorAll(".present-wrap-strip");
+    const tick = () => {
+      const torn = tornStrips(strips.length, Number(turnEndsAt), Number(turnLength), Date.now() + this.clockOffset);
+      TEAR_ORDER.forEach((strip, i) => strips[strip].toggleAttribute("data-torn", i < torn));
+    };
+    tick();
+    this.wrapTimer = window.setInterval(tick, 250);
   },
 
   syncSpin(this: DrawingCanvasHook) {
@@ -396,6 +461,7 @@ const DrawingCanvas = {
   updated(this: DrawingCanvasHook) {
     if (this.fadeTimer) this.redraw();
     this.syncSpin();
+    this.syncWrap();
   },
 
   replayFinalDrawing(this: DrawingCanvasHook) {
@@ -419,7 +485,7 @@ const DrawingCanvas = {
       if (this.constraint === "fading_ink") event.drawn_at = Date.now() + this.clockOffset;
       this.eventStack.push(event);
       this.redoStack = [];
-      canvasEffect(this.ctx, (imageData: ImageData) => renderConstrainedEvent(imageData, event, this.constraint));
+      canvasEffect(this.ctx, (imageData) => renderConstrainedEvent(imageData, event, this.constraint), this.constraint);
       this.pushEvent("draw_event", event);
     };
 
@@ -538,7 +604,7 @@ const DrawingCanvas = {
     const clearEvent: DrawEvent = { event_type: "clear" };
     this.eventStack.push(clearEvent);
     this.redoStack = [];
-    canvasEffect(this.ctx, (imageData: ImageData) => clear(imageData));
+    canvasEffect(this.ctx, clear, this.constraint);
     this.pushEvent("draw_event", clearEvent);
   },
 
@@ -606,6 +672,7 @@ const DrawingCanvas = {
     this.finalReplayToken += 1;
     window.clearInterval(this.fadeTimer);
     window.cancelAnimationFrame(this.spinFrame ?? 0);
+    window.clearInterval(this.wrapTimer);
     this.voteFlash?.cancel();
 
     if (this.replayFinalDrawingListener) {

@@ -392,6 +392,91 @@
   animation-play-state: paused;
 }
 
+.present-wrap {
+  container-type: inline-size;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.present-wrap:has([data-torn]) svg {
+  opacity: 0;
+  transform: translateY(-60px) rotate(-25deg);
+}
+
+.present-paper {
+  background: linear-gradient(90deg, transparent 41%, #241623 41% 43%, #ffce31 43% 57%, #241623 57% 59%, transparent 59%),
+    #e32b48 url('/images/wrapping-paper.svg') center / 72px;
+}
+
+.present-wrap-strip {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--i) * 12.5% - .9%);
+  width: 14.5%;
+  background:
+    linear-gradient(transparent 45%, #231521 45% 45.6%, #ffce31 45.6% 54.4%, #231521 54.4% 55%, transparent 55%),
+    linear-gradient(90deg, transparent 46%, #231521 46% 46.4%, #ffce31 46.4% 53.6%, #231521 53.6% 54%, transparent 54%) calc(.9cqw - var(--i) * 12.5cqw) 0 / 100cqw 100%,
+    #e32b48 url('/images/wrapping-paper.svg') calc(.9cqw - var(--i) * 12.5cqw) 0 / 100px;
+  clip-path: polygon(4% 0, 10% 8%, 3% 10%, 8% 23%, 1% 28%, 7% 35%, 5% 47%, 11% 49%, 2% 54%, 9% 63%, 4% 78%, 7% 80%, 1% 86%, 8% 100%, 96% 100%, 89% 86%, 95% 80%, 92% 78%, 97% 63%, 90% 54%, 99% 49%, 93% 47%, 95% 35%, 89% 28%, 96% 23%, 91% 10%, 98% 8%, 92% 0);
+}
+
+.present-wrap-strip[data-torn] {
+  transform: translateY(110%) rotate(9deg);
+}
+
+.present-wrap-strip:nth-child(odd)[data-torn] {
+  transform: translateY(-110%) rotate(-9deg);
+}
+
+@keyframes present-lid-off {
+  0% { transform: none; }
+  15% { transform: translateY(6px); }
+  58% { transform: translate(-96px,-105px) rotate(-28deg); }
+}
+
+@keyframes present-prize-pop {
+  0% { transform: translateY(138px) scale(.5); }
+  65% { transform: translateY(-12px) rotate(8deg) scale(1.08); }
+}
+
+.present-open .present-parcel {
+  transform: translateY(28px) scale(.88);
+}
+
+.present-open .present-lid {
+  transform: translate(-156px,50px) rotate(-68deg);
+}
+
+.jumper-stars:has(button:hover) button svg {
+  fill: white;
+}
+
+.jumper-stars:has(button:hover) button:is(:hover, :has(~ button:hover)) svg {
+  fill: var(--color-yellow-300);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .present-wrap-strip, .present-wrap svg {
+    transition: transform 550ms ease-in, opacity 250ms;
+  }
+
+  .present-parcel {
+    transition: transform 400ms ease-out;
+  }
+
+  .present-open .present-lid {
+    animation: present-lid-off 900ms ease-in-out both;
+  }
+
+  .present-loot {
+    animation: present-prize-pop 600ms 350ms ease-out backwards;
+  }
+
+  .present-prize {
+    animation: telephone-reveal-pop 320ms 650ms ease-out backwards;
+  }
+}
+
 #drawing-canvas[data-is-drawer="true"][data-constraint="big_brush"] canvas {
   cursor: url("/images/heavy-hand.svg") 40 6, crosshair;
 }

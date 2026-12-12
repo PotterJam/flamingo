@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import DrawingCanvas, { fadingEvent, kaleidoscopeEvents, opsToEvents, spinProgress, type DrawEvent } from "./drawing_canvas";
+import DrawingCanvas, { fadingEvent, kaleidoscopeEvents, opsToEvents, spinProgress, tornStrips, type DrawEvent } from "./drawing_canvas";
 
 test.each(["single_stroke", ""] as const)("pointer release and cancellation with constraint %s", (constraint) => {
   const listeners = new Map<string, (event: PointerEvent) => void>();
@@ -136,4 +136,10 @@ test("kaleidoscope reflects strokes eight ways and drops off-canvas fills", () =
   const fills = kaleidoscopeEvents({ event_type: "fill", x: 10, y: 20, color: "#dc2626" });
   expect(fills.map((e) => e.event_type === "fill" && [e.x, e.y])).toEqual([[10, 20], [690, 480], [690, 20], [10, 480]]);
   expect(kaleidoscopeEvents({ event_type: "clear" })).toEqual([{ event_type: "clear" }]);
+});
+
+test("wrapping tears from a tenth of the turn and is gone by nine tenths", () => {
+  const endsAt = 100_000;
+  const at = (fraction: number) => tornStrips(8, endsAt, 100, endsAt - 100_000 * (1 - fraction));
+  expect([0, 0.09, 0.1, 0.5, 0.89, 0.9, 1].map(at)).toEqual([0, 0, 1, 4, 7, 8, 8]);
 });

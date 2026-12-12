@@ -12,6 +12,10 @@ defmodule Flamingo.GameModes.Coop do
 
   # Long enough to look over every team's drawing before the next turn.
   @reveal_ms 15_000
+  @present_wait_ms 15_000
+  @present_reveal_ms 6_000
+  @jumper_word "Christmas jumper"
+  @jumper_bonus 300
 
   def new do
     Map.merge(GameSettings.defaults(), %{
@@ -28,6 +32,10 @@ defmodule Flamingo.GameModes.Coop do
       gains: %{},
       used_words: MapSet.new(),
       hint_times: %{},
+      presents: false,
+      present: nil,
+      jumper: false,
+      jumper_votes: %{},
       final_drawings: [],
       final_result: nil,
       feed: Feed.new()
@@ -41,11 +49,15 @@ defmodule Flamingo.GameModes.Coop do
 
   def start(state, settings, context) do
     rounds = Map.get(settings, :round_count, state.round_count)
+    presents = Map.get(settings, :presents, state.presents)
+    jumper = Map.get(settings, :jumper, state.jumper)
     ids = Enum.filter(context.roster.player_order, &context.roster.players[&1].connected)
 
     with true <- context.actor_id == context.roster.host_id || {:error, :not_host},
          true <- length(ids) >= 2 || {:error, :not_enough_players},
          true <- rounds in 1..5 || {:error, :invalid_round_count},
+         true <- is_boolean(presents) || {:error, :invalid_presents},
+         true <- is_boolean(jumper) || {:error, :invalid_jumper},
          {:ok, shared} <- GameSettings.validate(settings, state) do
       teams =
         ids
@@ -58,6 +70,8 @@ defmodule Flamingo.GameModes.Coop do
         state
         | teams: teams,
           round_count: rounds,
+          presents: presents,
+          jumper: jumper and length(ids) >= 4,
           team_scores: Map.new(Map.values(teams), &{&1, 0})
       }
 
@@ -95,7 +109,7 @@ defmodule Flamingo.GameModes.Coop do
     game = state.games[team]
 
     cond do
-      state.phase != :turn_reveal or is_nil(game) ->
+      state.phase != :turn_reveal or jumper_round?(state) or is_nil(game) ->
         {:error, :not_turn_reveal}
 
       actor == game.drawer_id ->
@@ -123,6 +137,27 @@ defmodule Flamingo.GameModes.Coop do
     end
   end
 
+  def command(state, actor, :open_present, context) do
+    if state.phase == :present and state.teams[actor] == state.present.team and
+         is_nil(state.present.prize),
+       do: open_present(state, context),
+       else: {:error, :present_unavailable}
+  end
+
+  def command(state, actor, {:rate_jumper, team, stars}, _context) when stars in 1..5 do
+    cond do
+      state.phase != :turn_reveal or not jumper_round?(state) or
+          not Map.has_key?(state.games, team) ->
+        {:error, :not_jumper_vote}
+
+      state.teams[actor] == team ->
+        {:error, :own_team}
+
+      true ->
+        ok(put_in(state.jumper_votes[{team, actor}], stars))
+    end
+  end
+
   def command(state, actor, command, context) do
     team = state.teams[actor]
     game = state.games[team]
@@ -130,6 +165,9 @@ defmodule Flamingo.GameModes.Coop do
     cond do
       is_nil(game) ->
         {:error, :spectator}
+
+      jumper_round?(state) and not match?({:draw, _}, command) ->
+        {:error, :not_guessing}
 
       state.phase not in [:playing, :turn_reveal] ->
         {:error, :not_playing}
@@ -175,16 +213,36 @@ defmodule Flamingo.GameModes.Coop do
         Enum.map(game.final_drawings, &%{&1 | round_number: state.current_round + 1})
       end)
 
-    state = %{
-      state
-      | final_drawings: state.final_drawings ++ drawings,
-        score_history: state.score_history ++ [state.team_scores]
-    }
+    jumper? = jumper_round?(state)
+    state = %{state | final_drawings: state.final_drawings ++ drawings}
+    state = if jumper?, do: award_jumper(state), else: state
+    state = %{state | score_history: state.score_history ++ [state.team_scores]}
 
-    if state.current_round + 1 >= state.round_count,
-      do: finish_game(state, context.roster, true),
-      else: begin_round(%{state | current_round: state.current_round + 1}, context)
+    cond do
+      jumper? ->
+        ok(%{state | phase: :jumper_results}, :ok, [
+          {:schedule_phase_timeout, :jumper_results, 6_000}
+        ])
+
+      team = state.presents && round_winner(state, context) ->
+        ok(%{state | phase: :present, present: %{team: team, prize: nil}}, :ok, [
+          :cancel_hint_timeout,
+          {:schedule_phase_timeout, :present, @present_wait_ms}
+        ])
+
+      true ->
+        next_round(state, context)
+    end
   end
+
+  def timeout(%{phase: :jumper_results} = state, :jumper_results, context),
+    do: finish_game(state, context.roster, true)
+
+  def timeout(%{phase: :present, present: %{prize: nil}} = state, :present, context),
+    do: open_present(state, context)
+
+  def timeout(%{phase: :present} = state, :present, context),
+    do: next_round(%{state | present: nil}, context)
 
   def timeout(%{phase: :playing} = state, :reveal_hint, context) do
     state =
@@ -216,10 +274,16 @@ defmodule Flamingo.GameModes.Coop do
     state = %{state | feed: feed}
     team = state.teams[id]
     game = state.games[team]
+    remaining = team_ids(state, team, context.roster)
 
     cond do
-      not ((state.phase in [:word_choice, :playing] and game) &&
-               (id == game.drawer_id or team_ids(state, team, context.roster) == [game.drawer_id])) ->
+      match?(%{team: ^team, prize: nil}, state.present) and remaining == [] ->
+        next_round(%{state | present: nil}, context)
+
+      state.phase not in [:word_choice, :playing] or is_nil(game) ->
+        ok(state)
+
+      id != game.drawer_id and (jumper_round?(state) or remaining != [game.drawer_id]) ->
         ok(state)
 
       # Before drawing starts, a team that can no longer play sits the round out;
@@ -290,6 +354,11 @@ defmodule Flamingo.GameModes.Coop do
       end)
       |> Enum.reject(&is_nil/1)
 
+    view =
+      if jumper_round?(state),
+        do: %{view | word: @jumper_word, word_visible?: true},
+        else: view
+
     Map.merge(view, %{
       mode: :coop,
       game_variant: :coop,
@@ -311,12 +380,27 @@ defmodule Flamingo.GameModes.Coop do
         |> MapSet.new(),
       feed: feed,
       team_finished?: game != nil and game.phase == :turn_reveal,
-      team_reveals: if(state.phase == :turn_reveal, do: team_reveals(state, viewer), else: []),
+      team_reveals:
+        if(state.phase in [:turn_reveal, :jumper_results],
+          do: team_reveals(state, viewer),
+          else: []
+        ),
       can_guess?:
         game != nil and game.phase == :playing and state.phase == :playing and
-          viewer != game.drawer_id,
+          viewer != game.drawer_id and not jumper_round?(state),
+      jumper?: jumper_round?(state),
+      present:
+        state.present &&
+          %{
+            name: "Team #{state.present.team}",
+            members: team_ids(state, state.present.team, roster),
+            prize: state.present.prize
+          },
+      can_open_present?:
+        state.phase == :present and state.teams[viewer] == state.present.team and
+          is_nil(state.present.prize),
       current_round: state.current_round,
-      round_count: state.round_count,
+      round_count: state.round_count + if(state.jumper, do: 1, else: 0),
       turn_length: state.turn_length,
       word_list: state.word_list,
       score_gains: %{},
@@ -338,14 +422,20 @@ defmodule Flamingo.GameModes.Coop do
         word: game.word,
         ops: drawing.ops,
         vote: Map.get(game.drawing_votes, viewer),
-        gain: Map.get(state.gains, team, 0)
+        gain: Map.get(state.gains, team, 0),
+        stars: Map.get(state.jumper_votes, {team, viewer}, 0),
+        average: if(state.phase == :jumper_results, do: average(state, team))
       }
     end)
     |> Enum.sort_by(&{-&1.gain, &1.team})
   end
 
   defp begin_round(state, context) do
-    {choices, used_words} = Scribble.word_choices(state, context)
+    {choices, used_words} =
+      if jumper_round?(state),
+        do: {[@jumper_word], state.used_words},
+        else: Scribble.word_choices(state, context)
+
     state = %{state | used_words: used_words}
 
     games =
@@ -405,13 +495,77 @@ defmodule Flamingo.GameModes.Coop do
         completed: %{},
         gains: %{},
         hint_times: %{},
+        jumper_votes: %{},
         phase: :word_choice
     }
 
-    if games == %{},
-      do: finish_game(state, context.roster, false),
-      else:
+    cond do
+      jumper_round?(state) and map_size(games) < 2 ->
+        finish_game(%{state | jumper: false}, context.roster, true)
+
+      games == %{} ->
+        finish_game(state, context.roster, false)
+
+      jumper_round?(state) ->
+        games = Map.new(games, fn {team, game} -> {team, %{game | constraint: :jumper}} end)
+        choose_word(%{state | games: games}, @jumper_word, context)
+
+      true ->
         ok(state, :ok, [:cancel_hint_timeout, {:schedule_phase_timeout, :word_choice, 10_000}])
+    end
+  end
+
+  defp jumper_round?(state), do: state.jumper and state.current_round == state.round_count
+
+  defp next_round(state, context) do
+    last = if state.jumper, do: state.round_count, else: state.round_count - 1
+
+    if state.current_round < last,
+      do: begin_round(%{state | current_round: state.current_round + 1}, context),
+      else: finish_game(state, context.roster, true)
+  end
+
+  defp round_winner(state, context) do
+    best = state.gains |> Map.values() |> Enum.max(fn -> 0 end)
+
+    winners =
+      for {team, ^best} <- Enum.sort(state.gains),
+          best > 0 and team_ids(state, team, context.roster) != [],
+          do: team
+
+    if winners != [], do: context.select_candidate.(winners)
+  end
+
+  defp open_present(state, context) do
+    prize = context.select_candidate.(Scribble.prizes())
+    team = state.present.team
+    scores = Map.update!(state.team_scores, team, &(&1 + prize.points))
+    {feed, _} = Feed.present_opened(state.feed, "Team #{team}", prize)
+
+    ok(
+      %{
+        state
+        | present: %{state.present | prize: prize},
+          team_scores: scores,
+          score_history: List.replace_at(state.score_history, -1, scores),
+          feed: feed
+      },
+      :ok,
+      [{:schedule_phase_timeout, :present, @present_reveal_ms}]
+    )
+  end
+
+  defp average(state, team) do
+    ratings = for {{^team, _}, stars} <- state.jumper_votes, do: stars
+    if ratings != [], do: Enum.sum(ratings) / length(ratings)
+  end
+
+  defp award_jumper(state) do
+    rated = for team <- Map.keys(state.games), score = average(state, team), do: {team, score}
+    best = rated |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> nil end)
+    gains = for {team, ^best} <- rated, into: %{}, do: {team, @jumper_bonus}
+    scores = Map.merge(state.team_scores, gains, fn _, score, gain -> score + gain end)
+    %{state | team_scores: scores, gains: gains}
   end
 
   # Every team draws the word the picking team chose.
@@ -443,7 +597,7 @@ defmodule Flamingo.GameModes.Coop do
     hints =
       Map.new(state.games, fn {team, game} ->
         {team,
-         if(game.phase == :playing,
+         if(game.phase == :playing and not jumper_round?(state),
            do:
              Enum.map(
                Scribble.hint_schedule(game.word, state.turn_length),
@@ -499,6 +653,7 @@ defmodule Flamingo.GameModes.Coop do
 
     state =
       case Enum.find_value(state.games, fn {_, game} -> game.word end) do
+        @jumper_word when state.jumper and state.current_round == state.round_count -> state
         nil -> state
         word -> %{state | feed: elem(Feed.word_revealed(state.feed, word), 0)}
       end
@@ -535,7 +690,7 @@ defmodule Flamingo.GameModes.Coop do
       teams: teams,
       team_scores: state.team_scores,
       score_history: state.score_history,
-      round_count: state.round_count,
+      round_count: state.round_count + if(state.jumper, do: 1, else: 0),
       departed_teams: Map.drop(state.teams, roster.player_order),
       # False when no team had enough players left to keep going.
       completed?: completed?

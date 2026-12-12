@@ -201,18 +201,18 @@ defmodule Flamingo.GameModes.ScribbleTest do
         game_context
       )
 
-    assert roulette.constraint == :mirror
-    assert Scribble.view(roulette, "b", roster()).constraint == :mirror
+    assert roulette.constraint == :wrapped_present
+    assert Scribble.view(roulette, "b", roster()).constraint == :wrapped_present
     assert Scribble.view(roulette, "b", roster()).game_variant == :constraint_roulette
 
     {%{state: roulette}, _word} = complete_turn(roulette, game_context)
     assert roulette.drawer_id == "b"
-    assert roulette.constraint == :mirror
-    assert [%{constraint: :mirror}] = roulette.final_drawings
+    assert roulette.constraint == :wrapped_present
+    assert [%{constraint: :wrapped_present}] = roulette.final_drawings
 
     {%{state: roulette}, _word} = complete_turn(roulette, game_context)
     assert roulette.drawer_id == "a"
-    assert roulette.constraint == :rotating_canvas
+    assert roulette.constraint == :mirror
 
     {:ok, %{state: classic}} = Scribble.start(admitted(), %{round_count: 1}, context())
     assert classic.constraint == nil
@@ -857,6 +857,66 @@ defmodule Flamingo.GameModes.ScribbleTest do
             }} = Scribble.start(admitted(), %{round_count: 1}, exhausted_context)
 
     assert result.drawings == []
+  end
+
+  test "the round's top scorer opens a present everyone watches before the next round" do
+    {:ok, %{state: state}} =
+      Scribble.start(admitted(), %{round_count: 2, presents: true}, context())
+
+    boundary = %{
+      state
+      | phase: :turn_reveal,
+        drawn_this_round: MapSet.new(["a", "b"]),
+        round_scores: %{"a" => 100, "b" => 0},
+        scores: %{"a" => 300, "b" => 250},
+        score_history: [%{"a" => 300, "b" => 250}]
+    }
+
+    refreshing = put_in(context().roster.players["b"].connected, false)
+
+    {:ok, %{state: present, timers: timers}} =
+      Scribble.timeout(boundary, :turn_reveal, refreshing)
+
+    assert present.phase == :present
+    assert {:schedule_phase_timeout, :present, 15_000} in timers
+
+    assert %{present: %{name: "Bob", members: ["b"], prize: nil}, can_open_present?: false} =
+             Scribble.view(present, "a", roster())
+
+    assert Scribble.view(present, "b", roster()).can_open_present?
+
+    assert {:error, :present_unavailable} =
+             Scribble.command(present, "a", :open_present, context())
+
+    coal = context(select_candidate: &List.last/1)
+    {:ok, %{state: opened}} = Scribble.command(present, "b", :open_present, coal)
+
+    assert opened.scores == %{"a" => 300, "b" => 100}
+    assert opened.score_history == [%{"a" => 300, "b" => 100}]
+    assert Scribble.view(opened, "a", roster()).present.prize.name == "A lump of coal"
+
+    assert "Bob's present: A lump of coal (-150)" in Enum.map(
+             Scribble.view(opened, "a", roster()).feed,
+             & &1.text
+           )
+
+    assert {:error, :present_unavailable} = Scribble.command(opened, "b", :open_present, coal)
+
+    {:ok, %{state: next}} = Scribble.timeout(opened, :present, context())
+    assert {next.phase, next.current_round, next.round_scores} == {:word_choice, 1, opened.scores}
+
+    {:ok, %{state: unopened}} = Scribble.timeout(present, :present, context())
+    assert unopened.present.prize.name == "A golden bauble"
+
+    {:ok, %{state: no_presents}} =
+      Scribble.timeout(%{boundary | presents: false}, :turn_reveal, context())
+
+    assert no_presents.phase == :word_choice
+
+    {:ok, %{state: nobody_scored}} =
+      Scribble.timeout(%{boundary | round_scores: boundary.scores}, :turn_reveal, context())
+
+    assert nobody_scored.phase == :word_choice
   end
 
   describe "last-place Spin" do

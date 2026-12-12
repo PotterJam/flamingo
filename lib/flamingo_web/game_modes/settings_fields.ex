@@ -93,6 +93,46 @@ defmodule FlamingoWeb.GameModes.SettingsFields do
 
   def parse_spin(params), do: params["spin_enabled"] == "true"
 
+  attr :form, Phoenix.HTML.Form, required: true
+
+  def presents(assigns) do
+    ~H"""
+    <div class="mb-4 space-y-1">
+      <.input
+        field={@form[:presents]}
+        type="checkbox"
+        label="Christmas presents"
+        id="presents-input"
+      />
+      <p class="text-xs text-gray-600">
+        Each round winner unwraps a prize worth −150 to +300 points.
+      </p>
+    </div>
+    """
+  end
+
+  def parse_presents(params), do: params["presents"] == "true"
+
+  attr :form, Phoenix.HTML.Form, required: true
+
+  def jumper(assigns) do
+    ~H"""
+    <div class="mb-4 space-y-1">
+      <.input
+        field={@form[:jumper]}
+        type="checkbox"
+        label="Christmas jumper round"
+        id="jumper-input"
+      />
+      <p class="text-xs text-gray-600">
+        Decorate a jumper in an extra round. Highest average rating wins 300 points. Needs 4+ players.
+      </p>
+    </div>
+    """
+  end
+
+  def parse_jumper(params), do: params["jumper"] == "true"
+
   @doc "The word theme picker, with a custom word list when the theme is Custom."
   attr :form, Phoenix.HTML.Form, required: true
 

@@ -12,7 +12,8 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
         spin: true
 
   `:engine` defaults to `Flamingo.GameModes.Scribble`; `:spin` offers the
-  last-place spin; `:engine_settings` are added to every start.
+  last-place spin; `:jumper` offers the Christmas jumper round;
+  `:engine_settings` are added to every start.
   """
   use FlamingoWeb, :html
 
@@ -35,7 +36,9 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
       def settings(assigns),
         do:
           FlamingoWeb.GameModes.ScribbleFamily.settings(
-            Map.put(assigns, :spin?, Keyword.get(@family_opts, :spin, false))
+            assigns
+            |> Map.put(:spin?, Keyword.get(@family_opts, :spin, false))
+            |> Map.put(:jumper?, Keyword.get(@family_opts, :jumper, false))
           )
 
       def parse_settings(params),
@@ -43,6 +46,7 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
           FlamingoWeb.GameModes.ScribbleFamily.parse_settings(
             params,
             Keyword.get(@family_opts, :spin, false),
+            Keyword.get(@family_opts, :jumper, false),
             Keyword.get(@family_opts, :engine_settings, %{})
           )
     end
@@ -52,6 +56,7 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
 
   attr :form, Phoenix.HTML.Form, required: true
   attr :spin?, :boolean, required: true
+  attr :jumper?, :boolean, required: true
 
   def settings(assigns) do
     ~H"""
@@ -59,18 +64,22 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
     <SettingsFields.turn_length form={@form} />
     <SettingsFields.words form={@form} />
     <SettingsFields.spin :if={@spin?} form={@form} />
+    <SettingsFields.presents form={@form} />
+    <SettingsFields.jumper :if={@jumper?} form={@form} />
     """
   end
 
-  def parse_settings(params, spin?, engine_settings) do
+  def parse_settings(params, spin?, jumper?, engine_settings) do
     with {:ok, words} <- SettingsFields.parse_words(params) do
       settings =
         words
         |> Map.merge(%{
           round_count: SettingsFields.parse_rounds(params),
-          turn_length: SettingsFields.parse_turn_length(params)
+          turn_length: SettingsFields.parse_turn_length(params),
+          presents: SettingsFields.parse_presents(params)
         })
         |> Map.merge(if spin?, do: %{spin_enabled: SettingsFields.parse_spin(params)}, else: %{})
+        |> Map.merge(if jumper?, do: %{jumper: SettingsFields.parse_jumper(params)}, else: %{})
         |> Map.merge(engine_settings)
 
       {:ok, settings}

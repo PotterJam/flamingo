@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="bow" viewBox="0 0 180 80">
+    <g stroke="#16111a" stroke-width="4" fill="#ffce31" stroke-linejoin="round">
+      <path d="M89 54C31-28 8 1 9 37c1 21 25 26 80 27zm2 0c58-82 81-53 80-17-1 21-25 26-80 27z"/>
+      <path fill="#f59319" d="M83 58Q6 15 31 55q6 8 52 8zm14 0q77-43 52-3-6 8-52 8z"/>
+      <rect x="73" y="41" rx="10" width="34" height="32"/>
+      <path d="M28 21q4-10 17-4m95 0q9-3 13 7M82 51h8" fill="none" stroke="#fff6b2" stroke-linecap="round"/>
+    </g>
+  </symbol>
+  <symbol id="bauble" viewBox="0 0 120 120">
+    <circle cx="60" cy="13" r="10" fill="none"/>
+    <path fill="#ff992b" d="M45 17h30v17H45z"/>
+    <circle cx="60" cy="71" r="44" fill="#ffcf25"/>
+    <path d="M17 65l22 13 21-15 21 15 22-13v14L81 94 60 79 39 94 17 79z" fill="#fff4bc"/>
+    <path d="M33 55q6-11 17-13" stroke="white" stroke-width="8"/>
+  </symbol>
+  <symbol id="coal" viewBox="0 0 120 120">
+    <path fill="#353345" d="M6 76l12-35 32-20 41 10 23 47-23 24-51 6z"/>
+    <path fill="#777588" d="M18 41l32-20 41 10-29 23z"/>
+    <path fill="#515061" d="M18 41l44 13-22 54L6 76z"/>
+    <path d="M62 54l29 48M30 47l-8 21"/><path d="M39 37l13-8" stroke="white"/>
+  </symbol>
+  <symbol id="sprout" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="44" fill="#b5e848"/>
+    <path d="M32 55q20-35 46-15M52 57q8-24 36-30" fill="none"/>
+    <path fill="#69c94d" d="M65 105Q7 94 13 39q43 3 52 66Z"/>
+    <path fill="#47b476" d="M47 103q3-50 62-56-1 66-62 56Z"/>
+    <path d="M60 95l29-29M32 59l17 21" stroke="#cbef68"/>
+  </symbol>
+  <symbol id="socks" viewBox="0 0 120 120">
+    <g id="sock" transform="rotate(-12 60 60)">
+      <path fill="#ff5c88" d="M32 12h37v59q-1 25-41 29-27 0-20-22 4-8 24-16Z"/>
+      <path fill="#fff" d="M26 10h49v20H26zM32 42h37v12H32zM10 76q19-5 21 24-35 1-21-24Z"/>
+    </g>
+    <use href="#sock" transform="translate(43 7) rotate(15 60 60)"/>
+  </symbol>
+  <symbol id="coins" viewBox="0 0 120 120">
+    <g fill="#f7a91d"><path d="M6 54h68v35q-34 18-68 0z"/><path d="M6 65q34 18 68 0M6 77q34 18 68 0"/></g>
+    <g fill="#ffda32"><ellipse cx="40" cy="54" rx="34" ry="12"/><circle cx="78" cy="70" r="34"/></g>
+    <path fill="#fff2a0" d="M78 47l7 15 16 2-12 11 4 15-15-8-15 8 4-15-12-11 16-2z"/>
+  </symbol>
+  <symbol id="pies" viewBox="0 0 120 120">
+    <g id="pie"><path fill="#ddd6eb" d="M7 49h76L73 76q-28 11-56 0Z"/><ellipse cx="45" cy="49" rx="38" ry="19" fill="#edaa5a"/>
+      <path fill="#fff4bd" stroke-width="2" d="M45 34l7 9 19 1-14 7 4 10-16-6-16 6 4-10-14-7 19-1z"/></g>
+    <use href="#pie" x="29" y="23"/>
+  </symbol>
+</svg>

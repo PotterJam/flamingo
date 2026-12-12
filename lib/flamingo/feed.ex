@@ -22,6 +22,8 @@ defmodule Flamingo.Feed do
 
   def spin_used(feed, name, drawer), do: add(feed, {:spin_used, name, drawer})
 
+  def present_opened(feed, name, prize), do: add(feed, {:present_opened, name, prize})
+
   def add(feed, event) do
     entry = %{id: feed.next_id, event: event}
     {%{feed | events: feed.events ++ [entry], next_id: feed.next_id + 1}, entry}
@@ -63,4 +65,10 @@ defmodule Flamingo.Feed do
 
   defp format_event({:spin_used, name, drawer}, _viewer),
     do: {:system, "#{name} used Spin on #{drawer}"}
+
+  defp format_event({:present_opened, name, prize}, _viewer),
+    do: {:system, "#{name}'s present: #{prize.name} (#{signed(prize.points)})"}
+
+  defp signed(points) when points > 0, do: "+#{points}"
+  defp signed(points), do: "#{points}"
 end

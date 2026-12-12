@@ -12,5 +12,6 @@ defmodule FlamingoWeb.GameModes.Teams do
       game_text: "text-green-300",
       banner: "TEAMS"
     },
-    engine: Flamingo.GameModes.Coop
+    engine: Flamingo.GameModes.Coop,
+    jumper: true
 end

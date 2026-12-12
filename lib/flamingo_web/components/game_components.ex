@@ -727,6 +727,8 @@ defmodule FlamingoWeb.GameComponents do
   attr :constraint, :any, default: nil
   attr :spin_started_at, :integer, default: nil
   attr :phase, :any, default: nil
+  attr :turn_end_time, :any, default: nil
+  attr :turn_length, :integer, default: nil
   attr :class, :any, default: nil
 
   def drawing_canvas(assigns) do
@@ -740,6 +742,8 @@ defmodule FlamingoWeb.GameComponents do
       data-constraint={@constraint}
       data-phase={@phase}
       data-spin-started-at={@spin_started_at}
+      data-turn-ends-at={@turn_end_time && DateTime.to_unix(@turn_end_time, :millisecond)}
+      data-turn-length={@turn_length}
       class={["group/canvas relative flex w-[704px] max-w-full flex-col gap-2", @class]}
     >
       <span
@@ -759,6 +763,12 @@ defmodule FlamingoWeb.GameComponents do
           ]}
         >
         </canvas>
+        <div data-wrap hidden aria-hidden="true" class="present-wrap absolute inset-0 z-10">
+          <span :for={i <- 0..7} style={"--i: #{i}"} class="present-wrap-strip"></span>
+          <svg class="absolute top-1/2 left-1/2 h-24 w-56 -translate-x-1/2 -translate-y-2/3">
+            <use href="/images/presents.svg#bow" />
+          </svg>
+        </div>
         <div
           data-vote-flash
           aria-hidden="true"
@@ -932,7 +942,8 @@ defmodule FlamingoWeb.GameComponents do
     "big_brush" => "big brush",
     "rainbow_strokes" => "rainbow strokes",
     "fading_ink" => "fading ink",
-    "kaleidoscope" => "kaleidoscope"
+    "kaleidoscope" => "kaleidoscope",
+    "wrapped_present" => "wrapped present"
   }
 
   def constraint_mode(nil), do: nil

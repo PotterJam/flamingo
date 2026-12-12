@@ -35,6 +35,10 @@ defmodule FlamingoWeb.ScribbleLive do
        spin_holder: nil,
        spin_available?: false,
        spin_started_at: nil,
+       present: nil,
+       can_open_present?: false,
+       jumper?: false,
+       turn_length: nil,
        round_count: 3,
        game_variant: :classic,
        mode: FlamingoWeb.GameModes.default(),
@@ -484,6 +488,149 @@ defmodule FlamingoWeb.ScribbleLive do
     """
   end
 
+  attr :designs, :list, required: true
+  attr :team, :integer, default: nil
+  attr :results?, :boolean, required: true
+
+  defp jumper_gallery(assigns) do
+    ~H"""
+    <.box
+      id="jumper-gallery"
+      class="flex w-full flex-col items-center justify-center gap-4 bg-white p-4"
+    >
+      <p class="text-lg font-bold">
+        {cond do
+          !@results? -> "Rate the other jumpers. Highest average wins 300 points."
+          Enum.any?(@designs, &(&1.gain > 0)) -> "Best Christmas jumper"
+          true -> "No ratings this round"
+        end}
+      </p>
+      <ol
+        id={if(@results?, do: "jumper-results", else: "jumper-ballot")}
+        class="grid min-h-0 w-full grid-cols-2 gap-4 overflow-y-auto"
+      >
+        <li :for={design <- @designs} class="flex flex-col items-center gap-2">
+          <div
+            id={"jumper-#{design.team}"}
+            class="w-full"
+            phx-hook="DrawingCanvas"
+            phx-update="ignore"
+            data-constraint="jumper"
+            data-final-drawing-events={Jason.encode!(design.ops)}
+          >
+            <canvas width="700" height="500" class="block w-full"></canvas>
+          </div>
+          <%= cond do %>
+            <% @results? -> %>
+              <div class={[
+                "flex items-center gap-2 px-3 py-1 font-bold",
+                design.gain > 0 && "bg-yellow-200"
+              ]}>
+                <.icon :if={design.gain > 0} name={:trophy} class="size-5" /> Team {design.team}
+                <span>
+                  {if design.average, do: "#{Float.round(design.average, 2)}/5", else: "Unrated"}
+                </span>
+                <.score_gain :if={design.gain > 0} gain={design.gain} />
+              </div>
+            <% design.team == @team -> %>
+              <span class="py-2 font-bold text-gray-600">Your jumper</span>
+            <% true -> %>
+              <div class="jumper-stars flex" role="group" aria-label={"Rate Team #{design.team}"}>
+                <button
+                  :for={n <- 1..5}
+                  type="button"
+                  id={"jumper-#{design.team}-star-#{n}"}
+                  class="cursor-pointer p-1"
+                  phx-click="rate_jumper"
+                  phx-value-team={design.team}
+                  phx-value-stars={n}
+                  aria-label={"#{n} out of 5"}
+                  aria-pressed={to_string(design.stars == n)}
+                >
+                  <.icon name={:star} class={["size-8", n <= design.stars && "fill-yellow-300"]} />
+                </button>
+              </div>
+          <% end %>
+        </li>
+      </ol>
+    </.box>
+    """
+  end
+
+  attr :present, :map, required: true
+  attr :players, :map, required: true
+  attr :can_open?, :boolean, required: true
+
+  defp present_box(assigns) do
+    assigns = assign(assigns, :prize, assigns.present.prize)
+
+    ~H"""
+    <.box
+      id="present"
+      class="flex w-full flex-col items-center justify-center overflow-hidden bg-white"
+    >
+      <div class="flex max-w-full items-center justify-center gap-2 px-6">
+        <.flamingo_avatar
+          :for={id <- @present.members}
+          avatar={Map.get(@players[id], :avatar, %{})}
+          class="size-14 shrink-0"
+          label={@players[id].name}
+        />
+        <h2 class="truncate font-hero text-4xl font-black">{@present.name}</h2>
+      </div>
+      <div
+        class={["relative flex h-72 w-64 justify-center", @prize && "present-open"]}
+        aria-hidden="true"
+      >
+        <svg
+          :if={@prize}
+          class="present-loot absolute top-2 size-32"
+          stroke="#18121b"
+          stroke-width="4"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          fill="none"
+        >
+          <use href={~p"/images/presents.svg" <> "##{@prize.art}"} />
+        </svg>
+        <div class="present-parcel absolute bottom-10 h-32 w-48">
+          <div class="present-paper absolute inset-0 border-4 border-black shadow-[5px_5px_0_black]">
+          </div>
+          <div class="present-lid present-paper absolute -inset-x-3 -top-3 h-11 border-4 border-black">
+            <svg class="absolute bottom-full left-1/2 h-16 w-36 -translate-x-1/2">
+              <use href={~p"/images/presents.svg" <> "#bow"} />
+            </svg>
+          </div>
+        </div>
+        <button
+          :if={@can_open?}
+          type="button"
+          class="absolute inset-0 cursor-pointer"
+          tabindex="-1"
+          phx-click="open_present"
+        >
+        </button>
+      </div>
+      <div class="flex h-20 items-center justify-center" aria-live="polite">
+        <%= cond do %>
+          <% @prize -> %>
+            <p
+              id="present-prize"
+              class="present-prize flex flex-col items-center font-hero text-3xl font-black"
+            >
+              {@prize.name}
+              <span class="text-2xl"><.score_gain gain={@prize.points} /> points</span>
+            </p>
+          <% @can_open? -> %>
+            <.button id="open-present" phx-click="open_present">Open present</.button>
+          <% true -> %>
+            <p class="font-bold">Waiting for {@present.name} to open it</p>
+        <% end %>
+      </div>
+    </.box>
+    """
+  end
+
   attr :rank, :integer, required: true
   attr :name, :string, required: true
   attr :votes, :map, required: true
@@ -514,6 +661,10 @@ defmodule FlamingoWeb.ScribbleLive do
   defp constraint_label(:rainbow_strokes), do: "All the colours of the rainbow"
   defp constraint_label(:fading_ink), do: "Draw fast! Your ink will fade"
   defp constraint_label(:kaleidoscope), do: "Kaleidoscope — every stroke is reflected eight ways"
+
+  defp constraint_label(:wrapped_present),
+    do: "Wrapped present · One strip at a time"
+
   defp constraint_label(_constraint), do: nil
 
   defp winning_player_id(players, player_order) do
@@ -559,9 +710,22 @@ defmodule FlamingoWeb.ScribbleLive do
   end
 
   def render(assigns) do
+    gallery = assigns.jumper? and assigns.phase in [:turn_reveal, :jumper_results]
+
+    title =
+      cond do
+        assigns.phase == :present -> "Round winner"
+        assigns.phase == :jumper_results -> "Jumper results"
+        gallery -> "Rate the jumpers"
+        assigns.jumper? and assigns.player_id == assigns.drawer_id -> "Design a jumper"
+        true -> assigns.word
+      end
+
+    assigns = assign(assigns, gallery: gallery, title: title)
+
     ~H"""
     <Layouts.app flash={@flash} background="">
-      <%= if @phase in [:word_choice, :playing, :turn_reveal] do %>
+      <%= if @phase in [:word_choice, :playing, :turn_reveal, :present, :jumper_results] do %>
         <.flamingo_background mode={@mode} />
         <div class="flex min-h-screen w-full items-center justify-center p-6">
           <div class="flex h-[675px] w-full max-w-[1200px] flex-col gap-10">
@@ -581,12 +745,14 @@ defmodule FlamingoWeb.ScribbleLive do
               <% end %>
             </div>
             <.game_header
-              word={@word}
-              show_word={@show_word or MapSet.member?(@correct_guesses, @player_id)}
+              word={@title}
+              show_word={
+                @present != nil or @show_word or MapSet.member?(@correct_guesses, @player_id)
+              }
               revealed_indices={@revealed_indices}
               turn_start_time={@turn_start_time}
               turn_end_time={@turn_end_time}
-              show_timer={@phase == :playing}
+              show_timer={@phase in [:playing, :present] or @gallery}
             />
 
             <div class="flex min-h-0 w-full flex-1 flex-row gap-3 pb-1 pr-1">
@@ -595,10 +761,10 @@ defmodule FlamingoWeb.ScribbleLive do
                 player_order={@player_order}
                 teams={@teams}
                 team_scores={@team_scores}
-                team_drawers={@team_drawers}
+                team_drawers={if @present || @gallery, do: [], else: @team_drawers}
                 viewer_id={@player_id}
-                drawer_id={@drawer_id}
-                correct_guesses={@correct_guesses}
+                drawer_id={if !@present and !@gallery, do: @drawer_id}
+                correct_guesses={if @present, do: MapSet.new(), else: @correct_guesses}
                 current_round={@current_round + 1}
                 round_count={@round_count}
               />
@@ -607,6 +773,18 @@ defmodule FlamingoWeb.ScribbleLive do
                    it the chat box is moved in the DOM, which resets its scroll position --%>
               <div id="scribble-stage" class="flex w-[704px] shrink-0">
                 <%= cond do %>
+                  <% @gallery -> %>
+                    <.jumper_gallery
+                      designs={@team_reveals}
+                      team={@teams[@player_id]}
+                      results?={@phase == :jumper_results}
+                    />
+                  <% @phase == :present -> %>
+                    <.present_box
+                      present={@present}
+                      players={@players}
+                      can_open?={@can_open_present?}
+                    />
                   <% @phase == :word_choice -> %>
                     <.box class="flex w-full items-center justify-center bg-white">
                       <%= if @player_id == @drawer_id and @participation == :active and @word_choices != [] do %>
@@ -642,7 +820,7 @@ defmodule FlamingoWeb.ScribbleLive do
                   <% true -> %>
                     <div class="relative flex w-full flex-col gap-4">
                       <div
-                        :if={@constraint}
+                        :if={@constraint && !@jumper?}
                         id="constraint-banner"
                         class="absolute inset-x-8 -top-5 z-20 flex items-center justify-center"
                       >
@@ -738,6 +916,8 @@ defmodule FlamingoWeb.ScribbleLive do
                         constraint={@constraint}
                         spin_started_at={@spin_started_at}
                         phase={@phase}
+                        turn_end_time={@turn_end_time}
+                        turn_length={@turn_length}
                         show_toolbar={
                           @phase == :playing and @player_id == @drawer_id and
                             @participation == :active and not @team_finished?
@@ -764,7 +944,7 @@ defmodule FlamingoWeb.ScribbleLive do
                         </.button>
                       </div>
 
-                      <%= if (@phase == :playing or (@phase == :turn_reveal and @game_variant != :coop)) and (@can_guess? or (@game_variant == :coop and @participation == :active and @player_id != @drawer_id)) do %>
+                      <%= if (@phase == :playing or (@phase == :turn_reveal and @game_variant != :coop)) and (@can_guess? or (@game_variant == :coop and @participation == :active and @player_id != @drawer_id and not @jumper?)) do %>
                         <div
                           id="guess-row"
                           class={[
@@ -840,7 +1020,7 @@ defmodule FlamingoWeb.ScribbleLive do
 
               <.box class="relative z-10 flex min-h-0 w-full flex-1 flex-col bg-white p-0">
                 <p
-                  :if={@word_list_label}
+                  :if={@word_list_label && !@present && !@jumper?}
                   id="word-list-label"
                   class="absolute -top-8 right-1 whitespace-nowrap text-xl leading-none font-black text-black"
                 >
@@ -979,6 +1159,19 @@ defmodule FlamingoWeb.ScribbleLive do
     end
   end
 
+  def handle_event("open_present", _params, socket) do
+    Rooms.command(socket.assigns.room_id, :open_present)
+    {:noreply, socket}
+  end
+
+  def handle_event("rate_jumper", %{"team" => team, "stars" => stars}, socket) do
+    with {team, ""} <- Integer.parse(team),
+         {stars, ""} <- Integer.parse(stars),
+         do: Rooms.command(socket.assigns.room_id, {:rate_jumper, team, stars})
+
+    {:noreply, socket}
+  end
+
   def handle_event("vote_drawing", %{"vote" => vote}, socket) when vote in ["up", "down"] do
     Rooms.command(socket.assigns.room_id, {:vote_drawing, if(vote == "up", do: :up, else: :down)})
     {:noreply, socket}
@@ -1092,6 +1285,10 @@ defmodule FlamingoWeb.ScribbleLive do
         spin_holder: snapshot.spin_holder,
         spin_available?: snapshot.spin_available?,
         spin_started_at: snapshot.spin_started_at,
+        present: snapshot.present,
+        can_open_present?: snapshot.can_open_present?,
+        jumper?: Map.get(snapshot, :jumper?, false),
+        turn_length: snapshot.turn_length,
         current_round: snapshot.current_round,
         word_choices: snapshot.word_choices,
         word_list_label:
@@ -1115,7 +1312,8 @@ defmodule FlamingoWeb.ScribbleLive do
     socket = stream(socket, :feed, new_feed)
 
     socket =
-      if snapshot.turn_end_time && snapshot.phase in [:word_choice, :playing, :turn_reveal] &&
+      if snapshot.turn_end_time &&
+           snapshot.phase in [:word_choice, :playing, :turn_reveal, :present, :jumper_results] &&
            (initial? || old_phase != snapshot.phase || old_turn_end_time != snapshot.turn_end_time) do
         push_event(socket, "set_timer", %{
           start_time: DateTime.to_iso8601(snapshot.turn_start_time),
