@@ -86,6 +86,11 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   let uploaded = false;
   return (c: CanvasRenderingContext2D, glow: HTMLCanvasElement, camera: Position, time: number) => {
     if (gl.isContextLost()) return;
+    if (canvas.width !== c.canvas.width || canvas.height !== c.canvas.height) {
+      canvas.width = c.canvas.width;
+      canvas.height = c.canvas.height;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
     if (!uploaded) {
       gl.activeTexture(gl.TEXTURE1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, glow);

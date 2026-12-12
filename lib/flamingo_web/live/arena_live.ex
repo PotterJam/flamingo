@@ -36,7 +36,7 @@ defmodule FlamingoWeb.ArenaLive do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} background="" show_logo={false}>
-      <main id="arena-game" class="fixed inset-0 grid cursor-none place-items-center bg-stone-900 p-4">
+      <main id="arena-game" class="fixed inset-0 bg-stone-900">
         <canvas
           :if={@resume_token}
           id="arena-game-canvas"
@@ -45,7 +45,7 @@ defmodule FlamingoWeb.ArenaLive do
           data-room={@room_id}
           data-token={@resume_token}
           data-fog={to_string(@fog)}
-          class="max-h-full max-w-full bg-stone-100"
+          class="size-full cursor-none"
         />
         <p
           :if={@winner}

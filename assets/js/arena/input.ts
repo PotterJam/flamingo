@@ -14,12 +14,16 @@ const KEYS: Record<string, [number, number]> = {
 export const trackInput = (canvas: HTMLCanvasElement) => {
   const held = new Set<string>();
   const mouse = { x: 0, y: 0 };
-  const camera = { x: 0, y: 0 };
+  let camera: Position = { x: 0, y: 0 };
+  let displayed: Position | null = null;
 
-  let pulled = false;
+  let pointer: PointerEvent | null = null;
+  let shotAim: ((from: Position) => number) | null = null;
   let reloading = false;
+  let shift = false;
 
   const onKey = (event: KeyboardEvent) => {
+    shift = event.shiftKey;
     if (event.code === "KeyR" && event.type === "keydown") reloading = true;
     if (!(event.code in KEYS)) return;
     event.preventDefault();
@@ -27,26 +31,47 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
     else held.delete(event.code);
   };
 
-  const onPointer = (event: PointerEvent) => {
+  const updateMouse = () => {
     const box = canvas.getBoundingClientRect();
-    mouse.x = ((event.clientX - box.left) / box.width) * canvas.width;
-    mouse.y = ((event.clientY - box.top) / box.height) * canvas.height;
+    mouse.x = pointer ? ((pointer.clientX - box.left) / box.width) * canvas.width : canvas.width / 2;
+    mouse.y = pointer ? ((pointer.clientY - box.top) / box.height) * canvas.height : canvas.height / 2;
   };
 
-  const onButton = (event: PointerEvent) => {
-    if (event.button === 0) pulled = true;
+  const onPointer = (event: PointerEvent) => {
+    pointer = event;
+    updateMouse();
+    if (event.type !== "pointerdown" || event.button !== 0 || !displayed) return;
+    const x = mouse.x + camera.x;
+    const y = mouse.y + camera.y;
+    const dx = x - displayed.x;
+    const dy = y - displayed.y;
+    shotAim = (from) => {
+      const remainingX = x - from.x;
+      const remainingY = y - from.y;
+      return dx * remainingX + dy * remainingY <= 0 ? Math.atan2(dy, dx) : Math.atan2(remainingY, remainingX);
+    };
   };
 
-  const onBlur = () => held.clear();
+  const onBlur = () => {
+    held.clear();
+    shift = false;
+    shotAim = null;
+    reloading = false;
+  };
 
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
-  window.addEventListener("pointermove", onPointer);
-  window.addEventListener("pointerdown", onButton);
+  canvas.addEventListener("pointermove", onPointer);
+  canvas.addEventListener("pointerdown", onPointer);
   window.addEventListener("blur", onBlur);
 
   const aimFrom = (player: Position) =>
     Math.atan2(mouse.y + camera.y - player.y, mouse.x + camera.x - player.x);
+
+  const setView = (player: Position, offset: Position) => {
+    displayed = player;
+    camera = offset;
+  };
 
   const sample = (player: Position) => {
     let x = 0;
@@ -55,8 +80,8 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
       x += KEYS[code][0];
       y += KEYS[code][1];
     });
-    const sampled = { x: Math.sign(x), y: Math.sign(y), aim: aimFrom(player), fire: pulled, reload: reloading };
-    pulled = false;
+    const sampled = { x: Math.sign(x), y: Math.sign(y), aim: aimFrom(player), shotAim, reload: reloading };
+    shotAim = null;
     reloading = false;
     return sampled;
   };
@@ -64,10 +89,10 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
   const stop = () => {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("keyup", onKey);
-    window.removeEventListener("pointermove", onPointer);
-    window.removeEventListener("pointerdown", onButton);
+    canvas.removeEventListener("pointermove", onPointer);
+    canvas.removeEventListener("pointerdown", onPointer);
     window.removeEventListener("blur", onBlur);
   };
 
-  return { mouse, camera, aimFrom, sample, stop };
+  return { mouse, setView, aimFrom, sample, updateMouse, peeking: () => shift, stop };
 };

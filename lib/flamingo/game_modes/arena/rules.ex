@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   alias Flamingo.GameModes.Arena.Level
 
   @tick_rate 30
-  @view %{width: 960, height: 540}
+  @view %{width: 1056, height: 594}
   @radius 14
   @speed 240
   @max_health 100

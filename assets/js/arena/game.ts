@@ -1,3 +1,4 @@
+import { createCamera, viewport } from "./camera";
 import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
@@ -46,19 +47,37 @@ const ArenaGame = {
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
+    let camera = createCamera();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const resize = () => {
+      if (!world) return;
+
+      const view = viewport(world, canvas.clientWidth / canvas.clientHeight);
+
+      if (canvas.width !== view.width || canvas.height !== view.height) {
+        canvas.width = view.width;
+        canvas.height = view.height;
+      }
+
+      input.updateMouse();
+    };
+
+    window.addEventListener("resize", resize);
+
     const net = connect(canvas.dataset.room!, canvas.dataset.token!, {
       onJoin: (joined) => {
         world = joined;
         prediction = predict(joined);
         others = interpolate(joined);
         fog = createFog(joined);
-        canvas.width = joined.view.width;
-        canvas.height = joined.view.height;
+        resize();
         renderer?.stop();
         renderer = createRenderer(ctx, joined);
       },
       onFrame: (next) => {
         if (frame && next.round !== frame.round) {
+          camera = createCamera();
           effects.clear();
           renderer?.reset();
           killed.clear();
@@ -69,7 +88,10 @@ const ArenaGame = {
         frame = next;
         others?.push(next);
         next.shots.forEach((shot) => {
-          if (shot.hit) angles.set(shot.hit, Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1));
+          if (!shot.hit) return;
+          const angle = Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1);
+          angles.set(shot.hit, angle);
+          if (shot.hit === world?.you) camera.hit(angle, performance.now());
         });
         const server = me();
         if (server) prediction?.reconcile(server);
@@ -82,17 +104,18 @@ const ArenaGame = {
       const server = me();
       if (!world || !prediction || !others || !at || !server) return;
       seq += 1;
-      const sampled = input.sample(at);
+      const { shotAim, ...sampled } = input.sample(at);
       const next = {
         seq,
         ...sampled,
-        fire: sampled.fire && server.alive,
+        fire: !!shotAim && server.alive,
         reload: sampled.reload && server.alive,
         view_tick: others.renderTick(),
       };
       const event = prediction.apply(next);
-      if (event === "fired") {
+      if (event === "fired" && shotAim) {
         const from = prediction.position()!;
+        next.aim = shotAim(from);
         const targets = others
           .players()
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
@@ -138,8 +161,9 @@ const ArenaGame = {
       if (!predicted) return;
       const own = server.alive ? { ...server, ...predicted, ...prediction!.gun() } : server;
       const you = world.you;
-      input.camera.x = Math.round(Math.min(Math.max(own.x - world.view.width / 2, 0), world.width - world.view.width));
-      input.camera.y = Math.round(Math.min(Math.max(own.y - world.view.height / 2, 0), world.height - world.view.height));
+      const cursor = own.alive && !reducedMotion.matches ? input.mouse : null;
+      const offset = camera.follow(world, canvas, own, cursor, now, input.peeking());
+      input.setView(own, offset);
       const drawn = others.players().flatMap((player) => {
         if (player.id === you) return [];
         const kill = killed.get(player.id);
@@ -185,7 +209,7 @@ const ArenaGame = {
         players,
         input.aimFrom(own),
         input.mouse,
-        input.camera,
+        offset,
         tracers,
         own.alive ? own : null,
         effects.frame(now),
@@ -198,6 +222,7 @@ const ArenaGame = {
 
     this.stop = () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
       renderer?.stop();
       input.stop();
       net.stop();

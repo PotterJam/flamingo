@@ -69,12 +69,12 @@ const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position) => {
 };
 
 const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
-  const left = AMMO_MARGIN;
+  const right = ctx.canvas.width - AMMO_MARGIN;
   const bottom = ctx.canvas.height - AMMO_MARGIN;
   ctx.fillStyle = YOU;
   ctx.strokeStyle = INK;
   if (gun.reloading > 0) {
-    const x = left + RELOAD_RADIUS;
+    const x = right - RELOAD_RADIUS;
     const y = bottom - RELOAD_RADIUS;
     const done = 1 - gun.reloading / world.pistol.reload;
     ctx.lineWidth = 3;
@@ -90,16 +90,16 @@ const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
     return;
   }
   ctx.font = `bold ${AMMO_SIZE}px ${getComputedStyle(ctx.canvas).fontFamily}`;
-  ctx.textAlign = "left";
+  ctx.textAlign = "right";
   ctx.textBaseline = "alphabetic";
   ctx.lineWidth = 4;
   ctx.lineJoin = "round";
   ctx.fillStyle = INK;
-  ctx.strokeText(String(gun.ammo), left + AMMO_SHADOW, bottom + AMMO_SHADOW);
-  ctx.fillText(String(gun.ammo), left + AMMO_SHADOW, bottom + AMMO_SHADOW);
-  ctx.strokeText(String(gun.ammo), left, bottom);
+  ctx.strokeText(String(gun.ammo), right + AMMO_SHADOW, bottom + AMMO_SHADOW);
+  ctx.fillText(String(gun.ammo), right + AMMO_SHADOW, bottom + AMMO_SHADOW);
+  ctx.strokeText(String(gun.ammo), right, bottom);
   ctx.fillStyle = YOU;
-  ctx.fillText(String(gun.ammo), left, bottom);
+  ctx.fillText(String(gun.ammo), right, bottom);
 };
 
 const drawBanner = (ctx: CanvasRenderingContext2D, text: string) => {
@@ -141,7 +141,7 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   const room = office(world);
-  const film = createFilm(world.view.width, world.view.height);
+  const film = createFilm(ctx.canvas.width, ctx.canvas.height);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; lit: boolean }>();
   const draw = (
@@ -159,7 +159,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     const drawPlayer = (player: Player) => {
       const x = player.x - camera.x,
         y = player.y - camera.y;
-      if (x < -48 || y < -48 || x > world.view.width + 48 || y > world.view.height + 48) return;
+      if (x < -48 || y < -48 || x > ctx.canvas.width + 48 || y > ctx.canvas.height + 48) return;
       const own = player.id === world.you;
       const angle = own && player.alive ? ownAim : player.aim;
       if (!player.alive) {
