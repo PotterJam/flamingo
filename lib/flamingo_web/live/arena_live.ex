@@ -12,7 +12,7 @@ defmodule FlamingoWeb.ArenaLive do
        viewer_id: nil,
        host_id: nil,
        fog: true,
-       winner: nil
+       result: nil
      )}
   end
 
@@ -47,13 +47,7 @@ defmodule FlamingoWeb.ArenaLive do
           data-fog={to_string(@fog)}
           class="size-full cursor-none"
         />
-        <p
-          :if={@winner}
-          id="arena-winner"
-          class="arena-title pointer-events-none absolute top-1/3 left-1/2 w-max max-w-4/5 -translate-x-1/2 -translate-y-1/2"
-        >
-          {@winner} wins
-        </p>
+        <.result :if={@result} result={@result} />
         <dialog id="arena-menu" aria-label="Game menu" phx-mounted={JS.ignore_attributes("open")}>
           <div class="arena-options">
             <button id="arena-resume" commandfor="arena-menu" command="close">Resume</button>
@@ -85,6 +79,42 @@ defmodule FlamingoWeb.ArenaLive do
     """
   end
 
+  defp result(%{result: :draw} = assigns) do
+    ~H"""
+    <div id="arena-draw" class="arena-result" role="status">
+      <strong>Draw</strong>
+    </div>
+    """
+  end
+
+  defp result(assigns) do
+    ~H"""
+    <section
+      id={"arena-winner-#{@result.round}"}
+      class={["arena-result", @result.match && "arena-match"]}
+      role="status"
+      data-animal={@result.animal}
+      data-elapsed={@result.elapsed}
+      phx-update="ignore"
+      phx-mounted={JS.dispatch("arena:winner")}
+    >
+      <div class="arena-strip">
+        <img src={"/images/arena/winners/#{@result.animal}.webp"} alt="" />
+        <div class="arena-plate">
+          <div class="arena-caption">
+            <span>{if @result.match, do: "Match winner", else: "Round winner"}</span>
+            <strong>{@result.name}</strong>
+            <div class="arena-tally">
+              <span>{@result.kills} {if @result.kills == 1, do: "kill", else: "kills"}</span>
+              <i :for={_ <- 1..@result.kills//1} aria-hidden="true"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    """
+  end
+
   def handle_event("end", _params, socket) do
     with :ok <- Rooms.command(socket.assigns.room_id, :end),
          do: Rooms.return_to_lobby(socket.assigns.room_id)
@@ -101,6 +131,6 @@ defmodule FlamingoWeb.ArenaLive do
         viewer_id: snapshot.viewer_id,
         host_id: snapshot.host_id,
         fog: snapshot.fog,
-        winner: snapshot.winner
+        result: snapshot.result
       )
 end

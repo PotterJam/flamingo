@@ -21,7 +21,6 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 
   return {
     ink: token("ink"),
-    ivory: token("ivory"),
     amber: token("amber"),
     warning: token("warning"),
     empty: token("empty"),
@@ -29,7 +28,6 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
     cursor: token("cursor"),
     count,
     countScale,
-    title: token("title"),
   };
 };
 
@@ -69,24 +67,6 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.restore();
 };
 
-const drawBanner = (ctx: CanvasRenderingContext2D, text: string, style: Style) => {
-  ctx.save();
-  ctx.translate(ctx.canvas.width / 2, ctx.canvas.height / 3);
-  ctx.transform(0.8, 0, -0.24, 1, 0, 0);
-  ctx.font = style.title;
-  ctx.textAlign = "center";
-  const title = text.toUpperCase();
-  const width = ctx.measureText(title).width + 48;
-
-  ctx.fillStyle = style.ink;
-  ctx.fillRect(-width / 2, -34, width, 68);
-  ctx.fillStyle = style.amber;
-  ctx.fillRect(-width / 2, -34, 10, 68);
-  ctx.fillStyle = style.ivory;
-  ctx.fillText(title, 0, 19);
-  ctx.restore();
-};
-
 const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position, style: Style) => {
   ctx.beginPath();
   for (const [dx, dy] of [
@@ -119,7 +99,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
   map.scale(scale, scale);
   let mapped: World["pieces"];
 
-  return (own: Player | null, aim: number, mouse: Position, banner: string | null) => {
+  return (own: Player | null, aim: number, mouse: Position) => {
     if (own) {
       drawMagazine(ctx, world, own, pistol, style);
 
@@ -156,7 +136,6 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
       ctx.restore();
     }
 
-    if (banner) drawBanner(ctx, banner, style);
     drawCrosshair(ctx, mouse, style);
   };
 };

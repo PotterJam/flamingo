@@ -26,9 +26,9 @@ defmodule Flamingo.GameModes.Arena do
 
   def history(_result), do: nil
 
-  def admit_member(state, %{id: id}, context) do
+  def admit_member(state, %{id: id, name: name}, context) do
     animal = Flamingo.Avatar.animal_label(context.roster.players[id].avatar["head"])
-    ok(add_player(state, id, Spawns.at(map_size(state.players)), animal))
+    ok(add_player(state, id, name, animal))
   end
 
   def connection_changed(state, _id, _status, _context), do: ok(state)
@@ -50,8 +50,8 @@ defmodule Flamingo.GameModes.Arena do
       }
 
       state =
-        Enum.reduce(hunters, state, fn {id, _}, state ->
-          add_player(state, id, Spawns.at(map_size(state.players)), bot_animal(state))
+        Enum.reduce(hunters, state, fn {"bot-" <> number = id, _}, state ->
+          add_player(state, id, "Bot " <> number, bot_animal(state))
         end)
 
       ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
@@ -73,11 +73,16 @@ defmodule Flamingo.GameModes.Arena do
       viewer_id: viewer,
       host_id: roster.host_id,
       fog: state.settings.fog,
-      winner:
-        if(state.phase == :ended,
-          do: get_in(roster.players, [state.winner, :name]) || "A bot"
-        )
+      result: result(state)
     }
+
+  defp result(%{phase: :round_over, winner: nil}), do: :draw
+  defp result(%{winner: nil}), do: nil
+
+  defp result(state) do
+    elapsed = div((state.tick + @round_over_ticks - state.resume_at) * 1000, Rules.tick_rate())
+    Map.put(state.winner, :elapsed, elapsed)
+  end
 
   def input(state, id, input) when is_map_key(state.players, id),
     do: %{state | inputs: Map.update(state.inputs, id, [input], &[input | &1])}
@@ -116,9 +121,7 @@ defmodule Flamingo.GameModes.Arena do
     players =
       shots
       |> Enum.filter(& &1.hit)
-      |> Enum.reduce(players, fn shot, players ->
-        Map.update!(players, shot.hit, &damage(&1, shot))
-      end)
+      |> Enum.reduce(players, &damage/2)
 
     %{
       state
@@ -140,7 +143,7 @@ defmodule Flamingo.GameModes.Arena do
       round: state.round,
       wins: state.wins,
       phase: state.phase,
-      winner: state.winner,
+      winner: state.winner && state.winner.id,
       players:
         Enum.map(state.players, fn {id, p} ->
           %{
@@ -167,14 +170,29 @@ defmodule Flamingo.GameModes.Arena do
         state
 
       survivors when map_size(state.players) > 1 ->
-        winner = List.first(survivors)
+        id = List.first(survivors)
+        wins = if id, do: Map.update(state.wins, id, 1, &(&1 + 1)), else: state.wins
+
+        winner =
+          if id do
+            player = state.players[id]
+
+            %{
+              id: id,
+              round: state.round,
+              name: player.name,
+              animal: player.animal,
+              kills: player.kills,
+              match: wins[id] >= @wins_needed
+            }
+          end
 
         %{
           state
           | phase: :round_over,
             winner: winner,
             resume_at: state.tick + @round_over_ticks,
-            wins: if(winner, do: Map.update(state.wins, winner, 1, &(&1 + 1)), else: state.wins)
+            wins: wins
         }
 
       _ ->
@@ -183,7 +201,7 @@ defmodule Flamingo.GameModes.Arena do
   end
 
   defp advance(%{phase: :round_over} = state) when state.tick >= state.resume_at do
-    if Map.get(state.wins, state.winner, 0) >= @wins_needed,
+    if state.winner && state.winner.match,
       do: %{state | phase: :ended},
       else: next_round(state)
   end
@@ -195,7 +213,7 @@ defmodule Flamingo.GameModes.Arena do
       state.players
       |> Enum.with_index(state.round)
       |> Map.new(fn {{id, player}, i} ->
-        {id, fresh(Spawns.at(i), player.seq, player.animal)}
+        {id, fresh(Spawns.at(i), player.seq, player.name, player.animal)}
       end)
 
     %{
@@ -216,26 +234,40 @@ defmodule Flamingo.GameModes.Arena do
     Flamingo.Avatar.animal_label(rem(map_size(state.players), length(animals)))
   end
 
-  defp add_player(state, id, point, animal),
-    do: %{state | players: Map.put(state.players, id, fresh(point, 0, animal))}
+  defp add_player(state, id, name, animal) do
+    point = Spawns.at(map_size(state.players))
+    %{state | players: Map.put(state.players, id, fresh(point, 0, name, animal))}
+  end
 
-  defp fresh(point, seq, animal) do
+  defp fresh(point, seq, name, animal) do
     point
     |> Map.merge(Shots.loaded())
-    |> Map.merge(%{seq: seq, health: Rules.max_health(), alive: true, animal: animal})
+    |> Map.merge(%{
+      seq: seq,
+      health: Rules.max_health(),
+      alive: true,
+      name: name,
+      animal: animal,
+      kills: 0
+    })
   end
 
-  defp damage(%{alive: true} = player, shot) do
-    case max(player.health - shot.damage, 0) do
-      0 ->
-        Map.merge(player, %{health: 0, alive: false}) |> Map.merge(shot.body)
+  defp damage(shot, players) do
+    player = players[shot.hit]
 
-      health ->
-        %{player | health: health}
+    cond do
+      not player.alive ->
+        players
+
+      player.health > shot.damage ->
+        Map.put(players, shot.hit, %{player | health: player.health - shot.damage})
+
+      true ->
+        players
+        |> Map.put(shot.hit, Map.merge(%{player | health: 0, alive: false}, shot.body))
+        |> update_in([shot.shooter, :kills], &(&1 + 1))
     end
   end
-
-  defp damage(player, _shot), do: player
 
   defp apply_input(id, input, {%{alive: true} = player, fired}, walls) do
     player = %{Rules.move(player, input.move, walls) | aim: input.aim, seq: input.seq}

@@ -365,6 +365,9 @@ defmodule Flamingo.RoomServer do
 
     state =
       case status do
+        :continue when game.phase != state.game.phase ->
+          commit(%{state | game: game})
+
         :continue ->
           %{state | game: game}
 

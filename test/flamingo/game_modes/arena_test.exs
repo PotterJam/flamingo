@@ -8,7 +8,10 @@ defmodule Flamingo.GameModes.ArenaTest do
     state =
       Enum.reduce([:a, :b], Arena.new(), fn id, state ->
         context = %{roster: %{players: %{id => %{avatar: %{"head" => 0}}}}}
-        {:ok, %{state: state}} = Arena.admit_member(state, %{id: id}, context)
+
+        {:ok, %{state: state}} =
+          Arena.admit_member(state, %{id: id, name: to_string(id)}, context)
+
         state
       end)
 
@@ -33,6 +36,56 @@ defmodule Flamingo.GameModes.ArenaTest do
       {:continue, state} = state |> Arena.input(:a, input) |> Arena.tick()
       state
     end)
+  end
+
+  test "both players see the same round winner and only this round's kills" do
+    roster = %{host_id: :a}
+    state = game({10, 3}, {14, 3}) |> fire() |> fire() |> fire()
+    assert %{winner: :a, phase: :round_over} = Arena.frame(state)
+    result = Arena.view(state, :a, roster).result
+    assert %{name: "a", animal: "flamingo", kills: 1, match: false, elapsed: 0} = result
+    assert ^result = Arena.view(state, :b, roster).result
+
+    {:continue, next} = Arena.tick(%{state | tick: state.resume_at - 1})
+    assert is_nil(Arena.view(next, :a, roster).result)
+    {:continue, next} = Arena.tick(put_in(next.players.b.alive, false))
+    assert %{kills: 0, match: false} = Arena.view(next, :a, roster).result
+  end
+
+  test "a kill still counts when the victim leaves before the round ends" do
+    state = game({10, 3}, {14, 3})
+    context = %{roster: %{players: %{c: %{avatar: %{"head" => 1}}}}}
+    {:ok, %{state: state}} = Arena.admit_member(state, %{id: :c, name: "c"}, context)
+    state = state |> fire() |> fire() |> fire()
+    refute state.players.b.alive
+    assert state.phase == :playing
+
+    {:ok, %{state: state}} = Arena.remove_member(state, :b, %{}, %{})
+    state = update_in(state.players.c, &Map.merge(&1, Level.centre({14, 3})))
+    state = state |> fire() |> fire() |> fire()
+    assert %{name: "a", kills: 2} = Arena.view(state, :c, %{host_id: :a}).result
+  end
+
+  test "the deciding round keeps its result after the match ends and the winner leaves" do
+    state = game({10, 3}, {14, 3})
+    state = %{state | wins: %{a: 2}} |> fire() |> fire() |> fire()
+    assert %{match: true, kills: 1} = Arena.view(state, :b, %{host_id: :a}).result
+
+    {{:finished, _}, ended} = Arena.tick(%{state | tick: state.resume_at - 1})
+    {:ok, %{state: ended}} = Arena.remove_member(ended, :a, %{}, %{})
+
+    assert %{name: "a", match: true, kills: 1, elapsed: 3000} =
+             Arena.view(ended, :b, %{host_id: :b}).result
+  end
+
+  test "a simultaneous elimination has no winner" do
+    state =
+      game({10, 3}, {14, 3})
+      |> put_in([:players, :a, :alive], false)
+      |> put_in([:players, :b, :alive], false)
+
+    {:continue, state} = Arena.tick(state)
+    assert :draw = Arena.view(state, :a, %{host_id: :a}).result
   end
 
   test "every player start has room for the full player radius" do

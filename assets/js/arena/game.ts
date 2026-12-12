@@ -11,6 +11,7 @@ import type { Position } from "./rules";
 import { createRenderer, type Tracer } from "./render";
 import { settle, shoot } from "./rules";
 import { createSounds } from "./sound";
+import { showWinner } from "./winner";
 
 const MAX_CATCH_UP = 3;
 const KILL_GRACE_MS = 500;
@@ -29,6 +30,13 @@ const ArenaGame = {
     let renderer: ReturnType<typeof createRenderer> | null = null;
     const input = trackInput(canvas, document.querySelector<HTMLDialogElement>("#arena-menu")!);
     const sounds = createSounds();
+    const onWinner = () => {
+      const strip = document.querySelector<HTMLElement>(".arena-result[data-animal]");
+      if (strip) showWinner(strip, sounds);
+    };
+    window.addEventListener("arena:winner", onWinner);
+    onWinner();
+
     let world: World | null = null;
     let destruction: ReturnType<typeof createDestruction>;
     let frame: Frame | null = null;
@@ -117,8 +125,9 @@ const ArenaGame = {
       const at = prediction?.position();
       const server = me();
       if (!world || !prediction || !others || !at || !server) return;
-      seq += 1;
       const { shotAim, ...sampled } = input.sample(at);
+      if (frame?.phase !== "playing") return;
+      seq += 1;
       const next = {
         seq,
         ...sampled,
@@ -211,12 +220,6 @@ const ArenaGame = {
       const seen = server.alive && fogged ? fog!.view(own, drawn) : null;
       const players = [...(seen?.visible ?? drawn), own];
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
-      const banner =
-        frame!.phase !== "round_over"
-          ? null
-          : frame!.winner === you
-            ? `Round won · ${frame!.wins[you]}`
-            : "Round lost";
       const tracers = [
         ...remote.filter((shot) => shot.shooter !== you),
         ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
@@ -231,7 +234,6 @@ const ArenaGame = {
         own.alive ? own : null,
         effects.frame(now),
         seen,
-        banner,
       );
     };
 
@@ -239,6 +241,7 @@ const ArenaGame = {
 
     this.stop = () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("arena:winner", onWinner);
       window.removeEventListener("resize", resize);
       renderer?.stop();
       input.stop();

@@ -35,6 +35,12 @@ const colours = [
   ["#b56035", "#5b3034", "#ffd392", "#66774e", "#293b3b", "#ffa135"],
   ["#ffa699", "#d05470", "#ffdbb1", "#8db2fa", "#47447f", "#7f3466"],
 ];
+
+export const characterAccent = (animal: string) => {
+  const [base, , highlight] = colours[animals.indexOf(animal)];
+  return animal === "penguin" || animal === "cat" ? highlight : base;
+};
+
 export function drawCharacter(
   scene: CanvasRenderingContext2D,
   player: Player,

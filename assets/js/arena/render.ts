@@ -79,7 +79,6 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     local: Player | null,
     effects: { specks: Speck[]; splats: Speck[] },
     seen: { polygons: Position[][]; sensed: Player[] } | null,
-    banner: string | null,
   ) => {
     const drawPlayer = (player: Player) => {
       const x = player.x - camera.x,
@@ -158,7 +157,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.restore();
     }
-    drawHud(local, ownAim, mouse, banner);
+    drawHud(local, ownAim, mouse);
   };
   return {
     draw,
