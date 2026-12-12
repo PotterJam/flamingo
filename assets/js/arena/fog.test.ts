@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createFog } from "./fog";
+import { createEffects } from "./effects";
 import { interpolate } from "./interpolation";
 import { createDestruction } from "./destruction";
 import { predict } from "./prediction";
@@ -109,24 +110,36 @@ test("only movement after the breaking input crosses the pane during replay", ()
   }
 });
 
-test("a remote break arrives once with its tracer, even when rendering skips a tick", () => {
+test("a remote break and lethal spray arrive once with the tracer, even when rendering skips a tick", () => {
   const pane = { ...world.pieces[0], material: "glass" as const, hits: 1 };
   const room = { ...world, pieces: [pane] };
   const remote = interpolate(room);
   const cover = createDestruction(room);
+  const observer = createEffects({ matches: true });
+  const victim = createEffects({ matches: true });
   cover.receive({ round: 1, broken: [], damage: {} }, 0);
-  const shot = { shooter: cat.id, hit: null, damage: 0, x1: 200, y1: 108, x2: 0, y2: 108 };
+  const shot = { shooter: cat.id, hit: "victim", lethal: true, damage: 34, x1: 200, y1: 108, x2: 60, y2: 108 };
   const frame: Frame = {
     tick: 10, round: 1, phase: "playing", players: [cat], winner: null, wins: {},
     shots: [shot], broken: [[0, 180]], damage: {},
   };
   remote.push(frame);
   cover.receive(frame, 1);
+  observer.confirm(frame.shots, room.you);
+  victim.confirm(frame.shots, shot.hit);
+  expect(observer.frame(performance.now(), room.you).splats).toEqual([]);
+  expect(victim.frame(performance.now(), shot.hit).splats.length).toBeGreaterThan(0);
   expect(room.pieces).toEqual([]);
   expect(cover.displayed.pieces).toEqual([pane]);
   expect(remote.shots(9.9)).toEqual({ due: [], tracers: [] });
   const visible = remote.shots(11);
   expect(visible).toEqual({ due: [frame], tracers: [{ ...shot, age: 1 }] });
+  for (const due of visible.due[0].shots) {
+    observer.present(due, room.you);
+    victim.present(due, shot.hit);
+  }
+  const count = victim.frame(performance.now(), shot.hit).splats.length;
+  expect(observer.frame(performance.now(), room.you).splats).toHaveLength(count);
   expect(cover.present(visible.due[0], 1)?.shattered).toEqual([pane]);
   expect(cover.displayed.pieces).toEqual([]);
   expect(remote.shots(12)).toEqual({ due: [], tracers: [{ ...shot, age: 2 }] });

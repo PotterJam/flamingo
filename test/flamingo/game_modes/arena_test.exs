@@ -88,6 +88,42 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert :draw = Arena.view(state, :a, %{host_id: :a}).result
   end
 
+  test "only the first lethal hit gets credit when two players finish the same target" do
+    state = game({10, 3}, {14, 3}) |> fire() |> fire()
+    assert %{shots: [%{hit: :b, lethal: false}]} = Arena.frame(state)
+
+    state = put_in(state.players.a.cooldown, 0)
+    state = put_in(state, [:players, :c], Map.merge(state.players.a, Level.centre({14, 4})))
+
+    input = %{
+      seq: state.tick + 1,
+      move: {0, 0},
+      aim: 0,
+      fire: true,
+      reload: false,
+      view_tick: state.tick
+    }
+
+    {:continue, state} =
+      state
+      |> Arena.input(:a, input)
+      |> Arena.input(:c, %{input | aim: -:math.pi() / 2})
+      |> Arena.tick()
+
+    assert %{
+             shots: [
+               %{shooter: first, hit: :b, lethal: true},
+               %{shooter: second, hit: :b, lethal: false}
+             ]
+           } = Arena.frame(state)
+
+    assert %{^first => %{kills: 1}, ^second => %{kills: 0}} = state.players
+
+    {:ok, %{state: state}} = Arena.remove_member(state, second, %{}, %{})
+    {:continue, state} = Arena.tick(state)
+    assert %{id: ^first, kills: 1} = Arena.view(state, first, %{host_id: first}).result
+  end
+
   test "every player start has room for the full player radius" do
     walls = Level.fresh().walls
     assert [_ | _] = Level.spawns()

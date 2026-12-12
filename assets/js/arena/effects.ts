@@ -1,16 +1,21 @@
 import type { Position } from "./rules";
+import type { Shot } from "./protocol";
 
-const SPECK_MS = 260;
+const SPECK_MS = 210;
+const DEATH = { release: 333, end: 500, fade: 1000 };
+const FINISH = { release: 150, end: 200 };
 const MAX_SPLATS = 800;
-const HIT = { count: 7, reach: 40, size: 2, spread: 0.7 };
-const KILL = { count: 22, reach: 110, size: 3, spread: 0.4 };
+const HIT = { count: 9, reach: 60, size: 2, spread: 0.65 };
+const KILL = { count: 16, reach: 112, size: 2.6, spread: 0.55 };
 const SMEAR = { blobs: 10, step: 6, from: 9, to: 2.5, jitter: 2, ms: 12 };
 
-export type Speck = Position & { size: number };
-type Flight = { x1: number; y1: number; x2: number; y2: number; size: number; born: number };
+type Speck = Position & { size: number; angle: number };
+type Flight = Speck & { distance: number; born: number };
 type Splat = Speck & { at: number };
 
-export const createEffects = () => {
+export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
+  let impact: (Position & { id: string; angle: number; born: number }) | null = null;
+  let nextFlash = 0;
   let flights: Flight[] = [];
   let splats: Splat[] = [];
 
@@ -18,12 +23,12 @@ export const createEffects = () => {
     const born = performance.now();
     for (let i = 0; i < count; i++) {
       const a = angle + (Math.random() * 2 - 1) * spread;
-      const d = reach * (0.3 + Math.random() * 0.7);
-      const s = size * (0.5 + Math.random());
+      const d = reach * (0.3 + Math.random() * 0.7) * (reduced.matches ? 0.55 : 1);
+      const s = size * (0.4 + Math.random() ** 2);
       const x2 = at.x + Math.cos(a) * d;
       const y2 = at.y + Math.sin(a) * d;
-      flights.push({ x1: at.x, y1: at.y, x2, y2, size: s, born });
-      splats.push({ x: x2, y: y2, size: s * 1.3, at: born + SPECK_MS });
+      if (!reduced.matches) flights.push({ x: at.x, y: at.y, angle: a, distance: d, size: s, born });
+      splats.push({ x: x2, y: y2, angle: a, size: s, at: born + (reduced.matches ? 0 : SPECK_MS) });
     }
     splats = splats.slice(-MAX_SPLATS);
   };
@@ -39,26 +44,85 @@ export const createEffects = () => {
       splats.push({
         x: at.x + Math.cos(angle) * along + Math.cos(across) * off,
         y: at.y + Math.sin(angle) * along + Math.sin(across) * off,
+        angle,
         size: SMEAR.from + ((SMEAR.to - SMEAR.from) * i) / (SMEAR.blobs - 1),
-        at: born + i * SMEAR.ms,
+        at: born + (reduced.matches ? 0 : i * SMEAR.ms),
       });
     }
     spray(at, angle, KILL);
   };
 
-  const frame = (now: number) => {
+  const impactCel = (now: number, you: string) => {
+    if (!impact) return null;
+    const { born } = impact;
+    const timing = impact.id === you ? DEATH : FINISH;
+    const end = born + (reduced.matches ? 67 : timing.end);
+    if (now >= end) return null;
+
+    const cel = reduced.matches ? "ink" : now < born + 67 ? "silhouette" : now < born + timing.release ? "strike" : "release";
+    const strength = impact.id === you && cel === "release" ? (end - now) / (timing.end - timing.release) : 1;
+    return { ...impact, cel, strength } as const;
+  };
+
+  const frame = (now: number, you: string) => {
     flights = flights.filter((f) => now - f.born < SPECK_MS);
     const specks = flights.map((f) => {
-      const p = 1 - (1 - (now - f.born) / SPECK_MS) ** 2;
-      return { x: f.x1 + (f.x2 - f.x1) * p, y: f.y1 + (f.y2 - f.y1) * p, size: f.size };
+      const t = Math.max(0, now - f.born) / SPECK_MS;
+      const d = f.distance * (1 - (1 - t) ** 3);
+      return {
+        x: f.x + Math.cos(f.angle) * d,
+        y: f.y + Math.sin(f.angle) * d,
+        angle: f.angle,
+        size: f.size,
+        tail: Math.min(d, f.distance * 0.8 * (1 - t) ** 2),
+      };
     });
-    return { specks, splats: splats.filter((s) => now >= s.at) };
+
+    let grayscale = 0;
+    if (impact?.id === you && !reduced.matches) {
+      const t = Math.min(1, Math.max(0, (now - impact.born - DEATH.end) / DEATH.fade));
+      grayscale = 1 - t * t * (3 - 2 * t);
+    }
+
+    return { specks, splats: splats.filter((s) => now >= s.at), impact: impactCel(now, you), grayscale, reduced: reduced.matches };
   };
 
   const clear = () => {
+    impact = null;
+    nextFlash = 0;
     flights = [];
     splats = [];
   };
 
-  return { hit, kill, frame, clear };
+  const confirm = (shots: Shot[], you: string) => {
+    let cue: "death" | "kill" | undefined;
+    for (const shot of shots) {
+      if (!shot.lethal || !shot.hit) continue;
+      const death = shot.hit === you;
+      if (!death && shot.shooter !== you) continue;
+
+      const angle = Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1);
+      const at = { x: shot.x2, y: shot.y2 };
+      kill(at, angle);
+      if (cue === "death") continue;
+      cue = death ? "death" : "kill";
+      const born = performance.now();
+      if (!death && born < nextFlash) continue;
+      impact = { id: shot.hit, ...at, angle, born };
+      nextFlash = born + 400;
+    }
+    return cue;
+  };
+
+  const present = (shot: Shot, you: string) => {
+    if (!shot.hit) return;
+    const at = { x: shot.x2, y: shot.y2 };
+    const angle = Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1);
+    hit(at, angle);
+    if (shot.lethal && shot.hit !== you) kill(at, angle);
+  };
+
+  return { hit, confirm, present, frame, clear };
 };
+
+export type Effects = ReturnType<ReturnType<typeof createEffects>["frame"]>;

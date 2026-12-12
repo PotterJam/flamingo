@@ -38,6 +38,7 @@ export type Gun = { ammo: number; cooldown: number; reloading: number };
 export type Shot = {
   shooter: string;
   hit: string | null;
+  lethal: boolean;
   damage: number;
   x1: number;
   y1: number;

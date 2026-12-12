@@ -118,10 +118,7 @@ defmodule Flamingo.GameModes.Arena do
 
     tick = state.tick + 1
 
-    players =
-      shots
-      |> Enum.filter(& &1.hit)
-      |> Enum.reduce(players, &damage/2)
+    {shots, players} = Enum.map_reduce(shots, players, &damage/2)
 
     %{
       state
@@ -252,20 +249,26 @@ defmodule Flamingo.GameModes.Arena do
     })
   end
 
+  defp damage(%{hit: nil} = shot, players), do: {Map.put(shot, :lethal, false), players}
+
   defp damage(shot, players) do
     player = players[shot.hit]
 
     cond do
       not player.alive ->
-        players
+        {Map.put(shot, :lethal, false), players}
 
       player.health > shot.damage ->
-        Map.put(players, shot.hit, %{player | health: player.health - shot.damage})
+        injured = %{player | health: player.health - shot.damage}
+        {Map.put(shot, :lethal, false), Map.put(players, shot.hit, injured)}
 
       true ->
-        players
-        |> Map.put(shot.hit, Map.merge(%{player | health: 0, alive: false}, shot.body))
-        |> update_in([shot.shooter, :kills], &(&1 + 1))
+        players =
+          players
+          |> Map.put(shot.hit, Map.merge(%{player | health: 0, alive: false}, shot.body))
+          |> update_in([shot.shooter, :kills], &(&1 + 1))
+
+        {Map.put(shot, :lethal, true), players}
     end
   end
 
