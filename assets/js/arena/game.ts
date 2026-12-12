@@ -136,7 +136,7 @@ const ArenaGame = {
       }
       const predicted = prediction?.drawn((now - clock) / tickMs - sent);
       if (!predicted) return;
-      const own = server.alive ? { ...server, ...predicted } : server;
+      const own = server.alive ? { ...server, ...predicted, ...prediction!.gun() } : server;
       const you = world.you;
       input.camera.x = Math.round(Math.min(Math.max(own.x - world.view.width / 2, 0), world.width - world.view.width));
       input.camera.y = Math.round(Math.min(Math.max(own.y - world.view.height / 2, 0), world.height - world.view.height));
@@ -159,7 +159,8 @@ const ArenaGame = {
         }
       });
       alive = new Map(raw.map((player) => [player.id, player.alive]));
-      const players = [...drawn, own];
+      const seen = server.alive && fogged ? fog!.view(own, drawn) : null;
+      const players = [...(seen?.visible ?? drawn), own];
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
       const theirs = others.shots().filter((shot) => shot.shooter !== you);
       const keys = theirs.map((shot) => `${shot.shooter}:${Math.round(others!.renderTick() - shot.age)}`);
@@ -186,11 +187,9 @@ const ArenaGame = {
         input.mouse,
         input.camera,
         tracers,
-        server.alive ? prediction!.gun() : null,
+        own.alive ? own : null,
         effects.frame(now),
-        server.alive && fogged
-          ? { polygons: fog!.visible(own), sensed: drawn.filter((player) => fog!.sensed(own, player)) }
-          : null,
+        seen,
         banner,
       );
     };

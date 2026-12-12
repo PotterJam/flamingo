@@ -1,10 +1,26 @@
+import type { Position } from "./rules";
+
 export function createFilm(width: number, height: number) {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
   if (!gl) return null;
-  const program = gl.createProgram()!;
+  const stop = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
+  try {
+    const apply = prepareFilm(gl, canvas);
+    return { apply, stop };
+  } catch (error) {
+    stop();
+    console.warn("Arena film unavailable", error);
+    return null;
+  }
+}
+
+function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
+  const program = gl.createProgram();
+  if (!program) throw Error("Cannot create film program");
   const shader = (type: number, src: string) => {
-    const s = gl.createShader(type)!;
+    const s = gl.createShader(type);
+    if (!s) throw Error("Cannot create film shader");
     gl.shaderSource(s, "#version 300 es\n" + src);
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)!);
@@ -22,6 +38,7 @@ export function createFilm(width: number, height: number) {
  in vec2 uv;out vec4 result;uniform sampler2D scene,lights;
  const vec4 controls=vec4(.15,.30,.10,.08);
  uniform uint tick;
+ uniform vec2 camera;
  const vec2 grain=vec2(1.2,.85);
  float noise(uvec2 cell){
    uint n=cell.x+cell.y*1024u+tick*0x9e3779b9u;
@@ -42,7 +59,8 @@ export function createFilm(width: number, height: number) {
  vec3 blurred=(texture(scene,uv+off).rgb+texture(scene,uv-off).rgb+texture(scene,uv+vec2(off.x,-off.y)).rgb+texture(scene,uv+vec2(-off.x,off.y)).rgb)*.25;
  col=mix(col,blurred,controls.z*.93);vec2 drift=px*d*.72;
  col.r+=(texture(scene,uv+drift).r-texture(scene,uv).r)*.8;col.b+=(texture(scene,uv-drift).b-texture(scene,uv).b)*.8;
- vec3 m=texture(lights,uv).rgb;vec3 tint=vec3(1.,.56,.17);
+ vec2 lightUV=(camera+uv/px)/(2.*vec2(textureSize(lights,0)));
+ vec3 m=texture(lights,lightUV).rgb;vec3 tint=vec3(1.,.56,.17);
  col+=(1.-col)*(tint*m.r*controls.x*1.9+vec3(1.,.17,.055)*m.g*controls.y*2.)*(1.-m.b);
  col*=1.-.34*dot(d,d)*1.6;
  float luma=clamp(dot(col,vec3(.2126,.7152,.0722)),0.,1.);
@@ -55,25 +73,29 @@ export function createFilm(width: number, height: number) {
   gl.useProgram(program);
   for (const [i, key] of ["scene", "lights"].entries()) {
     gl.activeTexture(gl.TEXTURE0 + i);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    const texture = gl.createTexture();
+    if (!texture) throw Error("Cannot create film texture");
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     for (let k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     for (let k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.uniform1i(gl.getUniformLocation(program, key), i);
   }
   const tick = gl.getUniformLocation(program, "tick");
-  return {
-    apply(c: CanvasRenderingContext2D, glow: CanvasRenderingContext2D, time: number) {
-      if (gl.isContextLost()) return;
-      for (const [i, ctx] of [c, glow].entries()) {
-        gl.activeTexture(gl.TEXTURE0 + i);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
-      }
-      gl.uniform1ui(tick, Math.floor(time * 24));
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      c.drawImage(canvas, 0, 0);
-    },
-    stop() {
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-    },
+  const offset = gl.getUniformLocation(program, "camera");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let uploaded = false;
+  return (c: CanvasRenderingContext2D, glow: HTMLCanvasElement, camera: Position, time: number) => {
+    if (gl.isContextLost()) return;
+    if (!uploaded) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, glow);
+      gl.activeTexture(gl.TEXTURE0);
+      uploaded = true;
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas);
+    gl.uniform2f(offset, camera.x, camera.y);
+    gl.uniform1ui(tick, reducedMotion.matches ? 0 : Math.floor(time * 24));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    c.drawImage(canvas, 0, 0);
   };
 }

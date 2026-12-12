@@ -17,7 +17,7 @@ export function office(world: World) {
   const floor = layer(width, height),
     walls = layer(width, height),
     spill = layer(width, height);
-  const glow = layer(width / 2, height / 2);
+  let lights: HTMLCanvasElement | null = null;
   const lamps: number[][] = [];
   const radius = 134;
   const lighting = {
@@ -59,8 +59,10 @@ export function office(world: World) {
       }
   });
   const names = ["floor-carpet", "floor-stone", "wall-concrete", "wall-wood", "desk", "plant"];
+  let stopped = false;
   Promise.all(names.map(load))
     .then(([carpet, stone, concrete, wood, desk, plant]) => {
+      if (stopped) return;
       function tile(ctx: CanvasRenderingContext2D, img: HTMLImageElement, h: number) {
         const pattern = ctx.createPattern(img, "repeat")!;
         pattern.setTransform(new DOMMatrix().scale(60 / img.width, h / img.height));
@@ -141,6 +143,7 @@ export function office(world: World) {
       furniture.fillStyle = "#10173c66";
       furniture.fillRect(0, 0, width, height);
       walls.drawImage(furniture.canvas, 0, 0);
+      const glow = layer(width / 2, height / 2);
       glow.scale(0.5, 0.5);
       glow.fillStyle = "black";
       glow.fillRect(0, 0, width, height);
@@ -196,7 +199,18 @@ export function office(world: World) {
       spill.globalAlpha = 0.42;
       spill.fillStyle = "black";
       spill.fillRect(0, 0, width, height);
+      lights = glow.canvas;
     })
     .catch((error) => console.error("Arena office textures unavailable", error));
-  return { floor: floor.canvas, walls: walls.canvas, glow: glow.canvas, lighting };
+  return {
+    floor: floor.canvas,
+    walls: walls.canvas,
+    get glow() {
+      return lights;
+    },
+    lighting,
+    stop() {
+      stopped = true;
+    },
+  };
 }

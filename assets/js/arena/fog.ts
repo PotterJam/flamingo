@@ -1,4 +1,4 @@
-import type { World } from "./protocol";
+import type { Player, World } from "./protocol";
 import { sight, solid, type Position } from "./rules";
 
 const NUDGE = 0.0001;
@@ -34,10 +34,29 @@ export const createFog = (world: World) => {
         return { x: from.x + dx * reach, y: from.y + dy * reach };
       });
 
-  const visible = (at: Position) => eyes(at).map(polygon);
-
-  const sensed = (at: Position, other: Position) =>
-    (other.x - at.x) ** 2 + (other.y - at.y) ** 2 <= world.vision.sense ** 2;
-
-  return { visible, sensed };
+  let last: Position | undefined;
+  let origins: Position[] = [];
+  let polygons: Position[][] = [];
+  const view = (at: Position, opponents: Player[]) => {
+    if (last?.x !== at.x || last.y !== at.y) {
+      last = { x: at.x, y: at.y };
+      origins = eyes(at);
+      polygons = origins.map(polygon);
+    }
+    const sensed: Player[] = [];
+    const visible: Player[] = [];
+    for (const other of opponents) {
+      if ((other.x - at.x) ** 2 + (other.y - at.y) ** 2 <= world.vision.sense ** 2) {
+        sensed.push(other);
+        continue;
+      }
+      const samples = eyes(other);
+      const exposed = origins.some((from) =>
+        samples.some((to) => sight(from, to.x - from.x, to.y - from.y, world) >= 1),
+      );
+      if (exposed) visible.push(other);
+    }
+    return { polygons, sensed, visible };
+  };
+  return { view };
 };

@@ -2,7 +2,7 @@ import type { Gun, Player, World } from "./protocol";
 import type { Speck } from "./effects";
 import type { Position } from "./rules";
 import { drawCharacter, type Motion } from "./characters";
-import { office, layer } from "./office";
+import { layer, office } from "./office";
 import { createFilm } from "./film";
 
 const INK = "#111827";
@@ -142,8 +142,8 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   const room = office(world);
   const film = createFilm(world.view.width, world.view.height);
-  const glow = layer(world.view.width / 2, world.view.height / 2);
   const motions = new Map<string, Motion>();
+  const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; lit: boolean }>();
   const draw = (
     time: number,
     players: Player[],
@@ -163,9 +163,24 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
       const own = player.id === world.you;
       const angle = own && player.alive ? ownAim : player.aim;
       if (!player.alive) {
+        let body = bodies.get(player.id);
+        if (
+          !body ||
+          body.lit !== !!room.glow ||
+          body.player.x !== player.x ||
+          body.player.y !== player.y ||
+          body.player.aim !== angle ||
+          body.player.cooldown !== player.cooldown
+        ) {
+          const image = layer(96, 96);
+          image.translate(48 - player.x, 48 - player.y);
+          drawCharacter(image, player, angle, 0, world, room.lighting, { x: player.x, y: player.y, angle, time: 0 });
+          body = { player, canvas: image.canvas, lit: !!room.glow };
+          bodies.set(player.id, body);
+        }
         ctx.save();
         ctx.globalAlpha = 0.52;
-        drawCharacter(ctx, player, angle, 0, world, room.lighting, { x: player.x, y: player.y, angle, time: 0 });
+        ctx.drawImage(body.canvas, player.x - 48, player.y - 48);
         ctx.globalAlpha = 1;
         ctx.strokeStyle = own ? YOU : INK;
         ctx.lineWidth = 3;
@@ -198,9 +213,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     ctx.drawImage(room.floor, 0, 0);
     drawDots(ctx, effects.splats, DRIED);
     tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
-    for (const player of players) {
-      if (!seen?.sensed.includes(player)) drawPlayer(player);
-    }
+    players.forEach(drawPlayer);
     drawDots(ctx, effects.specks, BLOOD);
     ctx.restore();
     if (seen) drawFog(ctx, seen.polygons, camera);
@@ -209,13 +222,20 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     seen?.sensed.forEach(drawPlayer);
     ctx.drawImage(room.walls, 0, 0);
     ctx.restore();
-    if (film) {
-      glow.drawImage(room.glow, -camera.x / 2, -camera.y / 2);
-      film.apply(ctx, glow, time);
-    }
+    if (room.glow) film?.apply(ctx, room.glow, camera, time);
     if (gun) drawAmmo(ctx, world, gun);
     if (banner) drawBanner(ctx, banner);
     drawCrosshair(ctx, mouse);
   };
-  return { draw, reset: () => motions.clear(), stop: () => film?.stop() };
+  return {
+    draw,
+    reset() {
+      motions.clear();
+      bodies.clear();
+    },
+    stop() {
+      room.stop();
+      film?.stop();
+    },
+  };
 };

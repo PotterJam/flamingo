@@ -2,6 +2,7 @@ import { layer, type Lighting } from "./office";
 import type { Player, World } from "./protocol";
 
 const c = layer(96, 96);
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const animals = ["flamingo", "penguin", "axolotl", "cat", "frog", "bunny", "duck", "dog", "bear", "pig"];
 type Pose = { x: number; y: number; time: number; angle: number };
 type Link = { dx: number; dy: number; dz: number; vx: number; vy: number; vz: number };
@@ -44,11 +45,11 @@ export function drawCharacter(
   trail: Motion,
 ) {
   const { x, y } = player;
-  const id = animals.indexOf(player.animal);
+  const id = Math.max(0, animals.indexOf(player.animal));
   const light = lighting.at(x, y);
   const { speed } = world;
   const kick = player.cooldown / world.pistol.cooldown;
-  const breath = Math.sin(Math.floor(time * 12) * 0.22) * 0.32;
+  const breath = reducedMotion.matches ? 0 : Math.sin(Math.floor(time * 12) * 0.22) * 0.32;
   const [hair, low, shine, coat, fold, skin] = colours[id];
   const flamingo = id === 0,
     penguin = id === 1;
