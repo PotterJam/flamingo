@@ -35,8 +35,8 @@ defmodule FlamingoWeb.ArenaLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} background="" show_logo={false}>
-      <main id="arena-game" class="fixed inset-0 bg-stone-900">
+    <Layouts.app flash={@flash} background="" show_logo={false} show_sound_controls={false}>
+      <main id="arena-game" class="arena-ui fixed inset-0">
         <canvas
           :if={@resume_token}
           id="arena-game-canvas"
@@ -50,19 +50,36 @@ defmodule FlamingoWeb.ArenaLive do
         <p
           :if={@winner}
           id="arena-winner"
-          class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded border-2 border-black bg-white px-4 py-2 font-bold"
+          class="arena-title pointer-events-none absolute top-1/3 left-1/2 w-max max-w-4/5 -translate-x-1/2 -translate-y-1/2"
         >
           {@winner} wins
         </p>
-        <.button
-          :if={@viewer_id && @viewer_id == @host_id}
-          id="arena-end"
-          size="sm"
-          phx-click="end"
-          class="absolute top-4 right-4"
-        >
-          Back to lobby
-        </.button>
+        <dialog id="arena-menu" aria-label="Game menu" phx-mounted={JS.ignore_attributes("open")}>
+          <div class="arena-options">
+            <button id="arena-resume" commandfor="arena-menu" command="close">Resume</button>
+            <button
+              :if={@viewer_id && @viewer_id == @host_id}
+              id="arena-lobby"
+              commandfor="arena-confirm"
+              command="show-modal"
+            >
+              Back to lobby
+            </button>
+            <Layouts.sound_volume class="arena-volume" variant={:label} slider_class="w-full" />
+          </div>
+          <dialog
+            :if={@viewer_id && @viewer_id == @host_id}
+            id="arena-confirm"
+            aria-labelledby="arena-confirm-title"
+            phx-mounted={JS.ignore_attributes("open")}
+          >
+            <div class="arena-options">
+              <p id="arena-confirm-title">End match for everyone?</p>
+              <button id="arena-cancel" commandfor="arena-confirm" command="close">Cancel</button>
+              <button id="arena-end" phx-click="end">End match</button>
+            </div>
+          </dialog>
+        </dialog>
       </main>
     </Layouts.app>
     """

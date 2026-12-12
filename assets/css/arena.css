@@ -1,0 +1,142 @@
+.arena-ui {
+  --arena-ink: #131326;
+  --arena-ivory: #fff1cd;
+  --arena-amber: #ffb447;
+  --arena-warning: #ff695b;
+  --arena-empty: #666379;
+  --arena-wall: #86a4af;
+  --arena-cursor: #fcb316;
+
+  --arena-face: sans-serif;
+  --arena-count: 900 64px var(--arena-face);
+  --arena-title: 900 52px/1.25 var(--arena-face);
+
+  background: var(--arena-ink);
+  color: var(--arena-ivory);
+  font-family: var(--arena-face);
+}
+
+.arena-ui .arena-title {
+  background: var(--arena-ink);
+  border-left: 8px solid var(--arena-amber);
+  padding: 8px 24px;
+  font: var(--arena-title);
+  font-size: clamp(24px, 4vw, 52px);
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  transform: skewX(-12deg);
+}
+
+#arena-menu:has(#arena-confirm[open]) > .arena-options {
+  visibility: hidden;
+}
+
+.arena-ui dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.arena-ui dialog::backdrop {
+  background: transparent;
+}
+
+#arena-menu::backdrop {
+  background: linear-gradient(90deg, #101023fa, #101023dc 29%, #10102335 72%, transparent);
+}
+
+.arena-options {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.22em;
+  margin-left: 5vw;
+  width: min(90vw, 11em);
+  min-height: 100%;
+  font: italic 900 clamp(25px, min(3.7vw, 7vh), 56px)/1 var(--arena-face);
+  text-transform: uppercase;
+}
+
+.arena-options > * {
+  padding: 0.28em 1em 0.28em 0.54em;
+  text-align: left;
+  letter-spacing: -0.045em;
+}
+
+.arena-options button {
+  cursor: pointer;
+  text-transform: inherit;
+}
+
+.arena-options p {
+  font-size: 0.65em;
+  padding-left: 0.83em;
+}
+
+.arena-options button:first-of-type {
+  color: var(--arena-amber);
+}
+
+.arena-options :where(#arena-end) {
+  color: var(--arena-warning);
+}
+
+.arena-options > :is(button, .arena-volume):hover,
+.arena-options:not(:has(> :hover)) > :is(button:focus-visible, .arena-volume:focus-within) {
+  background: var(--arena-amber);
+  color: var(--arena-ink);
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 92% 100%, 98% 0, 97% 0, 91% 100%, 0 100%);
+  outline: none;
+}
+
+.arena-volume {
+  margin-top: 0.9em;
+  padding-right: 1.3em;
+  letter-spacing: normal;
+}
+
+.arena-volume > div {
+  font-size: max(14px, 0.52em);
+  gap: 0.65em;
+}
+
+.arena-volume output {
+  font: 900 0.9em monospace;
+  width: 4ch;
+  text-align: right;
+}
+
+.arena-volume .fieldset {
+  flex: 1;
+  min-width: 0;
+}
+
+.arena-volume .nb-slider {
+  display: block;
+  height: 1.6em;
+  border: 0;
+  color: inherit;
+  background: linear-gradient(90deg, currentColor var(--slider-progress), #817e9259 var(--slider-progress)) center / 100% 55% no-repeat;
+  mask: repeating-linear-gradient(90deg, black 0 5%, transparent 5% 6.25%);
+}
+
+.arena-volume .nb-slider::-webkit-slider-thumb {
+  width: 1px;
+  opacity: 0;
+}
+
+.arena-volume .nb-slider::-moz-range-thumb {
+  width: 1px;
+  opacity: 0;
+}
+
+.arena-volume .nb-slider::-moz-range-progress {
+  background: none;
+}

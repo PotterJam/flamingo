@@ -15,15 +15,33 @@ const mount = () => {
 
   const box = { left: 10, top: 20, width: 1056, height: 594 };
   const canvas = Object.assign(new EventTarget(), world.view, { getBoundingClientRect: () => box });
-  const input = trackInput(canvas as HTMLCanvasElement);
+  const menu = Object.assign(new EventTarget(), { open: false });
+  const input = trackInput(canvas as HTMLCanvasElement, menu as HTMLDialogElement);
 
   const pointer = (type: string, clientX: number, clientY: number) =>
     canvas.dispatchEvent(Object.assign(new Event(type), { clientX, clientY, button: 0 }));
 
   input.setView(player, { x: 372, y: 243 });
 
-  return { input, pointer, canvas, box };
+  return { input, pointer, canvas, box, menu };
 };
+
+test("opening the menu clears held inputs and leaves arrow keys to the volume slider", () => {
+  const { input, menu } = mount();
+  const press = (code: string) => window.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { code }));
+
+  press("KeyW");
+  press("KeyR");
+  menu.open = true;
+  menu.dispatchEvent(new Event("focusin"));
+  expect(press("ArrowRight")).toBe(true);
+  menu.open = false;
+
+  expect(input.sample(player)).toMatchObject({ x: 0, y: 0, reload: false });
+  press("ArrowRight");
+  expect(input.sample(player).x).toBe(1);
+  input.stop();
+});
 
 test("passing or landing on the click preserves the direction shown when pressed", () => {
   const { input, pointer } = mount();

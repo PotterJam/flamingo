@@ -1,4 +1,5 @@
-import type { Gun, Player, World } from "./protocol";
+import type { Player, World } from "./protocol";
+import { createHud } from "./hud";
 import type { Speck } from "./effects";
 import type { Position } from "./rules";
 import { drawCharacter, type Motion } from "./characters";
@@ -8,16 +9,8 @@ import { createCover } from "./cover";
 
 const INK = "#111827";
 const YOU = "#f472b6";
-const CROSSHAIR = 13;
-const CROSSHAIR_GAP = 6;
-const CROSSHAIR_COLOUR = "#fcb316";
 const TRACER = "#f59e0b";
 const TRACER_TICKS = 4;
-const AMMO_SIZE = 56;
-const AMMO_MARGIN = 20;
-const RELOAD_RADIUS = 18;
-const AMMO_SHADOW = 4;
-const BANNER_SIZE = 44;
 const BLOOD = "#ef4444";
 const DRIED = "#b91c1c";
 const FOG = "#212036";
@@ -48,78 +41,6 @@ const drawTracer = (ctx: CanvasRenderingContext2D, tracer: Tracer) => {
   ctx.globalAlpha = 1;
 };
 
-const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position) => {
-  ctx.beginPath();
-  for (const [dx, dy] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    ctx.moveTo(at.x + dx * CROSSHAIR_GAP, at.y + dy * CROSSHAIR_GAP);
-    ctx.lineTo(at.x + dx * CROSSHAIR, at.y + dy * CROSSHAIR);
-  }
-  ctx.lineCap = "square";
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.lineCap = "butt";
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = CROSSHAIR_COLOUR;
-  ctx.stroke();
-};
-
-const drawAmmo = (ctx: CanvasRenderingContext2D, world: World, gun: Gun) => {
-  const right = ctx.canvas.width - AMMO_MARGIN;
-  const bottom = ctx.canvas.height - AMMO_MARGIN;
-  ctx.fillStyle = YOU;
-  ctx.strokeStyle = INK;
-  if (gun.reloading > 0) {
-    const x = right - RELOAD_RADIUS;
-    const y = bottom - RELOAD_RADIUS;
-    const done = 1 - gun.reloading / world.pistol.reload;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(x, y, RELOAD_RADIUS, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, RELOAD_RADIUS, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    return;
-  }
-  ctx.font = `bold ${AMMO_SIZE}px ${getComputedStyle(ctx.canvas).fontFamily}`;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "alphabetic";
-  ctx.lineWidth = 4;
-  ctx.lineJoin = "round";
-  ctx.fillStyle = INK;
-  ctx.strokeText(String(gun.ammo), right + AMMO_SHADOW, bottom + AMMO_SHADOW);
-  ctx.fillText(String(gun.ammo), right + AMMO_SHADOW, bottom + AMMO_SHADOW);
-  ctx.strokeText(String(gun.ammo), right, bottom);
-  ctx.fillStyle = YOU;
-  ctx.fillText(String(gun.ammo), right, bottom);
-};
-
-const drawBanner = (ctx: CanvasRenderingContext2D, text: string) => {
-  const x = ctx.canvas.width / 2;
-  const y = ctx.canvas.height / 3;
-  ctx.font = `bold ${BANNER_SIZE}px ${getComputedStyle(ctx.canvas).fontFamily}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineWidth = 4;
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
-  ctx.strokeText(text, x + AMMO_SHADOW, y + AMMO_SHADOW);
-  ctx.fillText(text, x + AMMO_SHADOW, y + AMMO_SHADOW);
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = YOU;
-  ctx.fillText(text, x, y);
-};
-
 const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Position) => {
   const pad = FOG_BLUR * 3;
   fogLayer.width = ctx.canvas.width + pad * 2;
@@ -142,6 +63,7 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   const room = office(world);
+  const drawHud = createHud(ctx, world);
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
   const cover = createCover(world, room.lighting);
   const motions = new Map<string, Motion>();
@@ -153,7 +75,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     mouse: Position,
     camera: Position,
     tracers: Tracer[],
-    gun: Gun | null,
+    local: Player | null,
     effects: { specks: Speck[]; splats: Speck[] },
     seen: { polygons: Position[][]; sensed: Player[] } | null,
     banner: string | null,
@@ -227,9 +149,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     ctx.drawImage(cover.canvas, 0, 0);
     ctx.restore();
     if (room.glow) film?.apply(ctx, room.glow, camera, time);
-    if (gun) drawAmmo(ctx, world, gun);
-    if (banner) drawBanner(ctx, banner);
-    drawCrosshair(ctx, mouse);
+    drawHud(local, ownAim, mouse, banner);
   };
   return {
     draw,

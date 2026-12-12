@@ -27,7 +27,7 @@ const ArenaGame = {
     const fogged = canvas.dataset.fog === "true";
     const ctx = canvas.getContext("2d")!;
     let renderer: ReturnType<typeof createRenderer> | null = null;
-    const input = trackInput(canvas);
+    const input = trackInput(canvas, document.querySelector<HTMLDialogElement>("#arena-menu")!);
     const sounds = createSounds();
     let world: World | null = null;
     let destruction: ReturnType<typeof createDestruction>;

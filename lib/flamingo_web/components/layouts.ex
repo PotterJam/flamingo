@@ -140,6 +140,7 @@ defmodule FlamingoWeb.Layouts do
       "fixed bottom-4 left-4 z-50 rounded-full border-2 border-border bg-white px-4 py-2 shadow-shadow"
 
   attr :slider_class, :any, default: "w-28"
+  attr :variant, :atom, values: [:icon, :label], default: :icon
 
   @doc """
   The mute button and volume slider. Pages with their own toolbar, such as the
@@ -155,6 +156,7 @@ defmodule FlamingoWeb.Layouts do
     >
       <div class="flex items-center gap-2">
         <button
+          :if={@variant == :icon}
           type="button"
           id="sound-volume-button"
           aria-label="Toggle sound mute"
@@ -178,7 +180,7 @@ defmodule FlamingoWeb.Layouts do
             <span data-sound-volume-icon="high"><.icon name={:volume_2} class="size-5" /></span>
           </span>
         </button>
-        <label for="sound-volume-slider" class="sr-only">Sound volume</label>
+        <label for="sound-volume-slider" class={@variant == :icon && "sr-only"}>Volume</label>
         <.input
           type="range"
           id="sound-volume-slider"
@@ -190,6 +192,7 @@ defmodule FlamingoWeb.Layouts do
           aria-label="Sound volume"
           class={@slider_class}
         />
+        <output :if={@variant == :label} for="sound-volume-slider"></output>
       </div>
     </div>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".SoundVolume">
@@ -197,6 +200,7 @@ defmodule FlamingoWeb.Layouts do
         mounted() {
           const slider = this.el.querySelector("#sound-volume-slider");
           const muteButton = this.el.querySelector("#sound-volume-button");
+          const output = this.el.querySelector("output");
           const icons = Array.from(this.el.querySelectorAll("[data-sound-volume-icon]"));
 
           const clampVolume = (value) => {
@@ -233,7 +237,8 @@ defmodule FlamingoWeb.Layouts do
             window.__soundMuted = clampedVolume === 0;
             localStorage.setItem("flamingo_sound_volume", clampedVolume);
             localStorage.setItem("flamingo_sound_muted", window.__soundMuted);
-            muteButton.setAttribute("aria-pressed", window.__soundMuted);
+            muteButton?.setAttribute("aria-pressed", window.__soundMuted);
+            if (output) output.value = `${clampedVolume}%`;
 
             if (clampedVolume > 0) {
               localStorage.setItem("flamingo_sound_previous_volume", clampedVolume);
@@ -250,7 +255,7 @@ defmodule FlamingoWeb.Layouts do
 
           applyVolume(storedVolume());
           slider.addEventListener("input", () => applyVolume(slider.value));
-          muteButton.addEventListener("click", () => {
+          muteButton?.addEventListener("click", () => {
             applyVolume(window.__soundVolume === 0 ? storedPreviousVolume() : 0);
           });
         }

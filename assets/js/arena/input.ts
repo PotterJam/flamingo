@@ -11,7 +11,7 @@ const KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-export const trackInput = (canvas: HTMLCanvasElement) => {
+export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) => {
   const held = new Set<string>();
   const mouse = { x: 0, y: 0 };
   let camera: Position = { x: 0, y: 0 };
@@ -23,6 +23,13 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
   let shift = false;
 
   const onKey = (event: KeyboardEvent) => {
+    if (menu.open) return;
+    if (event.code === "Escape" && event.type === "keydown" && !event.repeat) {
+      event.preventDefault();
+      menu.showModal();
+      return;
+    }
+
     shift = event.shiftKey;
     if (event.code === "KeyR" && event.type === "keydown") reloading = true;
     if (!(event.code in KEYS)) return;
@@ -61,6 +68,7 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
 
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
+  menu.addEventListener("focusin", onBlur);
   canvas.addEventListener("pointermove", onPointer);
   canvas.addEventListener("pointerdown", onPointer);
   window.addEventListener("blur", onBlur);
@@ -89,6 +97,7 @@ export const trackInput = (canvas: HTMLCanvasElement) => {
   const stop = () => {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("keyup", onKey);
+    menu.removeEventListener("focusin", onBlur);
     canvas.removeEventListener("pointermove", onPointer);
     canvas.removeEventListener("pointerdown", onPointer);
     window.removeEventListener("blur", onBlur);

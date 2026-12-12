@@ -49,6 +49,9 @@ export function drawCharacter(
   const light = lighting.at(x, y);
   const { speed } = world;
   const kick = player.cooldown / world.pistol.cooldown;
+  const hurt = player.health < world.max_health;
+  const critical = player.health <= world.max_health / 3;
+  const droop = critical ? 1 : hurt ? 0.45 : 0;
   const breath = reducedMotion.matches ? 0 : Math.sin(Math.floor(time * 12) * 0.22) * 0.32;
   const [hair, low, shine, coat, fold, skin] = colours[id];
   const flamingo = id === 0,
@@ -63,7 +66,7 @@ export function drawCharacter(
   const stocky = penguin || bear || pig;
   function drawTrail(footfall: number) {
     const length = cat ? 2.65 : flamingo ? 4.3 : dog ? 2.9 : 3.7;
-    const gravity = cat ? 72 : flamingo ? 235 : 165;
+    const gravity = (cat ? 72 : flamingo ? 235 : 165) + droop * 290;
     const stiffness = cat ? 58 : flamingo ? 165 : 265;
     const coupling = (i: number) => (cat ? 760 - 34 * i : (flamingo ? 140 : 220) * (1 - i * 0.08));
     const curl = flamingo
@@ -431,8 +434,35 @@ export function drawCharacter(
   }
   const jacket = id > 2 ? coat : flamingo ? "#ffebc9" : penguin ? "#4f689b" : "#299aab";
   const shade = id > 2 ? fold : flamingo ? "#947e98" : penguin ? "#20243e" : "#18405c";
-  cel("M-13 -2Q-13 -12 0 -13Q13 -12 13 -2L7 8H-7Z", jacket, shade, [[0, -2, 14, 12]], true);
+  const back = critical
+    ? "M-13 -2Q-13 -13 -4 -15L0 -11 5 -12 12 -4 8 8H-7Z"
+    : "M-13 -2Q-13 -12 0 -13Q13 -12 13 -2L7 8H-7Z";
+  cel(back, jacket, shade, [[0, -2, 14, 12]], true);
+
   both((side) => {
+    if (hurt && side === 1) {
+      c.scale(stocky ? 1.14 : cat || bunny ? 0.92 : 1, 1);
+      c.rotate(swing * 0.05 + pivot * 0.13);
+
+      if (critical) {
+        c.rotate(swing * 0.11);
+        p(skin, "M10 4L3 7 4 11 11 10Z");
+        cel("M10 -6Q21 -5 18 5L10 11 7 5 12 1Z", shade, "#4a2036", [[15, 2, 6, 8]]);
+        p(jacket, "M10 4L16 0 13 4 18 3 10 8Z", 0);
+      } else {
+        p(skin, "M6 7L4 13 8 15 12 11Z");
+        cel("M9 -4Q19 -3 17 7L11 14 6 9 10 4Z", jacket, shade, [[12, 6, 6, 8]]);
+        p(shade, "M10 4L17 6 11 7 13 10 7 9Z", 0);
+      }
+
+      const sleeve = critical
+        ? "M4 -12Q18 -12 19 0L16 -2 17 4 13 2 9 8 6 4Z"
+        : "M5 -9Q12 -10 17 -3L14 -2 18 2 14 1 15 6 8 4Z";
+      cel(sleeve, "#cb3335", "#731a34", [[11, -2, 7, 9]], true);
+      p(jacket, "M6 -9L13 -8 16 -5 11 -6 13 -2 8 -4Z", 0.35);
+      return;
+    }
+
     p("#443049", "M3 15L7 17 3 21 -1 20 0 17Z", 0.45);
     c.translate(4, 16);
     c.scale(1 + side * swing * 0.045, 1 + side * swing * 0.105);
@@ -471,6 +501,9 @@ export function drawCharacter(
   );
   c.translate(-support * 0.7 - bank * 0.28, -sink * 0.5 + brake * 1.6);
   c.rotate(-support * 0.08 - swing * 0.04 - bank / 19 + gait.turn * 0.23);
+  c.translate(-2 * droop, 4 * droop);
+  c.rotate(0.22 * droop);
+
   if (id > 2) {
     const flex = gait.turn * 0.48 + support * 0.064;
     if (bear || dog) {
@@ -487,18 +520,22 @@ export function drawCharacter(
       p("#7c2246", "M-3 10H-1V12H-3ZM1 10H3V12H1Z", 0);
     } else if (!frog) p("#fb837d", "M-2 6H2L0 10Z", 0.4);
     if (bear)
-      both(() => {
+      both((side) => {
+        if (side === 1) c.rotate(droop * 0.8);
         cel("M4 -4C2 -13 13 -14 12 -6Q11 0 4 -4Z", hair, low, [[8, -7, 5, 5]]);
         p("#532833", "M6 -5Q5 -10 9 -9Q12 -8 9 -4Z", 0);
       });
     if (frog) {
+      c.scale(1 + droop * 0.15, 1 - droop * 0.28);
       cel("M-10 3Q-11 -8 0 -8T10 3Q10 10 0 10T-10 3Z", hair, low, [[0, 1, 11, 10]]);
-      both(() => {
+      both((side) => {
+        if (side === 1 || critical) c.scale(1, 1 - droop * 0.64);
         cel("M4 6C2 -3 13 -3 11 6Q9 10 4 6Z", hair, low, [[7.5, 4, 4, 5]]);
         p("#53713d", "M5 -4L8 -3 7 -1 5 -2ZM2 -6L4 -5 3 -4Z", 0);
       });
     } else if (duck) {
       c.rotate(flex * 0.45);
+      c.transform(1, 0, -droop * 0.55, 1 - droop * 0.25, 0, 0);
       cel("M-4 7Q-10 0 -6 -6L-9 -10 -4 -9Q-4 -14 4 -16L1 -10 9 -12 6 -6Q10 1 4 7Z", hair, low, [
         [0, -1, 8, 10],
         [2, -8, 5, 8, 0.25],
@@ -516,6 +553,8 @@ export function drawCharacter(
       if (dog) p(shine, "M-2 -8Q2 -10 3 -6L1 -3 2 6 4 8H-4L-1 4 0 -2Z", 0);
       both((side) => {
         c.translate(4, -3);
+        const foldEar = side === 1 ? droop : critical ? 0.62 : 0;
+        c.rotate(foldEar * (bunny ? 1.15 : dog ? 1.32 : 0.92));
         if (!bunny) c.rotate(-side * flex + (dog ? 0.13 * sink - 0.14 * carry : 0.04 * sink));
         if (bunny) {
           const ears: Motion["ears"] = (trail.ears ??= {});
@@ -552,6 +591,7 @@ export function drawCharacter(
   } else if (flamingo) {
     cel("M-2 4H2L2 11 0 16 -2 11Z", "#ffb354", "#d15346", [[0, 9, 2.4, 7]]);
     p(ink, "M-2 10Q0 9 2 10L0 16Z", 0.32);
+    c.transform(1, 0, -droop * 0.32, 1 - droop * 0.24, 0, 0);
     cel("M-2 7Q-2 4 -5 1Q-8 -4 -4 -10L-3 -6Q-1 -12 8 -16L5 -9 10 -11Q5 -7 5 -3Q6 0 2 4L2 7Z", "#ff7870", "#bf3259", [
       [0, -3, 6.3, 10],
       [3, -8, 4.6, 10, 0.52],
@@ -559,7 +599,7 @@ export function drawCharacter(
   } else if (penguin) {
     p(gold, "M-2 7H2L0 11Z", 0.42);
     cel("M-6 0Q-6 -8 0 -8T6 0Q6 7 0 8Q-6 7 -6 0Z", "#485487", "#1b1a34", [[0, 0, 6.5, 8.6]]);
-    const visor = "M-6 2Q0 5 6 2L5 7Q0 9 -5 7Z";
+    const visor = critical ? "M-6 2L0 3 -2 5 1 7 -5 7Z" : "M-6 2Q0 5 6 2L5 7Q0 9 -5 7Z";
     p("#ff8229", visor, 0.4);
     const m = c.getTransform();
     const side = (light.x * m.a + light.y * m.b) / Math.hypot(m.a, m.b);
@@ -571,13 +611,16 @@ export function drawCharacter(
     p("#fff5c6", "M0 3H2.3L-1 8H-3.3ZM3 3H3.6L.3 8H-.3Z", 0);
     c.restore();
     p(null, visor, 0.4);
+    if (hurt) p(null, "M5 1L2 4 4 5 1 8M2 4L-1 3", 0.95);
   } else {
     both((side) => {
+      c.rotate(droop * (side === 1 ? 1 : 0.38));
       c.rotate(side * (0.12 * carry + 0.1 * brake - 0.08 * sink) + 0.21 * gait.turn + 0.06 * support);
       cel("M4 5L4 -2Q5 -9 10 -13L9 -5 16 -9Q15 -3 11 0L15 0Q13 5 4 5Z", "#ff7585", "#bd315e", [[8, -3, 6.5, 11, 0.5]]);
     });
     cel("M-5.5 0Q-6 -7 0 -7T5.5 0Q5 8 0 8Q-5 8 -5.5 0Z", "#79f1cc", "#268595", [[0, 0, 6, 8.4]]);
   }
+
   c.restore();
   c.translate(0, 4 - kick * 3);
   p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);

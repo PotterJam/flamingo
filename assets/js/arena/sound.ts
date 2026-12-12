@@ -2,7 +2,7 @@ import { cues, environment, spatial } from "./acoustics";
 import type { Piece, World } from "./protocol";
 import type { Position } from "./rules";
 
-type Clip = keyof typeof cues | "reload";
+type Clip = keyof typeof cues | "reload" | "slam";
 
 const volume = () => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100;
 
@@ -17,18 +17,22 @@ export const createSounds = () => {
   const noise = ctx.createBuffer(1, ctx.sampleRate / 4, ctx.sampleRate);
   noise.getChannelData(0).forEach((_, i, data) => (data[i] = Math.random() * 2 - 1));
 
-  ([...Object.keys(cues), "reload"] as Clip[]).forEach((clip) =>
-    fetch(`/sounds/arena/${clip}.mp3`)
+  const loading = new Map<Clip, Promise<AudioBuffer>>();
+  for (const clip of [...Object.keys(cues), "reload", "slam"] as Clip[]) {
+    const loaded = fetch(`/sounds/arena/${clip}.mp3`)
       .then((response) => response.arrayBuffer())
       .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => (clips[clip] = buffer)),
-  );
+      .then((buffer) => (clips[clip] = buffer));
+    loading.set(clip, loaded);
+  }
 
   const unlock = () => ctx.resume();
+  const syncVolume = () => (out.gain.value = volume());
   window.addEventListener("pointerdown", unlock);
+  window.addEventListener("flamingo:volumechange", syncVolume);
 
   const voice = (gain: number, pan: number) => {
-    out.gain.value = volume();
+    syncVolume();
     const level = ctx.createGain();
     level.gain.value = gain;
     const panner = ctx.createStereoPanner();
@@ -37,7 +41,7 @@ export const createSounds = () => {
     return level;
   };
 
-  const play = (clip: Clip, gain = 1, pan = 0, cutoff = 0) => {
+  const play = (clip: Clip, { gain = 1, pan = 0, cutoff = 0, delay = 0 } = {}) => {
     const buffer = clips[clip];
     if (!buffer || volume() === 0) return;
     const source = ctx.createBufferSource();
@@ -50,7 +54,8 @@ export const createSounds = () => {
       filter.frequency.value = cutoff;
       source.connect(filter).connect(level);
     } else source.connect(level);
-    source.start();
+    source.start(ctx.currentTime + delay);
+    return source;
   };
 
   const dry = () => {
@@ -94,22 +99,25 @@ export const createSounds = () => {
   };
 
   return {
-    shot: () => play("pistol"),
+    winnerReady: () => Promise.all([unlock(), loading.get("pistol"), loading.get("slam")]),
+    shot: (delay = 0) => play("pistol", { delay }),
     otherShot(world: World, listener: Position, source: Position) {
       const mix = spatial(world, listener, source, "pistol");
-      if (mix) play(mix.clip, mix.gain, mix.pan, mix.cutoff);
+      if (mix) play(mix.clip, mix);
     },
-    reload: () => play("reload", 0.8),
+    reload: () => play("reload", { gain: 0.8 }),
     dry,
+    slam: (delay = 0) => play("slam", { delay }),
     hit: () => thud(170, 60, 0.07, 0.9),
     kill: () => thud(120, 38, 0.15, 1),
     environment(world: World, listener: Position, struck: Piece[], shattered: Piece[]) {
       for (const mix of environment(world, listener, struck, shattered)) {
-        play(mix.clip, mix.gain, mix.pan, mix.cutoff);
+        play(mix.clip, mix);
       }
     },
     stop: () => {
       window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("flamingo:volumechange", syncVolume);
       ctx.close();
     },
   };
