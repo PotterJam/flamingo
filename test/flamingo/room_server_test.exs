@@ -34,14 +34,14 @@ defmodule Flamingo.RoomServerTest do
     end)
   end
 
-  defp join_connected(room_id, player_name) do
+  defp join_connected(room_id, player_name, avatar \\ Flamingo.Avatar.default()) do
     parent = self()
     child_id = {:player, make_ref()}
 
     pid =
       start_supervised!(
         Supervisor.child_spec(
-          {Task, fn -> join_player(parent, room_id, player_name) end},
+          {Task, fn -> join_player(parent, room_id, player_name, avatar) end},
           id: child_id
         )
       )
@@ -53,9 +53,9 @@ defmodule Flamingo.RoomServerTest do
     {:ok, resume_token, snapshot}
   end
 
-  defp join_player(parent, room_id, player_name) do
+  defp join_player(parent, room_id, player_name, avatar) do
     result =
-      with {:ok, resume_token, _snapshot} <- Rooms.join(room_id, player_name),
+      with {:ok, resume_token, _snapshot} <- Rooms.join(room_id, player_name, avatar),
            {:ok, snapshot} <- Rooms.connect(room_id, resume_token) do
         {:ok, resume_token, snapshot}
       end
@@ -1251,11 +1251,11 @@ defmodule Flamingo.RoomServerTest do
   test "an arena channel's input moves its player in the frames that follow", %{
     room_id: room_id
   } do
-    {:ok, token, _} = join_connected(room_id, "Sam")
+    {:ok, token, _} = join_connected(room_id, "Sam", %{"head" => 9})
     :ok = start_game_as(room_id, token, %{game_mode: :arena})
 
     {:ok, _id} = Rooms.open_channel(room_id, token)
-    assert_receive {:frame, %{players: [%{x: start}]}}
+    assert_receive {:frame, %{players: [%{x: start, animal: "axolotl"}]}}
 
     for seq <- 1..3,
         do:

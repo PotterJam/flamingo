@@ -14,6 +14,7 @@ export type World = {
 };
 export type Player = {
   id: string;
+  animal: string;
   x: number;
   y: number;
   aim: number;

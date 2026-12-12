@@ -729,6 +729,10 @@
 .workshop-frame:hover { border-color: var(--color-border); }
 .workshop-frame.is-current { border-color: var(--color-border); background-color: var(--color-pink-300); }
 
+body:has(#arena-game-canvas) .snowfall {
+  display: none;
+}
+
 .snowfall {
   position: fixed;
   inset: 0;

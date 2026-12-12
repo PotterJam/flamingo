@@ -1,0 +1,79 @@
+export function createFilm(width: number, height: number) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+  if (!gl) return null;
+  const program = gl.createProgram()!;
+  const shader = (type: number, src: string) => {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, "#version 300 es\n" + src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)!);
+    gl.attachShader(program, s);
+    gl.deleteShader(s);
+  };
+  shader(
+    gl.VERTEX_SHADER,
+    `out vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}`,
+  );
+  shader(
+    gl.FRAGMENT_SHADER,
+    `precision highp float;
+ precision highp int;
+ in vec2 uv;out vec4 result;uniform sampler2D scene,lights;
+ const vec4 controls=vec4(.15,.30,.10,.08);
+ uniform uint tick;
+ const vec2 grain=vec2(1.2,.85);
+ float noise(uvec2 cell){
+   uint n=cell.x+cell.y*1024u+tick*0x9e3779b9u;
+   n=(n^(n>>16u))*0x7feb352du;
+   n=(n^(n>>15u))*0x846ca68bu;
+   return float(n^(n>>16u))/4294967296.-.5;
+ }
+ float emulsion(vec2 p){
+   uvec2 cell=uvec2(p);
+   vec2 f=fract(p);
+   float a=mix(noise(cell),noise(cell+uvec2(1,0)),f.x);
+   float b=mix(noise(cell+uvec2(0,1)),noise(cell+uvec2(1,1)),f.x);
+   vec2 variance=f*f+(1.-f)*(1.-f);
+   return mix(a,b,f.y)*inversesqrt(variance.x*variance.y);
+ }
+ void main(){vec3 col=texture(scene,uv).rgb;
+ vec2 px=1./vec2(textureSize(scene,0));vec2 d=uv-.5;vec2 off=px*(.35+controls.z*1.65);
+ vec3 blurred=(texture(scene,uv+off).rgb+texture(scene,uv-off).rgb+texture(scene,uv+vec2(off.x,-off.y)).rgb+texture(scene,uv+vec2(-off.x,off.y)).rgb)*.25;
+ col=mix(col,blurred,controls.z*.93);vec2 drift=px*d*.72;
+ col.r+=(texture(scene,uv+drift).r-texture(scene,uv).r)*.8;col.b+=(texture(scene,uv-drift).b-texture(scene,uv).b)*.8;
+ vec3 m=texture(lights,uv).rgb;vec3 tint=vec3(1.,.56,.17);
+ col+=(1.-col)*(tint*m.r*controls.x*1.9+vec3(1.,.17,.055)*m.g*controls.y*2.)*(1.-m.b);
+ col*=1.-.34*dot(d,d)*1.6;
+ float luma=clamp(dot(col,vec3(.2126,.7152,.0722)),0.,1.);
+ float response=mix(1.,4.*luma*(1.-luma),grain.y);
+ col+=controls.w*.29*response*emulsion((gl_FragCoord.xy-.5)/grain.x);
+ result=vec4(col,1.);}`,
+  );
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)!);
+  gl.useProgram(program);
+  for (const [i, key] of ["scene", "lights"].entries()) {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (let k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (let k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(gl.getUniformLocation(program, key), i);
+  }
+  const tick = gl.getUniformLocation(program, "tick");
+  return {
+    apply(c: CanvasRenderingContext2D, glow: CanvasRenderingContext2D, time: number) {
+      if (gl.isContextLost()) return;
+      for (const [i, ctx] of [c, glow].entries()) {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
+      }
+      gl.uniform1ui(tick, Math.floor(time * 24));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      c.drawImage(canvas, 0, 0);
+    },
+    stop() {
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    },
+  };
+}

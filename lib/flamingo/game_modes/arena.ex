@@ -25,8 +25,10 @@ defmodule Flamingo.GameModes.Arena do
 
   def history(_result), do: nil
 
-  def admit_member(state, %{id: id}, _context),
-    do: ok(add_player(state, id, Spawns.at(map_size(state.players))))
+  def admit_member(state, %{id: id}, context) do
+    animal = Flamingo.Avatar.animal_label(context.roster.players[id].avatar["head"])
+    ok(add_player(state, id, Spawns.at(map_size(state.players)), animal))
+  end
 
   def connection_changed(state, _id, _status, _context), do: ok(state)
 
@@ -53,12 +55,12 @@ defmodule Flamingo.GameModes.Arena do
 
       state =
         Enum.reduce(hunters, state, fn {id, _}, state ->
-          add_player(state, id, Spawns.at(map_size(state.players)))
+          add_player(state, id, Spawns.at(map_size(state.players)), bot_animal(state))
         end)
 
       state =
         Enum.reduce(sentries, state, fn {id, brain}, state ->
-          add_player(state, id, brain.home)
+          add_player(state, id, brain.home, bot_animal(state))
         end)
 
       ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
@@ -144,6 +146,7 @@ defmodule Flamingo.GameModes.Arena do
         Enum.map(state.players, fn {id, p} ->
           %{
             id: id,
+            animal: p.animal,
             x: p.x,
             y: p.y,
             aim: p.aim,
@@ -195,7 +198,7 @@ defmodule Flamingo.GameModes.Arena do
       state.players
       |> Enum.with_index(state.round)
       |> Map.new(fn {{id, player}, i} ->
-        {id, fresh(Map.get_lazy(homes, id, fn -> Spawns.at(i) end), player.seq)}
+        {id, fresh(Map.get_lazy(homes, id, fn -> Spawns.at(i) end), player.seq, player.animal)}
       end)
 
     %{
@@ -210,13 +213,18 @@ defmodule Flamingo.GameModes.Arena do
     }
   end
 
-  defp add_player(state, id, point),
-    do: %{state | players: Map.put(state.players, id, fresh(point, 0))}
+  defp bot_animal(state) do
+    animals = Flamingo.Avatar.animals()
+    Flamingo.Avatar.animal_label(rem(map_size(state.players), length(animals)))
+  end
 
-  defp fresh(point, seq) do
+  defp add_player(state, id, point, animal),
+    do: %{state | players: Map.put(state.players, id, fresh(point, 0, animal))}
+
+  defp fresh(point, seq, animal) do
     point
     |> Map.merge(Shots.loaded())
-    |> Map.merge(%{seq: seq, health: Rules.max_health(), alive: true})
+    |> Map.merge(%{seq: seq, health: Rules.max_health(), alive: true, animal: animal})
   end
 
   defp damage(%{alive: true} = player, shot) do

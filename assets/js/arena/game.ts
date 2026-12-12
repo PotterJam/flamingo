@@ -6,7 +6,7 @@ import { connect } from "./net";
 import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import type { Position } from "./rules";
-import { draw, type Tracer } from "./render";
+import { createRenderer, type Tracer } from "./render";
 import { settle, shoot } from "./rules";
 import { createSounds } from "./sound";
 
@@ -24,6 +24,7 @@ const ArenaGame = {
     const canvas = this.el;
     const fogged = canvas.dataset.fog === "true";
     const ctx = canvas.getContext("2d")!;
+    let renderer: ReturnType<typeof createRenderer> | null = null;
     const input = trackInput(canvas);
     const sounds = createSounds();
     let heard = new Set<string>();
@@ -53,10 +54,13 @@ const ArenaGame = {
         fog = createFog(joined);
         canvas.width = joined.view.width;
         canvas.height = joined.view.height;
+        renderer?.stop();
+        renderer = createRenderer(ctx, joined);
       },
       onFrame: (next) => {
         if (frame && next.round !== frame.round) {
           effects.clear();
+          renderer?.reset();
           killed.clear();
           splatted.clear();
           angles.clear();
@@ -175,9 +179,8 @@ const ArenaGame = {
         ...theirs,
         ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
       ];
-      draw(
-        ctx,
-        world,
+      renderer?.draw(
+        now / 1000,
         players,
         input.aimFrom(own),
         input.mouse,
@@ -196,6 +199,7 @@ const ArenaGame = {
 
     this.stop = () => {
       cancelAnimationFrame(raf);
+      renderer?.stop();
       input.stop();
       net.stop();
       sounds.stop();
