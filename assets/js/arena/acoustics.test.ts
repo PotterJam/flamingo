@@ -23,7 +23,7 @@ test("an opening clears the strongest obstruction for both shots and breaking so
 });
 
 test("a struck wall does not muffle itself, repeated breaks play once and distant ones stay silent", () => {
-  const desk: Piece = { ...wall, x: 5, material: "desk" };
+  const desk: Piece = { ...wall, x: 5, material: "hotdesk" };
   const distant = { ...desk, y: 450, material: "plant" as const };
   const sounds = environment({ pieces: [wall] }, listener, [wall], [desk, distant, { ...desk, x: 280 }]);
 
@@ -31,6 +31,20 @@ test("a struck wall does not muffle itself, repeated breaks play once and distan
     { clip: "chip", cutoff: 0, pan: 33 / 90 },
     { clip: "wood", cutoff: 0, pan: -33 / 90 },
   ]);
+});
+
+test("office break sounds follow the contents and surface of each prop", () => {
+  const clips = (material: Piece["material"]) => {
+    const piece = { ...wall, material };
+    return [...environment({ pieces: [] }, listener, [piece], [piece])].map(s => s.clip);
+  };
+
+  expect(clips("basin")).toEqual(["knock", "porcelain"]);
+  expect(clips("toilet")).toEqual(["knock", "porcelain"]);
+  expect(clips("desk")).toEqual(["chip", "wood", "snap"]);
+  expect(clips("bookcase")).toEqual(["chip", "wood", "paper"]);
+  expect(clips("chess-table")).toEqual(["chip", "wood", "clack"]);
+  expect(clips("lunch-table")).toEqual(["chip", "wood", "dishes"]);
 });
 
 test("printer contents scatter only on break and fade out before the casing", () => {

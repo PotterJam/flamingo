@@ -61,7 +61,7 @@ export function files(load, snapshot) {
   run(async () => {
     const ids = await (await fetch('/levels')).json();
     for (const id of ids) list.add(new Option(id, id));
-    if (ids.length) await open(ids.includes('gearset_office') ? 'gearset_office' : ids[0]);
+    if (ids.length) await open(ids.includes('twilight_tower') ? 'twilight_tower' : ids[0]);
     else create();
   });
   return { status };

@@ -7,7 +7,7 @@ const bulbs: Record<string, "cold" | "warm"> = { display: "cold", sconce: "warm"
 
 export const createLamps = ({ pieces, floors, decals }: Pick<World, "pieces" | "floors" | "decals">) => {
   const walls = pieces.flatMap((piece, id) =>
-    piece.material === "concrete" || piece.material === "wood" ? [{ piece, id }] : [],
+    piece.blocks_view !== false && (piece.material === "concrete" || piece.material === "wood") ? [{ piece, id }] : [],
   );
 
   const sources = decals.flatMap(({ at: [x, y], angle, sprite, light = bulbs[sprite] }) => {

@@ -1,11 +1,15 @@
 export type Piece = {
   x: number; y: number; w: number; h: number; c: number; s: number;
-  material: "glass" | "wood" | "concrete" | "desk" | "workstation" | "chair" | "sofa" | "copier"
-    | "plant" | "espresso" | "studio" | "hotdesk";
+  sprite?: string;
+  material: "glass" | "wood" | "concrete" | "basin" | "toilet" | "desk" | "workstation" | "chair" | "sofa" | "copier"
+    | "coffee-table" | "chess-table" | "lunch-table" | "bookcase" | "drafting-table" | "coffee-station" | "conference-hub"
+    | "plant" | "espresso" | "studio" | "hotdesk" | "bistro" | "beanbag" | "pouf" | "banquette" | "terrace-seat";
   hits: number | null;
+  blocks_view?: boolean;
   inward?: 1 | -1;
 };
 export type World = {
+  level: string;
   width: number;
   height: number;
   view: { width: number; height: number };

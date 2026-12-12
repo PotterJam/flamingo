@@ -7,7 +7,8 @@ const TURN = Math.PI * 2;
 const sector = (angle: number) => Math.floor((angle / TURN + 1) * SECTORS);
 
 export const createFog = (world: World) => {
-  const walls = world.pieces.filter((p) => p.material !== "glass").map((p) => {
+  const blockers = { pieces: world.pieces.filter((p) => p.blocks_view) };
+  const walls = blockers.pieces.map((p) => {
     const corners: Position[] = [];
     for (const x of [-p.w / 2, p.w / 2])
       for (const y of [-p.h / 2, p.h / 2])
@@ -63,7 +64,7 @@ export const createFog = (world: World) => {
       }
       const samples = eyes(other);
       const exposed = origins.some((from) =>
-        samples.some((to) => sight(from, to.x - from.x, to.y - from.y, world) >= 1),
+        samples.some((to) => sight(from, to.x - from.x, to.y - from.y, blockers) >= 1),
       );
       if (exposed) visible.push(other);
     }

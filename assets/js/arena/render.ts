@@ -4,7 +4,7 @@ import type { Speck } from "./effects";
 import type { Position } from "./rules";
 import { drawCharacter, type Motion } from "./characters";
 import { layer, office } from "./office";
-import { createFilm } from "./film";
+import { createFilm, fogColour } from "./film";
 import { createCover } from "./cover";
 
 const INK = "#111827";
@@ -13,7 +13,7 @@ const TRACER = "#f59e0b";
 const TRACER_TICKS = 4;
 const BLOOD = "#ef4444";
 const DRIED = "#b91c1c";
-const FOG = "#212036";
+const FOG = `rgb(${fogColour.join(",")})`;
 const FOG_BLUR = 3;
 
 const fogLayer = document.createElement("canvas");
@@ -47,7 +47,6 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
   fogLayer.height = ctx.canvas.height + pad * 2;
   const fog = fogLayer.getContext("2d")!;
   fog.translate(pad - camera.x, pad - camera.y);
-  fog.fillStyle = FOG;
   fog.fillRect(camera.x - pad, camera.y - pad, fogLayer.width, fogLayer.height);
   fog.globalCompositeOperation = "destination-out";
   for (const polygon of seen) {
@@ -56,9 +55,11 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
     fog.closePath();
     fog.fill();
   }
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
   ctx.filter = `blur(${FOG_BLUR}px)`;
   ctx.drawImage(fogLayer, -pad, -pad);
-  ctx.filter = "none";
+  ctx.restore();
 };
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
@@ -140,15 +141,23 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     tracers.filter((tracer) => tracer.age < TRACER_TICKS).forEach((tracer) => drawTracer(ctx, tracer));
     players.forEach(drawPlayer);
     drawDots(ctx, effects.specks, BLOOD);
+    ctx.drawImage(cover.furniture, 0, 0);
     ctx.restore();
     if (seen) drawFog(ctx, seen.polygons, camera);
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
     seen?.sensed.forEach(drawPlayer);
     ctx.drawImage(room.walls, 0, 0);
-    ctx.drawImage(cover.canvas, 0, 0);
+    ctx.drawImage(cover.partitions, 0, 0);
     ctx.restore();
-    if (room.glow) film?.apply(ctx, room.glow, camera, time);
+    const filtered = room.glow && film?.apply(ctx, room.glow, camera, time);
+    if (seen && !filtered) {
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = FOG;
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.restore();
+    }
     drawHud(local, ownAim, mouse, banner);
   };
   return {

@@ -19,6 +19,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
 
   def world,
     do: %{
+      level: Level.id(),
       width: width(),
       height: height(),
       view: @view,
@@ -62,7 +63,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
     dy = to.y - from.y
 
     Enum.all?(walls, fn {p, _} ->
-      (mode == :sight and p.material == "glass") or Geometry.distance(from, dx, dy, p) >= 1
+      (mode == :sight and not p.blocks_view) or Geometry.distance(from, dx, dy, p) >= 1
     end)
   end
 

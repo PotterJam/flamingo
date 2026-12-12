@@ -43,7 +43,8 @@ defmodule ArenaEditor.Level do
 
   defp wall?(%{"from" => a, "to" => b, "thickness" => width, "material" => material} = wall) do
     point?(a) and point?(b) and a != b and is_number(width) and width > 0 and width <= 600 and
-      material in ~w(wood concrete glass) and is_boolean(Map.get(wall, "indestructible", false))
+      material in ~w(wood concrete glass) and is_boolean(Map.get(wall, "indestructible", false)) and
+      is_boolean(Map.get(wall, "blocks_view", true))
   end
 
   defp wall?(_), do: false

@@ -7,12 +7,13 @@ import type { Frame, World } from "./protocol";
 import { settle, shoot, sight } from "./rules";
 
 const world: World = {
+  level: "office",
   width: 300,
   height: 240,
   view: { width: 300, height: 240 },
   floors: [],
   decals: [],
-  pieces: [{ x: 150, y: 135, w: 60, h: 90, c: 1, s: 0, material: "concrete", hits: null }],
+  pieces: [{ x: 150, y: 135, w: 60, h: 90, c: 1, s: 0, material: "concrete", hits: null, blocks_view: true }],
   vision: { eyes: 8, reach: 0.85, sense: 90 },
   radius: 14,
   you: "observer",
@@ -43,6 +44,16 @@ test("a tail beyond cover does not reveal a hidden body, but a partially exposed
   const exposed = { ...cat, y: 76 };
   expect(fog.view(observer, [exposed])).toMatchObject({ visible: [exposed], sensed: [] });
   expect(fog.view({ x: 60, y: 98 }, [{ ...cat, y: 98 }]).visible).toHaveLength(1);
+});
+
+test("low furniture leaves both the visible floor and opponents unobstructed", () => {
+  const at = { x: 60, y: 108 };
+  const desk = { ...world.pieces[0], material: "desk" as const, hits: 3, blocks_view: false };
+  const wall = { ...world.pieces[0], x: 270 };
+  const view = createFog({ ...world, pieces: [desk, wall] }).view(at, [cat]);
+
+  expect(view.visible).toEqual([cat]);
+  expect(view.polygons).toEqual(createFog({ ...world, pieces: [wall] }).view(at, []).polygons);
 });
 
 test("nearby opponents are sensed through cover up to and including the sense radius", () => {

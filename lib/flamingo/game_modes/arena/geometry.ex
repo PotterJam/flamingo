@@ -21,7 +21,7 @@ defmodule Flamingo.GameModes.Arena.Geometry do
 
     furniture =
       for %{"sprite" => sprite, "at" => [x, y], "angle" => angle} <- decals,
-          %{"size" => [w, h], "hits" => hits} <- [Map.fetch!(props, sprite)] do
+          %{"size" => [w, h], "hits" => hits} = prop <- [Map.fetch!(props, sprite)] do
         radians = angle * :math.pi() / 180
 
         %{
@@ -31,7 +31,9 @@ defmodule Flamingo.GameModes.Arena.Geometry do
           h: h,
           c: :math.cos(radians),
           s: :math.sin(radians),
-          material: sprite,
+          sprite: sprite,
+          material: Map.get(prop, "material", sprite),
+          blocks_view: prop["blocks_view"] == true,
           hits: hits
         }
       end
@@ -56,6 +58,7 @@ defmodule Flamingo.GameModes.Arena.Geometry do
         c: (u - x) / length,
         s: (v - y) / length,
         material: material,
+        blocks_view: material != "glass" and wall["blocks_view"] != false,
         hits: hits
       }
     end

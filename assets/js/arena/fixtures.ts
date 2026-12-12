@@ -18,9 +18,9 @@ const surface = (floors: World["floors"], x: number, y: number) => {
 };
 
 export const wallFixtures = ({ pieces, floors }: Pick<World, "pieces" | "floors">) => {
-  const walls = { pieces: pieces.filter((p) => p.material === "concrete" || p.material === "wood") };
+  const walls = { pieces: pieces.filter((p) => p.blocks_view !== false && (p.material === "concrete" || p.material === "wood")) };
 
-  return pieces.flatMap(({ x, y, w, h, c, s, material }) => {
+  return walls.pieces.flatMap(({ x, y, w, h, c, s, material }) => {
     if (material !== "concrete" || w < 180) return [];
 
     const count = Math.round(w / 350);

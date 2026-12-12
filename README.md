@@ -32,12 +32,13 @@ development defaults, not production credentials.
 
 Run `mix arena.editor` after `mix deps.get` and open http://127.0.0.1:4040.
 This standalone dev server needs neither Phoenix nor Postgres running. Save writes
-segment maps to `priv/arena/levels/`. Arena still plays its original grid until
-the game engine supports segments.
+segment maps to `priv/arena/levels/`. Arena loads `twilight_tower.json` at
+compile time. Saving a copy under a new name won't change the playable map.
 
-Open `sun_room` and use Save as to try the artwork on a copy. Drag with Floor
+The editor opens Twilight Tower. Use Save as to experiment on a copy. Drag with Floor
 to paint a rectangle, then Select it and drag the blue midpoints to add corners.
-Props rotate clockwise in degrees around their centre. They don't block movement.
+Props rotate clockwise in degrees around their centre. Breakable props block
+movement, but players can see over low furniture.
 Coordinates and thickness use world pixels (30 per metre). The PNGs in
 `priv/static/images/arena/` are 4× exports. `catalog.json` gives their world
 sizes. Floors repeat from the world origin and wall strips repeat along the

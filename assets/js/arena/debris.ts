@@ -12,64 +12,70 @@ const atlas = {
   cushion: [28, "heavy"], pillow: [29, "heavy"], spring: [30, "scatter"], foam: [31, "heavy"],
   base: [33, "heavy"], seat: [34, "heavy"], back: [35, "heavy"], leaves: [36, "flutter"],
   pottery: [37, "heavy"], soil: [38, "heavy"], beans: [39, "heavy"], cup: [40, "heavy"],
-  notes: [41, "flutter"], tablet: [42, "heavy"],
+  notes: [41, "flutter"], tablet: [42, "heavy"], china: [43, "heavy"], rim: [44, "heavy"],
+  tap: [45, "heavy"], book: [46, "heavy"], pawn: [47, "heavy"], paperCup: [48, "heavy"],
+  paint: [49, "scatter"], teal: [50, "heavy"], ivory: [51, "heavy"], plaster: [52, "scatter"], board: [53, "heavy"],
 } as const;
 
 type Fragment = keyof typeof atlas;
 type Placement = [fragment: Fragment, x: number, y: number, size: number, angle: number];
 
+const table: Placement[] = [["plank", -16, -6, 31, 0.16], ["leg", 12, 9, 30, 0.34]];
 const desk: Placement[] = [
-  ["plank", -23, -6, 34, 0.16],
-  ["rail", 23, 8, 33, 0.72],
-  ["rail", 10, -17, 25, -0.2],
-  ["leg", -3, 19, 30, 0.34],
-  ["keyboard", -29, 14, 21, -0.72],
-  ["paper", 36, -13, 19, 0.32],
-  ["mug", -4, 4, 17, -0.2],
+  ...table, ["desktop", 23, -7, 32, -0.46], ["monitor", -6, -17, 35, -0.2], ["keyboard", -19, 14, 21, -0.72],
 ];
-const splitDesk: Placement[] = [
-  ["leftDesk", -24, -7, 35, 0.2],
-  ["rightDesk", 26, -3, 30, -0.46],
-  ["leg", -9, 17, 32, -0.12],
-  ["rail", 18, 21, 21, 0.95],
-  ["mug", -1, 4, 17, 0.43],
-];
+const bowl: Placement[] = [["rim", -9, 6, 23, 0.4], ["china", 9, 3, 18, -0.7]];
 
 const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
+  basin: [...bowl, ["tap", 4, -12, 15, 0.2]],
+  toilet: [...bowl, ["rim", 4, -12, 21, 3.1]],
+  desk, workstation: desk,
+  "coffee-table": [...table, ["book", 9, -9, 19, 0.3], ["mug", -9, 11, 16, 0.2]],
+  "lunch-table": [...table, ...bowl, ["mug", 15, -12, 16, 0.4]],
+  "coffee-station": [...table, ["paperCup", 11, -10, 16, 0.3], ["paperCup", -19, 9, 15, -1]],
+  "chess-table": [...table, ["board", 3, -9, 29, 0.4], ["pawn", -11, 8, 12, -1]],
+  "conference-hub": [...table, ["tablet", 15, -10, 19, 0.5], ["panel", -14, 12, 17, 0.1]],
+  "drafting-table": [...table, ["leftDesk", 19, -12, 32, 0.2], ["notes", -12, 10, 18, 0.4]],
+  bookcase: [...table, ["book", -24, 11, 21, 0.4], ["book", 15, -9, 18, -0.5]],
+  bistro: [["laptop", 14, -12, 28, 0.4], ["plank", -12, 8, 30, -0.2], ["mug", -19, -11, 15, 0.7]],
+  beanbag: [["teal", -8, 6, 33, 0.3], ["foam", 15, -8, 24, -0.5]],
+  pouf: [["cushion", 8, -6, 33, 0.2], ["foam", -17, 10, 24, -0.4]],
   plant: [
     ["soil", 0, 0, 33, 0.1], ["pottery", -13, 7, 19, 0.4], ["pottery", 12, -9, 14, 3.2],
     ["leaves", -9, -12, 24, 0.7], ["leaves", 12, 10, 18, -1.4],
   ],
   espresso: [
-    ["beans", -10, -11, 22, -0.3], ["cup", 12, 14, 19, 0.6], ["soil", -16, 3, 20, 0],
+    ["beans", -10, -11, 22, -0.3], ["cup", 12, 14, 19, 0.6],
     ["roller", -6, 10, 18, 1.2], ["panel", 12, -6, 19, 0.4],
   ],
-  studio: [
-    ["desktop", -19, -6, 32, 0.14], ["rail", 15, 9, 35, -0.27], ["tablet", 26, -8, 23, 0.45],
-    ["notes", -8, 19, 17, 0.6], ["paper", 6, -21, 17, -0.44],
-  ],
+  studio: [...table, ["laptop", -8, -13, 31, 0.23], ["mug", 19, -12, 16, -0.4]],
   hotdesk: [["desktop", -22, -5, 36, 0.3], ["desktop", 23, 3, 31, 2.9], ["rail", 3, 16, 34, -0.1]],
-  workstation: [
-    ["desktop", -21, -4, 33, 0.24], ["monitor", -14, -20, 29, -0.14], ["monitor", 18, -10, 30, 0.72],
-    ["headphones", -35, 14, 18, -0.6], ["laptop", 29, 16, 24, -0.3], ["keyboard", -5, 14, 22, 0.28],
-  ],
   copier: [
     ["tray", -13, -12, 33, -0.34], ["roller", 4, 7, 31, 0.4], ["panel", 19, -9, 20, -0.5],
     ["printout", -21, 14, 17, 0.6], ["paper", 15, 27, 19, -0.7], ["paper", -27, -27, 16, 0.3],
   ],
+  banquette: [["rail", -16, -6, 38, 0.12], ["cushion", 22, 10, 34, -0.34], ["foam", -9, 5, 22, -0.25]],
+  "terrace-seat": [["rail", 15, -7, 40, -0.1], ["ivory", -19, 7, 32, 0.21], ["ivory", 12, 9, 24, -0.38]],
   sofa: [
-    ["cushion", -31, -8, 32, 0.25], ["cushion", 24, 13, 38, -0.48], ["pillow", -34, 19, 25, 0.1],
+    ["teal", -31, -8, 32, 0.25], ["teal", 24, 13, 38, -0.48], ["pillow", -34, 19, 25, 0.1],
     ["spring", 1, -16, 22, 1], ["spring", 38, -14, 18, -0.2], ["foam", -9, 6, 20, -0.7],
   ],
   chair: [["base", -7, 7, 25, 0.14], ["seat", 11, -6, 19, 0.52], ["back", -13, -12, 20, -0.46]],
 };
 
 const chipsByMaterial = {
-  plant: ["leaves", "pottery", "soil", "soil"], espresso: ["keys", "pottery", "soil"],
-  studio: ["splinter", "notes", "sliver", "chip"], hotdesk: ["splinter", "sliver", "chip"],
-  workstation: ["splinter", "sliver", "keys", "shard", "chip"], copier: ["keys", "printout", "keys"],
-  sofa: ["foam", "foam", "sliver"], chair: ["keys"],
-  desk: ["keys", "sliver", "chip", "splinter", "sliver", "chip"], wood: ["splinter", "sliver", "chip"],
+  basin: ["china", "rim"], toilet: ["rim", "china"],
+  "coffee-table": ["splinter", "china", "chip"], "lunch-table": ["china", "rim", "chip"],
+  "chess-table": ["pawn", "chip", "pawn"], "coffee-station": ["paper", "chip", "sliver"],
+  "conference-hub": ["panel", "chip", "sliver"], bookcase: ["paper", "chip", "sliver"],
+  "drafting-table": ["notes", "paper", "splinter"],
+  "terrace-seat": ["foam", "sliver"],
+  bistro: ["keys", "sliver", "splinter"], beanbag: ["foam"], pouf: ["foam"],
+  plant: ["leaves", "pottery", "soil", "soil"], espresso: ["roller", "china", "panel"],
+  studio: ["splinter", "keys", "sliver", "chip"], hotdesk: ["splinter", "sliver", "chip"],
+  workstation: ["splinter", "sliver", "keys", "chip"], copier: ["keys", "printout", "keys"],
+  sofa: ["foam", "foam", "sliver"], banquette: ["foam", "sliver"], chair: ["keys"],
+  desk: ["keys", "sliver", "chip", "splinter"], wood: ["paint", "plaster", "paint", "sliver"],
 } as const satisfies Record<Exclude<Piece["material"], "glass" | "concrete">, readonly Fragment[]>;
 
 const shards: Fragment[] = ["pane", "glint", "wedge", "corner", "shard", "needle"];
@@ -83,10 +89,11 @@ const fragments = (p: Piece, id: number, direction: number) => {
   const glass = material === "glass";
   const relative = direction * Math.PI / 180 - Math.atan2(p.s, p.c);
   const dx = Math.cos(relative), dy = Math.sin(relative);
-  const count = glass ? 52 : material === "chair" ? 5 : 18;
+  const porcelain = material === "basin" || material === "toilet";
+  const count = glass ? 52 : material === "chair" ? 5 : porcelain ? 7 : 18;
   const chips: Placement[] = Array.from({ length: count }, (_, i) => {
     const angle = random() * Math.PI * 2;
-    const reach = 4 + random() ** 2 * (glass ? 39 : 43);
+    const reach = 4 + random() ** 2 * (glass ? 39 : porcelain ? 17 : 43);
     const x = (random() - 0.5) * p.w + Math.cos(angle) * reach;
     const y = Math.sin(angle) * reach;
     if (glass) {
@@ -98,12 +105,12 @@ const fragments = (p: Piece, id: number, direction: number) => {
     const sprites = chipsByMaterial[material];
     return [sprites[i % sprites.length], x, y, 4 + random() * 7, angle];
   });
-  const parts = material === "desk" ? (id % 2 ? desk : splitDesk) : wreckage[material];
+  const parts = wreckage[material];
   if (parts) chips.push(...parts);
   return chips.map(([name, x, y, size, angle]) => {
     const [sprite, motion] = atlas[name];
     const paper = motion === "flutter";
-    const large = motion !== "scatter" && size > 12;
+    const large = porcelain || (motion !== "scatter" && size > 12);
     const start = Math.min(p.w / 2, Math.max(-p.w / 2, x * 0.68));
     const drift = (large ? 10 : glass ? 43 : 32) * (0.25 + random());
     return {
@@ -167,7 +174,7 @@ export const createDebris = ({ width, height, pieces }: World, lighting: Lightin
           target.scale(1, 0.2 + 0.8 * Math.abs(Math.cos(t * Math.PI * 3)));
           if (Math.abs(t - 0.33) < 0.06) target.globalCompositeOperation = "lighter";
         }
-        const w = image.width / 4, h = image.height / 11;
+        const w = image.width / 4, h = w * 0.75;
         const high = (size * h) / w;
         target.drawImage(image, (sprite % 4) * w, Math.floor(sprite / 4) * h, w, h, -size / 2, -high / 2, size, high);
         if (glass && sprite === atlas.glint[0]) {

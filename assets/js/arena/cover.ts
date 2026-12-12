@@ -4,7 +4,8 @@ import type { World } from "./protocol";
 
 export const createCover = (world: World, lighting: Lighting) => {
   const { width, height, pieces } = world;
-  const cover = layer(width, height);
+  const furniture = layer(width, height);
+  const partitions = layer(width, height);
   const casts = layer(width, height);
   const debris = createDebris(world, lighting);
   let damage: Record<number, number> = {};
@@ -12,14 +13,16 @@ export const createCover = (world: World, lighting: Lighting) => {
   let textures: Record<string, HTMLImageElement> = {};
 
   const paint = () => {
-    cover.clearRect(0, 0, width, height);
+    furniture.clearRect(0, 0, width, height);
+    partitions.clearRect(0, 0, width, height);
     casts.clearRect(0, 0, width, height);
 
     pieces.forEach((piece, id) => {
       const { x, y, w: wide, h: high, c, s, material, hits } = piece;
       if (material === "concrete" || broken.has(id)) return;
       const glass = material === "glass";
-      const image = textures[material];
+      const cover = glass || (material === "wood" && piece.blocks_view) ? partitions : furniture;
+      const image = textures[piece.sprite ?? material];
 
       cover.save();
       cover.transform(c, s, -s, c, x, y);
@@ -33,13 +36,11 @@ export const createCover = (world: World, lighting: Lighting) => {
         cover.fillStyle = pane;
         cover.fillRect(-0.5, 0, wide + 1, high);
       } else if (material === "wood") {
+        cover.fillStyle = "#dad7d5";
+        cover.fillRect(-0.5, 0, wide + 1, high);
         if (damage[id] && image) {
           const half = image.width / 2;
-          const frame = image.height / 2;
-          cover.drawImage(image, (id % 2) * half, frame, half, frame, 0, 0, wide, high);
-        } else {
-          cover.fillStyle = "#dad7d5";
-          cover.fillRect(-0.5, 0, wide + 1, high);
+          cover.drawImage(image, (id % 2) * half, 0, half, image.height, 0, 0, wide, high);
         }
       } else if (image && hits) {
         const frame = image.height / hits;
@@ -87,17 +88,19 @@ export const createCover = (world: World, lighting: Lighting) => {
       casts.restore();
     });
 
-    cover.save();
-    cover.globalCompositeOperation = "source-atop";
-    cover.drawImage(lighting.spill, 0, 0);
-    cover.restore();
+    for (const cover of [furniture, partitions]) {
+      cover.save();
+      cover.globalCompositeOperation = "source-atop";
+      cover.drawImage(lighting.spill, 0, 0);
+      cover.restore();
+    }
   };
 
-  const materials = new Map(pieces.map((p) => [p.material, p.hits]));
-  materials.delete("concrete");
-  materials.delete("glass");
-  const images = Array.from(materials, async ([name, hits]) => {
-    const file = hits === 1 ? name : `${name}-stages`;
+  const sprites = new Map(pieces.map((p) => [p.sprite ?? p.material, p.hits]));
+  sprites.delete("concrete");
+  sprites.delete("glass");
+  const images = Array.from(sprites, async ([name, hits]) => {
+    const file = name === "wood" ? "wall-damage" : hits === 1 ? name : `${name}-stages`;
     return [name, await load(file)] as const;
   });
   Promise.all([Promise.all(images), lighting.ready]).then(([loaded]) => {
@@ -126,8 +129,9 @@ export const createCover = (world: World, lighting: Lighting) => {
     ctx.save();
     ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = 0.55;
-    ctx.drawImage(cover.canvas, 1, 3);
+    ctx.drawImage(furniture.canvas, 1, 3);
+    ctx.drawImage(partitions.canvas, 1, 3);
     ctx.restore();
   };
-  return { canvas: cover.canvas, update, draw };
+  return { furniture: furniture.canvas, partitions: partitions.canvas, update, draw };
 };

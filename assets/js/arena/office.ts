@@ -79,12 +79,25 @@ export function office(world: World) {
         ctx.restore();
       }
       const facade = world.decals.filter(({ sprite }) =>
-        ["bay-window", "sconce", "display", "display-off", "elevators"].includes(sprite),
+        ["bay-window", "elevators"].includes(sprite),
       );
       for (const decal of world.decals) if (!facade.includes(decal)) drawDecal(floor, decal);
       walls.beginPath();
-      for (const { material, x, y, c, s, w, h, inward } of pieces) {
+      for (const { material, x, y, c, s, w, h, inward, blocks_view } of pieces) {
         if (material !== "concrete") continue;
+        if (blocks_view === false) {
+          floor.save();
+          floor.transform(c, s, -s, c, x, y);
+          floor.shadowColor = "#24213799";
+          floor.shadowOffsetY = 5;
+          floor.fillStyle = "#b28460";
+          floor.fillRect(-w / 2, -h / 2, w, h);
+          floor.shadowOffsetY = 0;
+          floor.fillStyle = "#ffdfae";
+          floor.fillRect(-w / 2, 2 - h / 2, w, h - 4);
+          floor.restore();
+          continue;
+        }
         if (inward) {
           walls.lineWidth = h;
           walls.lineTo(x - c * w / 2, y - s * w / 2);
@@ -113,6 +126,8 @@ export function office(world: World) {
       floor.restore();
       let seed = 21;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const shade = world.level === "twilight_tower" ? 0.54 : 0.43;
+
       for (const ctx of [floor, walls]) {
         ctx.save();
         ctx.globalCompositeOperation = "source-atop";
@@ -127,7 +142,7 @@ export function office(world: World) {
           ctx.lineTo(x + random() * 25, y + random() * 3);
           ctx.stroke();
         }
-        ctx.globalAlpha = ctx === floor ? 0.43 : 0.11;
+        ctx.globalAlpha = ctx === floor ? shade : 0.11;
         ctx.fillStyle = "#0d1c49";
         ctx.fillRect(0, 0, width, height);
         ctx.restore();

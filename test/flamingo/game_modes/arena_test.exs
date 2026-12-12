@@ -71,7 +71,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "glass blocks movement but not vision or damage, and panes past the target survive" do
-    state = game({10, 3}, {18, 3})
+    state = game({10, 3}, {14, 3})
     %{a: a, b: b} = state.players
     assert Rules.sees?(a, b, state.level.walls)
     refute Rules.clear?(a, b, state.level.walls, :movement)
@@ -81,11 +81,11 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{material: "glass", x: 375.0, y: 105.0} = Enum.at(Level.pieces(), id)
     assert Rules.clear?(a, b, state.level.walls, :movement)
     assert state.players.b.health == 66
-    refute Rules.clear?(b, %{x: 800, y: 105}, state.level.walls, :movement)
+    refute Rules.clear?(%{x: 665, y: 105}, %{x: 760, y: 105}, state.level.walls, :movement)
   end
 
   test "wood splinters on the first shot and opens on the second until the round resets" do
-    state = game({8, 7}, {16, 7})
+    state = game({10, 7}, {16, 7})
     %{a: a, b: b} = state.players
     refute Rules.sees?(a, b, state.level.walls)
     state = fire(state)
@@ -101,8 +101,42 @@ defmodule Flamingo.GameModes.ArenaTest do
     refute Rules.sees?(a, b, reset.level.walls)
   end
 
-  test "a desk absorbs three hits before the next shot can reach the player behind it" do
-    state = game({5, 6}, {11, 6}) |> fire()
+  test "both washrooms have accessible cubicles with solid fixtures and private sightlines" do
+    walls = Level.fresh().walls
+
+    for {aisle, direction} <- [{947, -1}, {1648, 1}], x <- [645, 735, 825, 915] do
+      inside = %{x: x, y: aisle + direction * 56}
+      fixture = %{x: x, y: aisle + direction * 101}
+
+      for step <- 0..7 do
+        point = %{x: x, y: aisle + direction * step * 8}
+        assert Rules.settle(point, walls) == point
+      end
+
+      refute Rules.clear?(inside, fixture, walls, :movement)
+      refute Rules.sees?(inside, %{inside | x: x + 180}, walls)
+    end
+  end
+
+  test "the café counter blocks movement on three sides but leaves the barista in sight" do
+    walls = Level.fresh().walls
+    inside = %{x: 1640, y: 1275}
+
+    for outside <- [%{x: 1500, y: 1275}, %{x: 1640, y: 1110}, %{x: 1640, y: 1440}] do
+      assert Rules.sees?(inside, outside, walls)
+      refute Rules.clear?(inside, outside, walls, :movement)
+    end
+
+    assert Rules.clear?(inside, %{x: 1830, y: 1275}, walls, :movement)
+  end
+
+  test "players see over a desk while it still absorbs three hits" do
+    state = game({5, 6}, {11, 6})
+    %{a: a, b: b} = state.players
+    assert Rules.sees?(a, b, state.level.walls)
+    refute Rules.clear?(a, b, state.level.walls, :movement)
+
+    state = fire(state)
     assert %{broken: [], shots: [%{hit: nil, x2: 225.0}]} = Arena.frame(state)
     state = fire(state)
     assert %{broken: [], shots: [%{hit: nil}]} = Arena.frame(state)
@@ -117,23 +151,28 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     for {material, hits} <- [
           {"chair", 1},
+          {"beanbag", 1},
+          {"pouf", 1},
+          {"bistro", 2},
           {"workstation", 3},
           {"sofa", 3},
+          {"banquette", 3},
           {"copier", 3},
+          {"basin", 2},
+          {"toilet", 2},
           {"espresso", 2},
           {"plant", 1}
         ] do
       {piece, id} = Enum.find(level.walls, fn {p, _} -> p.material == material end)
-      from = %{x: piece.x - piece.c * piece.w, y: piece.y - piece.s * piece.w}
       damaged = Level.damage(level, List.duplicate({id, 90}, hits - 1))
-      refute Rules.clear?(from, piece, damaged.walls, :movement)
+      refute Rules.clear?(piece, piece, damaged.walls, :movement)
       assert %{broken: [[^id, -35]], walls: walls} = Level.damage(damaged, [{id, -35}, {id, 80}])
-      assert Rules.clear?(from, piece, walls, :movement)
+      assert Rules.clear?(piece, piece, walls, :movement)
     end
   end
 
   test "the perimeter stays solid" do
-    assert %{broken: [], shots: [%{x2: 1770.0}]} =
-             game({57, 6}, {52, 6}) |> fire() |> Arena.frame()
+    assert %{broken: [], shots: [%{x2: 2070.0}]} =
+             game({67, 39}, {64, 39}) |> fire() |> Arena.frame()
   end
 end

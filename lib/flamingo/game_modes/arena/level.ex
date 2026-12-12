@@ -1,11 +1,12 @@
 defmodule Flamingo.GameModes.Arena.Level do
   alias Flamingo.GameModes.Arena.Geometry
 
-  @file "priv/arena/levels/gearset_office.json"
+  @id "twilight_tower"
+  @path "priv/arena/levels/#{@id}.json"
   @catalog "priv/static/images/arena/catalog.json"
-  @external_resource @file
+  @external_resource @path
   @external_resource @catalog
-  @map @file |> File.read!() |> Jason.decode!()
+  @map @path |> File.read!() |> Jason.decode!()
   @props (@catalog |> File.read!() |> Jason.decode!())["props"]
   @pieces Geometry.pieces(@map, @props)
   @walls Enum.with_index(@pieces)
@@ -14,6 +15,7 @@ defmodule Flamingo.GameModes.Arena.Level do
   @width Enum.max(Enum.map(@map["bounds"], &hd/1)) + 15
   @height Enum.max(Enum.map(@map["bounds"], &List.last/1)) + 15
 
+  def id, do: @id
   def width, do: @width
   def height, do: @height
   def pieces, do: @pieces

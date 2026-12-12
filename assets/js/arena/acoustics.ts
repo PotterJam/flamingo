@@ -6,21 +6,35 @@ const PAN = 0.6;
 
 const timber = { strike: ["chip"], break: ["wood"] } as const;
 const computerDesk = { strike: ["chip"], break: ["wood", "snap"] } as const;
+const upholstery = { strike: ["soft"], break: ["tear"] } as const;
+const porcelain = { strike: ["knock"], break: ["porcelain"] } as const;
+const crockery = { strike: ["chip"], break: ["wood", "dishes"] } as const;
+const paperGoods = { strike: ["chip"], break: ["wood", "paper"] } as const;
 
 type Cue = keyof typeof cues;
 type Profile = Partial<Record<"strike" | "break", readonly Cue[]>>;
 
 const profiles: Record<Piece["material"], Profile> = {
   glass: { break: ["glass"] }, wood: timber, concrete: {},
-  desk: timber, studio: computerDesk, hotdesk: timber, workstation: computerDesk,
+  basin: porcelain, toilet: porcelain,
+  "coffee-table": crockery, "lunch-table": crockery,
+  "coffee-station": paperGoods, bookcase: paperGoods, "drafting-table": paperGoods,
+  "chess-table": { strike: ["chip"], break: ["wood", "clack"] },
+  "conference-hub": computerDesk, studio: computerDesk, hotdesk: timber, workstation: computerDesk,
+  desk: computerDesk,
   copier: { strike: ["plastic"], break: ["snap", "rattle", "paper"] },
   espresso: { strike: ["tap"], break: ["metal", "rattle"] },
   chair: { break: ["snap", "rattle"] },
-  sofa: { strike: ["soft"], break: ["tear"] },
+  "terrace-seat": upholstery,
+  sofa: upholstery, banquette: upholstery, beanbag: upholstery, pouf: upholstery, bistro: computerDesk,
   plant: { break: ["pot"] },
 };
 
 export const cues = {
+  knock: { gain: 0.38, range: 240 },
+  porcelain: { gain: 0.54, range: 310 },
+  dishes: { gain: 0.32, range: 230 },
+  clack: { gain: 0.3, range: 210 },
   glass: { gain: 0.5, range: 360 },
   pot: { gain: 0.44, range: 270 },
   chip: { gain: 0.32, range: 240 },
@@ -54,6 +68,7 @@ export const spatial = (world: Pick<World, "pieces">, listener: Position, source
   for (const piece of world.pieces) {
     const barrier = barriers[piece.material];
     if (!barrier || piece === source || barrier.gain >= transmission) continue;
+    if (piece.material !== "glass" && piece.blocks_view === false) continue;
     if (distance(listener, dx, dy, piece) >= 1) continue;
     transmission = barrier.gain;
     cutoff = barrier.cutoff;

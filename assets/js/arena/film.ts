@@ -1,5 +1,7 @@
 import type { Position } from "./rules";
 
+export const fogColour = [33, 32, 54];
+
 export function createFilm(width: number, height: number) {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
@@ -54,13 +56,17 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
    vec2 variance=f*f+(1.-f)*(1.-f);
    return mix(a,b,f.y)*inversesqrt(variance.x*variance.y);
  }
- void main(){vec3 col=texture(scene,uv).rgb;
+ vec3 sampleScene(vec2 pos){
+   vec4 pixel=texture(scene,pos);
+   return mix(vec3(${fogColour.join(",")})/255.,pixel.rgb,pixel.a);
+ }
+ void main(){vec3 col=sampleScene(uv);
  vec2 px=1./vec2(textureSize(scene,0));vec2 d=uv-.5;vec2 off=px*(.35+controls.z*1.65);
- vec3 blurred=(texture(scene,uv+off).rgb+texture(scene,uv-off).rgb+texture(scene,uv+vec2(off.x,-off.y)).rgb+texture(scene,uv+vec2(-off.x,off.y)).rgb)*.25;
+ vec3 blurred=(sampleScene(uv+off)+sampleScene(uv-off)+sampleScene(uv+vec2(off.x,-off.y))+sampleScene(uv+vec2(-off.x,off.y)))*.25;
  col=mix(col,blurred,controls.z*.93);vec2 drift=px*d*.72;
- col.r+=(texture(scene,uv+drift).r-texture(scene,uv).r)*.8;col.b+=(texture(scene,uv-drift).b-texture(scene,uv).b)*.8;
+ col.r+=(sampleScene(uv+drift).r-sampleScene(uv).r)*.8;col.b+=(sampleScene(uv-drift).b-sampleScene(uv).b)*.8;
  vec2 lightUV=(camera+uv/px)/(2.*vec2(textureSize(lights,0)));
- vec3 m=texture(lights,lightUV).rgb;
+ vec3 m=texture(lights,lightUV).rgb*texture(scene,uv).a;
  bool cold=m.b>m.r;
  vec3 tint=cold?vec3(.17,.67,1.):vec3(1.,.56,.17);
  vec3 fringe=cold?vec3(.055,.45,1.):vec3(1.,.17,.055);
@@ -105,5 +111,6 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     gl.uniform1ui(tick, reducedMotion.matches ? 0 : Math.floor(time * 24));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     c.drawImage(canvas, 0, 0);
+    return true;
   };
 }
