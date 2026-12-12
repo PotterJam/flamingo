@@ -66,6 +66,7 @@ test("authored lights replace automatic fixtures and follow the decal angle", ()
 test("only moon-facing perimeter windows project parallel light", () => {
   const wall = { w: 300, h: 30, c: -1, s: 0, material: "concrete" as const, hits: null };
   const lighting = createLamps({
+    level: "twilight_tower",
     floors: [],
     pieces: [
       { ...wall, x: 150, y: 15, inward: -1 },
@@ -86,6 +87,38 @@ test("only moon-facing perimeter windows project parallel light", () => {
   expect(lighting.at(150, 310).strength).toBe(0);
 });
 
+test("a display lights only the space in front of the screen", () => {
+  const lighting = createLamps({
+    level: "twilight_tower",
+    floors: [],
+    pieces: [],
+    decals: [{ sprite: "display", at: [100, 100], angle: 90, size: [108, 14] }],
+  });
+
+  expect(lighting.at(80, 100).x).toBeCloseTo(1);
+  expect(lighting.at(120, 100).strength).toBe(0);
+});
+
+test("ceiling shadows shorten to zero directly under the light", () => {
+  const lighting = createLamps({
+    level: "twilight_tower",
+    floors: [],
+    pieces: [],
+    decals: [
+      { sprite: "globe", at: [100, 100], angle: 0, size: [18, 18] },
+      { sprite: "linear", at: [400, 100], angle: 90, size: [112, 7] },
+    ],
+  });
+
+  for (const x of [100, 400]) {
+    expect(lighting.at(x, 100)).toMatchObject({ x: 0, y: 0 });
+    const near = lighting.at(x - 12, 100).x;
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(lighting.at(x - 48, 100).x);
+    expect(lighting.at(x + 12, 100).x).toBeCloseTo(-near);
+  }
+});
+
 test("globe spill surrounds its source but stops at a partition", () => {
   const lighting = createLamps({
     floors: [],
@@ -97,6 +130,24 @@ test("globe spill surrounds its source but stops at a partition", () => {
   expect(lighting.at(100, 160).strength).toBe(0);
   lighting.update(new Map([[0, 0]]));
   expect(lighting.at(100, 160).strength).toEqual(lighting.at(40, 100).strength);
+});
+
+test("editor props light the grotto without explicit colours and respect overrides", () => {
+  const lighting = createLamps({
+    level: "santas_grotto",
+    floors: [], pieces: [],
+    decals: [
+      { sprite: "hearth", at: [10, 20], angle: 0, size: [80, 32] },
+      { sprite: "dresser", at: [100, 40], angle: 90, size: [96, 36] },
+      { sprite: "garland", at: [300, 40], angle: 0, size: [100, 24] },
+      { sprite: "striplight", at: [400, 40], angle: 0, size: [100, 7] },
+      { sprite: "linear", at: [500, 40], angle: 0, size: [112, 7] },
+      { sprite: "linear", at: [750, 40], angle: 0, size: [112, 7], light: "warm" },
+    ],
+  });
+
+  expect(lighting.lamps.map(lamp => lamp.light)).toEqual(["warm", "warm", "warm", "cold", "cold", "warm"]);
+  expect(lighting.lamps[1]).toMatchObject({ x: 112, y: 72 });
 });
 
 test("linear pendants follow the table axis and stop at walls", () => {

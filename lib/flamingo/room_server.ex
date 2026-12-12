@@ -134,7 +134,7 @@ defmodule Flamingo.RoomServer do
     case Members.resolve(state.members, token) do
       {:ok, id} ->
         Process.monitor(pid)
-        {:reply, {:ok, id}, put_in(state.channels[pid], id)}
+        {:reply, {:ok, snapshot_for(state, id)}, put_in(state.channels[pid], id)}
 
       _ ->
         {:reply, {:error, :not_found}, state}

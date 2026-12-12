@@ -10,6 +10,7 @@ const upholstery = { strike: ["soft"], break: ["tear"] } as const;
 const porcelain = { strike: ["knock"], break: ["porcelain"] } as const;
 const crockery = { strike: ["chip"], break: ["wood", "dishes"] } as const;
 const paperGoods = { strike: ["chip"], break: ["wood", "paper"] } as const;
+const machinery = { strike: ["tap"], break: ["metal", "rattle"] } as const;
 
 type Cue = keyof typeof cues;
 type Profile = Partial<Record<"strike" | "break", readonly Cue[]>>;
@@ -23,7 +24,20 @@ const profiles: Record<Piece["material"], Profile> = {
   "conference-hub": computerDesk, studio: computerDesk, hotdesk: timber, workstation: computerDesk,
   desk: computerDesk,
   copier: { strike: ["plastic"], break: ["snap", "rattle", "paper"] },
-  espresso: { strike: ["tap"], break: ["metal", "rattle"] },
+  espresso: machinery, conveyor: machinery, wrapper: machinery, press: machinery,
+  cars: machinery, bears: machinery, planes: machinery, toolbox: machinery,
+  plans: paperGoods,
+  wrapping: { strike: ["tap"], break: ["tear", "wood"] },
+  rack: { strike: ["tap"], break: ["metal", "paper"] },
+  tack: { strike: ["chip"], break: ["snap", "rattle"] },
+  hay: { strike: ["soft"], break: ["tear", "paper"] },
+  baking: crockery,
+  fir: { strike: ["soft"], break: ["snap", "glass"] },
+  gifts: { strike: ["soft"], break: ["tear", "paper"] },
+  bed: { strike: ["soft"], break: ["wood", "tear"] },
+  feast: crockery,
+  toys: { strike: ["chip"], break: ["wood", "rattle"] },
+  sleigh: { strike: ["tap"], break: ["wood", "metal"] },
   chair: { break: ["snap", "rattle"] },
   "terrace-seat": upholstery,
   sofa: upholstery, banquette: upholstery, beanbag: upholstery, pouf: upholstery, bistro: computerDesk,

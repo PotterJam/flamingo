@@ -11,6 +11,7 @@ defmodule FlamingoWeb.ArenaController do
 
     :ok =
       Rooms.start_game(room_id, Arena.id(), Arena.engine(), %{
+        map: params["map"],
         bots: if(params["bots"] == "0", do: 0, else: 1),
         fog: params["fog"] != "off",
         bots_fire: params["fire"] == "on"

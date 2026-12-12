@@ -1,6 +1,6 @@
 ---
 name: designing-arena-levels
-description: "Guides art direction for Flamingo Arena maps and props. Use when designing or reviewing levels, furnishing rooms, painting sprites, lighting a space, or making a map feel less repetitive or more believable. Skip HUD, character art and engine-only work."
+description: "Guides art direction for Flamingo Arena maps, props and lighting. Use when designing or reviewing levels, furnishing rooms, painting sprites, tuning light and shadows, or making a map feel less repetitive or more believable. Skip HUD, character art and engine-only work."
 ---
 
 # Designing Arena levels
@@ -38,11 +38,19 @@ Check the silhouette beside a player at normal zoom. Rotate the prop a quarter t
 
 ## Give the building a palette and a time of day
 
-Choose wall colours for this map. White plaster might suit an office and drain the warmth from a grotto. Carry a couple of accent colours through upholstery, runners and rugs. Use a rug to gather a seating group or a runner to lead down a corridor. Distinguish zones through materials and light: warm timber and soft fabric in living quarters, cool metal and hard task lighting in a workshop.
+Choose wall colours for this map. White plaster might suit an office and drain the warmth from a grotto. Carry a couple of accent colours through upholstery, runners and rugs. Use a rug to gather a seating group or a runner to lead down a corridor. Check long runs of glass and painted wall for repeating highlights or seams that reveal the tiles.
 
-Trace every pool or shaft back to a visible source. Follow moonlight through an exterior window, then through any interior glazing. Stop it at an opaque wall. A sealed room needs its own fixtures. A freestanding lamp spills around itself, a sconce lights away from its wall, and a screen casts a short wash in front. Turn the fixture and check the light turns with it.
+## Light the activity in each room
 
-Leave quiet, darker areas between sources. Try lowering the ambient floor light before increasing lamp brightness. Keep players easy to pick out in the darkest passage and across the brightest shaft. Check long runs of glass and painted wall for repeating highlights or seams that reveal the tiles.
+Pick the first thing the eye should find on either side of a doorway. Vary the size, colour and spacing of the pools to tell those rooms apart. In the grotto, small amber pools gather around the hearth and dinner table. Broad blue overheads run along the warehouse aisles. The workshop mixes cool assembly lines with warm task lights at the benches. Choose a fresh balance for each setting.
+
+**The roof is invisible. Keep the light from ceiling fixtures, but never draw the fixtures in play.** This includes pendants over desks and tables. Keep their placement in the editor. A lamp standing on a desk is visible. Start its glow at the bulb, even when the desk rotates.
+
+Trace each pool back to its source. A freestanding lamp spills all around, a sconce lights away from its wall, and a screen casts a short wash in front. Leave some screens off. Follow moonlight from exterior windows in one direction through interior glass. Stop light at opaque walls and give sealed rooms their own sources.
+
+Lower the ambient light until the pools read separately. Give the shadows colour and leave quieter stretches between sources. Soften abrupt cone edges without blurring the painted props or leaking through walls. Save distinct shafts for directional light such as moonlight. If a bright source loses its painted detail, ease the glow at its centre before dimming the room.
+
+Compare the same views before and after at gameplay zoom. Walk a character from the darkest passage through the brightest pool. Check the silhouette, the direction of the cast shadow and the detail on the lit surface. Tune the map's sources first. If the renderer changes, check another map from the same camera for unintended changes.
 
 ## Play the room
 

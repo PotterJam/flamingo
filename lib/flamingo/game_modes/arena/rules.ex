@@ -11,17 +11,17 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @pistol %{magazine: 8, cooldown: 4, reload: 36, damage: 34, knockback: 10}
 
   def tick_rate, do: @tick_rate
-  def width, do: Level.width()
-  def height, do: Level.height()
   def radius, do: @radius
   def pistol, do: @pistol
   def max_health, do: @max_health
 
-  def world,
-    do: %{
-      level: Level.id(),
-      width: width(),
-      height: height(),
+  def world(map) do
+    layout = Level.layout(map)
+
+    %{
+      level: map,
+      width: layout.width,
+      height: layout.height,
       view: @view,
       radius: @radius,
       speed: @speed,
@@ -29,10 +29,11 @@ defmodule Flamingo.GameModes.Arena.Rules do
       pistol: @pistol,
       max_health: @max_health,
       vision: @vision,
-      floors: Level.floors(),
-      decals: Level.decals(),
-      pieces: Level.pieces()
+      floors: layout.floors,
+      decals: layout.decals,
+      pieces: layout.pieces
     }
+  end
 
   def move(player, {0, 0}, _walls), do: player
 

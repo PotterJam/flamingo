@@ -6,8 +6,11 @@ defmodule FlamingoWeb.ArenaChannel do
 
   def join("arena:" <> room_id, %{"token" => token}, socket) do
     case Rooms.open_channel(room_id, token) do
-      {:ok, id} -> {:ok, Map.put(Rules.world(), :you, id), assign(socket, :room_id, room_id)}
-      {:error, reason} -> {:error, %{reason: reason}}
+      {:ok, %{game_mode: :arena, viewer_id: id, map: map}} ->
+        {:ok, Map.put(Rules.world(map), :you, id), assign(socket, :room_id, room_id)}
+
+      _ ->
+        {:error, %{reason: :not_found}}
     end
   end
 

@@ -1248,13 +1248,27 @@ defmodule Flamingo.RoomServerTest do
     assert Map.fetch!(successor_snapshot.players, successor).score == score
   end
 
+  test "an oversized lobby can retry Arena after a player leaves", %{room_id: room_id} do
+    tokens =
+      for n <- 1..9 do
+        {:ok, token, _} = join_connected(room_id, "Player #{n}")
+        token
+      end
+
+    settings = %{game_mode: :arena, map: "santas_grotto"}
+    assert {:error, {:arena_capacity, 8}} = start_game_as(room_id, hd(tokens), settings)
+    :ok = leave_as(room_id, List.last(tokens))
+    assert :ok = start_game_as(room_id, hd(tokens), settings)
+    assert {:error, :arena_full} = Rooms.join(room_id, "Late")
+  end
+
   test "an arena channel's input moves its player in the frames that follow", %{
     room_id: room_id
   } do
     {:ok, token, _} = join_connected(room_id, "Sam", %{"head" => 9})
-    :ok = start_game_as(room_id, token, %{game_mode: :arena})
+    :ok = start_game_as(room_id, token, %{game_mode: :arena, map: "santas_grotto"})
 
-    {:ok, _id} = Rooms.open_channel(room_id, token)
+    {:ok, %{map: "santas_grotto"}} = Rooms.open_channel(room_id, token)
     assert_receive {:frame, %{players: [%{x: start, animal: "axolotl"}]}}
 
     for seq <- 1..3,

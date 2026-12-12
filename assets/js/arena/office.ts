@@ -1,8 +1,18 @@
 import type { World } from "./protocol";
 import { createLamps } from "./lamps";
 
+export const walnut = "#49333a";
+
 export const layer = (width: number, height: number) =>
   Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+
+export const soften = (ctx: CanvasRenderingContext2D, radius: number) => {
+  ctx.save();
+  ctx.globalCompositeOperation = "copy";
+  ctx.filter = `blur(${radius}px)`;
+  ctx.drawImage(ctx.canvas, 0, 0);
+  ctx.restore();
+};
 
 export const load = (name: string) => {
   const image = new Image();
@@ -14,6 +24,7 @@ export type Lighting = ReturnType<typeof office>["lighting"];
 
 export function office(world: World) {
   const { width, height, pieces } = world;
+  const grotto = world.level === "santas_grotto";
   const floor = layer(width, height),
     walls = layer(width, height),
     spill = layer(width, height);
@@ -25,6 +36,7 @@ export function office(world: World) {
   const relight = () => {
     revision++;
     paint(spill);
+    soften(spill, 5);
     spill.save();
     spill.globalCompositeOperation = "source-atop";
     spill.fillRect(0, 0, width, height);
@@ -33,17 +45,17 @@ export function office(world: World) {
     lit.save();
     lit.drawImage(floor.canvas, 0, 0);
     lit.globalCompositeOperation = "screen";
-    lit.globalAlpha = 0.69;
+    lit.globalAlpha = 0.88;
     lit.drawImage(spill.canvas, 0, 0);
     lit.globalCompositeOperation = "soft-light";
-    lit.globalAlpha = 0.25;
+    lit.globalAlpha = grotto ? 0.1 : 0.09;
     lit.fillStyle = "#ff8936";
     lit.fillRect(0, 0, width, height);
     lit.restore();
 
     spill.save();
     spill.globalCompositeOperation = "destination-in";
-    spill.globalAlpha = 0.42;
+    spill.globalAlpha = grotto ? 0.34 : 0.33;
     spill.fillStyle = "black";
     spill.fillRect(0, 0, width, height);
     spill.restore();
@@ -51,10 +63,11 @@ export function office(world: World) {
 
   floor.fillStyle = "#16172c";
   floor.fillRect(0, 0, width, height);
-  walls.fillStyle = "#f2eee6";
+  walls.fillStyle = grotto ? walnut : "#f2eee6";
+  const decals = world.decals.filter(({ sprite }) => sprite !== "linear" && sprite !== "globe");
   const names = new Set([
     ...world.floors.map(({ texture }) => `floor-${texture}`),
-    ...world.decals.map(({ sprite }) => sprite),
+    ...decals.map(({ sprite }) => sprite),
   ]);
   let stopped = false;
   const ready = Promise.all(Array.from(names, async name => [name, await load(name)] as const))
@@ -78,10 +91,16 @@ export function office(world: World) {
         ctx.drawImage(images[sprite], -width / 2, -h / 2, width, h);
         ctx.restore();
       }
-      const facade = world.decals.filter(({ sprite }) =>
-        ["bay-window", "elevators"].includes(sprite),
+      const facade = decals.filter(({ sprite }) =>
+        ["bay-window", "elevators", "threshold", "shutter"].includes(sprite),
       );
-      for (const decal of world.decals) if (!facade.includes(decal)) drawDecal(floor, decal);
+      const fittings = decals.filter(({ sprite }) =>
+        (!grotto && sprite === "sconce") ||
+        ["hearth", "range", "dresser", "spares", "pantry", "mudroom", "striplight", "garland", "pipes"].includes(sprite),
+      );
+      for (const decal of decals) {
+        if (!facade.includes(decal) && !fittings.includes(decal)) drawDecal(floor, decal);
+      }
       walls.beginPath();
       for (const { material, x, y, c, s, w, h, inward, blocks_view } of pieces) {
         if (material !== "concrete") continue;
@@ -114,7 +133,7 @@ export function office(world: World) {
 
       walls.save();
       walls.globalCompositeOperation = "destination-over";
-      walls.shadowColor = "#63617b";
+      walls.shadowColor = grotto ? "#181625" : "#63617b";
       walls.shadowOffsetY = 4;
       walls.drawImage(walls.canvas, 0, 0);
       walls.restore();
@@ -126,7 +145,7 @@ export function office(world: World) {
       floor.restore();
       let seed = 21;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      const shade = world.level === "twilight_tower" ? 0.54 : 0.43;
+      const shade = grotto ? 0.62 : 0.68;
 
       for (const ctx of [floor, walls]) {
         ctx.save();
@@ -147,6 +166,7 @@ export function office(world: World) {
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
       }
+      for (const decal of fittings) drawDecal(floor, decal);
       for (const decal of facade) drawDecal(walls, decal);
 
       const glow = layer(width / 2, height / 2);
@@ -188,7 +208,7 @@ export function office(world: World) {
       for (let i = 0; i < 1280; i++) {
         const x = random() * 512, y = random() * 512;
         brush.strokeStyle = random() > 0.5 ? "#603955" : "#fff2be";
-        brush.globalAlpha = 0.04 + random() * 0.18;
+        brush.globalAlpha = 0.04 + random() * 0.09;
         brush.lineWidth = random() ** 2 * 18 + 1;
         brush.beginPath();
         brush.moveTo(x, y);

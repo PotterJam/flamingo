@@ -37,14 +37,21 @@ export function draw(map, tool, selection, options) {
   const wall = selected === 'walls' && map.walls[index];
   const floor = selected === 'floors' && map.floors[index];
   const outline = map.bounds.join(' ');
+  const props = [], pendants = [];
+  map.decals.forEach((p, i) => {
+    const layer = p.sprite === 'globe' || p.sprite === 'linear' ? pendants : props;
+    layer.push(prop(p, i, selected === 'decals' && i === index, art));
+  });
+
   return `<polygon points="${outline}" fill="white"/>
     <g pointer-events="${tool === 'select' ? 'auto' : 'none'}">
       ${map.floors.map((f,i) => `<polygon data-layer="floors" data-index="${i}" points="${f.points.join(' ')}" fill="${art ? `url(#paint-${f.texture}) #d6dfe7` : '#d6dfe7'}" stroke="${floor === f ? blue : '#8898aa'}" stroke-width="${floor === f ? 3*unit : 1}"/>`).join('')}
     </g>
     <polygon pointer-events="none" points="${outline}" fill="${grid ? 'url(#grid)' : 'none'}" stroke="#222d3b" stroke-width="10"/>
     <g pointer-events="${tool === 'select' ? 'auto' : 'none'}">
-      ${map.decals.map((p,i) => prop(p,i,selected === 'decals' && i === index, art)).join('')}
+      ${props.join('')}
       ${map.walls.map((w, i) => segment(w, i, w === wall, options)).join('')}
+      ${pendants.join('')}
       ${map.markers.map(({kind, at}, i) => `<g data-index="${i}" data-layer="markers" transform="translate(${at})">
         <circle r="17" fill="${colours[kind]}" stroke="${selected === 'markers' && i === index ? blue : 'white'}" stroke-width="4"/>
         <text fill="white" text-anchor="middle" y="7" font-size="20" font-weight="bold">${kind[0].toUpperCase()}</text></g>`).join('')}

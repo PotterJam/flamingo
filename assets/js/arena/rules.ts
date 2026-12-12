@@ -41,11 +41,18 @@ export const distance = (from: Position, dx: number, dy: number, p: Piece) => {
   return enter <= Math.min(Math.max(a, b), Math.max(c, d)) ? enter : FAR;
 };
 
-export const sight = (from: Position, dx: number, dy: number, world: Pick<World, "pieces">) => {
+export const sight = (from: Position, dx: number, dy: number, world: Pick<World, "pieces">, exposed?: Set<Piece>) => {
   let nearest = FAR;
+  let hit: Piece | undefined;
   for (const p of world.pieces) {
-    if (p.material !== "glass") nearest = Math.min(nearest, distance(from, dx, dy, p));
+    if (p.material === "glass") continue;
+    const reach = distance(from, dx, dy, p);
+    if (reach < nearest) {
+      nearest = reach;
+      hit = p;
+    }
   }
+  if (hit?.sprite) exposed?.add(hit);
   return nearest;
 };
 

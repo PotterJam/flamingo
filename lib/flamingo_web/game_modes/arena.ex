@@ -1,6 +1,8 @@
 defmodule FlamingoWeb.GameModes.Arena do
   use FlamingoWeb.GameMode
 
+  alias Flamingo.GameModes.Arena.Level
+
   def id, do: :arena
   def title, do: "Arena"
   def description, do: "Top-down realtime shootout"
@@ -26,6 +28,13 @@ defmodule FlamingoWeb.GameModes.Arena do
   def settings(assigns) do
     ~H"""
     <div class="mb-4 space-y-1">
+      <.input
+        field={@form[:map]}
+        type="select"
+        label="Map"
+        options={Level.options()}
+        id="arena-level-select"
+      />
       <.input
         field={@form[:bots]}
         type="select"
@@ -59,6 +68,12 @@ defmodule FlamingoWeb.GameModes.Arena do
         _ -> 0
       end
 
-    {:ok, %{bots: bots, fog: params["fog"] != "false", bots_fire: params["bots_fire"] == "true"}}
+    {:ok,
+     %{
+       map: params["map"],
+       bots: bots,
+       fog: params["fog"] != "false",
+       bots_fire: params["bots_fire"] == "true"
+     }}
   end
 end

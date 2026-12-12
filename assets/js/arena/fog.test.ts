@@ -57,6 +57,17 @@ test("low furniture leaves both the visible floor and opponents unobstructed", (
   expect(view.polygons).toEqual(createFog({ ...world, pieces: [wall] }).view(at, []).polygons);
 });
 
+test("the near rack is visible but hides the rack and player behind it", () => {
+  const rack = { ...world.pieces[0], material: "rack" as const, sprite: "rack", hits: 2 };
+  const fog = createFog({ ...world, pieces: [rack, { ...rack, x: 240 }] });
+  const view = fog.view({ x: 60, y: 135 }, [cat]);
+
+  expect(view.visible).toEqual([]);
+  expect(view.polygons.slice(world.vision.eyes)).toEqual([[
+    { x: 120, y: 90 }, { x: 120, y: 180 }, { x: 180, y: 180 }, { x: 180, y: 90 },
+  ]]);
+});
+
 test("nearby opponents are sensed through cover up to and including the sense radius", () => {
   const fog = createFog(world);
   const nearby = { ...cat, x: 195 };

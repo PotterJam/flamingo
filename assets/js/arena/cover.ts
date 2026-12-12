@@ -1,4 +1,4 @@
-import { layer, load, type Lighting } from "./office";
+import { layer, load, soften, walnut, type Lighting } from "./office";
 import { createDebris } from "./debris";
 import type { World } from "./protocol";
 
@@ -7,15 +7,16 @@ export const createCover = (world: World, lighting: Lighting) => {
   const furniture = layer(width, height);
   const partitions = layer(width, height);
   const casts = layer(width, height);
+  const shadows = world.level === "twilight_tower" ? layer(width, height) : casts;
   const debris = createDebris(world, lighting);
   let damage: Record<number, number> = {};
   let broken = new Map<number, number>();
   let textures: Record<string, HTMLImageElement> = {};
 
-  const paint = () => {
+  const paint = (recast = true) => {
     furniture.clearRect(0, 0, width, height);
     partitions.clearRect(0, 0, width, height);
-    casts.clearRect(0, 0, width, height);
+    if (recast) shadows.clearRect(0, 0, width, height);
 
     pieces.forEach((piece, id) => {
       const { x, y, w: wide, h: high, c, s, material, hits } = piece;
@@ -36,8 +37,17 @@ export const createCover = (world: World, lighting: Lighting) => {
         cover.fillStyle = pane;
         cover.fillRect(-0.5, 0, wide + 1, high);
       } else if (material === "wood") {
-        cover.fillStyle = "#dad7d5";
+        const timber = world.level === "santas_grotto";
+        cover.fillStyle = timber ? walnut : "#dad7d5";
         cover.fillRect(-0.5, 0, wide + 1, high);
+        if (timber) {
+          cover.fillStyle = "#694645";
+          cover.fillRect(0, 2, wide - 1, high - 4);
+          cover.fillStyle = "#986756";
+          cover.fillRect(1, 2, wide - 2, 1);
+          cover.fillStyle = "#503238";
+          cover.fillRect(3, high * 0.6, wide * 0.65, 1);
+        }
         if (damage[id] && image) {
           const half = image.width / 2;
           cover.drawImage(image, (id % 2) * half, 0, half, image.height, 0, 0, wide, high);
@@ -45,15 +55,16 @@ export const createCover = (world: World, lighting: Lighting) => {
       } else if (image && hits) {
         const frame = image.height / hits;
         const top = (damage[id] ?? 0) * frame;
-        const light = lighting.at(x, y);
-        const reach = 3 + 13 * light.strength;
-
-        casts.save();
-        for (const d of [reach / 2, reach]) {
-          casts.setTransform(c, s, -s, c, x - light.x * d, y - light.y * d);
-          casts.drawImage(image, 0, top, image.width, frame, -wide / 2, -high / 2, wide, high);
+        if (recast) {
+          const light = lighting.at(x, y);
+          const reach = 3 + 13 * light.strength;
+          shadows.save();
+          for (const d of [reach / 2, reach]) {
+            shadows.setTransform(c, s, -s, c, x - light.x * d, y - light.y * d);
+            shadows.drawImage(image, 0, top, image.width, frame, -wide / 2, -high / 2, wide, high);
+          }
+          shadows.restore();
         }
-        casts.restore();
 
         cover.drawImage(image, 0, top, image.width, frame, 0, 0, wide, high);
         cover.globalCompositeOperation = "source-atop";
@@ -63,11 +74,19 @@ export const createCover = (world: World, lighting: Lighting) => {
       cover.restore();
     });
 
-    casts.save();
-    casts.globalCompositeOperation = "source-in";
-    casts.fillStyle = "#100f35";
-    casts.fillRect(0, 0, width, height);
-    casts.restore();
+    if (recast) {
+      shadows.save();
+      shadows.globalCompositeOperation = "source-in";
+      shadows.fillStyle = "#100f35";
+      shadows.fillRect(0, 0, width, height);
+      shadows.restore();
+      if (shadows !== casts) soften(shadows, 3);
+    }
+    if (shadows !== casts) {
+      casts.globalCompositeOperation = "copy";
+      casts.drawImage(shadows.canvas, 0, 0);
+      casts.globalCompositeOperation = "source-over";
+    }
 
     pieces.forEach(({ x, y, c, s, w, h, material }, id) => {
       if (material !== "glass" || broken.has(id)) return;
@@ -109,16 +128,21 @@ export const createCover = (world: World, lighting: Lighting) => {
   });
 
   const update = (ids: Map<number, number>, hits: Record<number, number>, animate: boolean) => {
-    damage = hits;
     const restored = [...broken].some(([id, direction]) => ids.get(id) !== direction);
     if (restored) debris.clear();
     for (const [id, direction] of ids) {
       if (!broken.has(id)) debris.scatter(id, direction, animate);
       else if (restored) debris.scatter(id, direction, false);
     }
-    broken = ids;
+    const revision = lighting.revision;
     lighting.update(ids);
-    paint();
+    const recast = shadows === casts || revision !== lighting.revision || pieces.some(({ material }, id) =>
+      material !== "glass" && material !== "wood" && material !== "concrete" &&
+      (damage[id] !== hits[id] || broken.has(id) !== ids.has(id)),
+    );
+    damage = hits;
+    broken = ids;
+    paint(recast);
   };
 
   const draw = (ctx: CanvasRenderingContext2D) => {

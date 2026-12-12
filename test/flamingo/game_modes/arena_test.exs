@@ -4,20 +4,17 @@ defmodule Flamingo.GameModes.ArenaTest do
   alias Flamingo.GameModes.Arena
   alias Arena.{Bots, Level, Rules}
 
-  defp game(a, b) do
-    state =
-      Enum.reduce([:a, :b], Arena.new(), fn id, state ->
-        context = %{roster: %{players: %{id => %{avatar: %{"head" => 0}}}}}
+  defp start(settings) do
+    players =
+      for id <- [:b, :a], into: %{}, do: {id, %{name: to_string(id), avatar: %{"head" => 0}}}
 
-        {:ok, %{state: state}} =
-          Arena.admit_member(state, %{id: id, name: to_string(id)}, context)
-
-        state
-      end)
-
-    {:ok, %{state: state}} = Arena.start(state, %{}, %{})
-
+    context = %{roster: %{players: players, player_order: [:b, :a]}}
+    {:ok, %{state: state}} = Arena.start(Arena.new(), settings, context)
     state
+  end
+
+  defp game(a, b, settings \\ %{}) do
+    start(settings)
     |> update_in([:players, :a], &Map.merge(&1, Level.centre(a)))
     |> update_in([:players, :b], &Map.merge(&1, Level.centre(b)))
   end
@@ -125,20 +122,44 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "every player start has room for the full player radius" do
-    walls = Level.fresh().walls
-    assert [_ | _] = Level.spawns()
+    for {_, map} <- Level.options() do
+      %{walls: walls, layout: %{spawns: starts}} = Level.fresh(map)
+      assert [_ | _] = starts
 
-    for point <- Level.spawns() do
-      assert Rules.clear?(point, point, walls, :movement)
-      assert Rules.settle(point, walls) == point
+      for point <- starts do
+        assert Rules.clear?(point, point, walls, :movement)
+        assert Rules.settle(point, walls) == point
+      end
+    end
+  end
+
+  test "bots fill only vacant grotto starts and players spawn out of sight each round" do
+    state = start(%{map: "santas_grotto", bots: Arena.max_bots()})
+    {:continue, reset} = Arena.tick(%{state | phase: :round_over, resume_at: state.tick})
+    starts = Level.layout("santas_grotto").spawns
+
+    assert Map.take(state.players.b, [:x, :y]) == hd(starts)
+    assert Map.take(reset.players.b, [:x, :y]) == Enum.at(starts, 1)
+
+    candidate = %{id: :c, name: "c"}
+    context = %{roster: %{players: %{c: %{avatar: %{"head" => 1}}}}}
+    assert {:error, :arena_full} = Arena.admit_member(reset, candidate, context)
+    {:ok, %{state: vacancy}} = Arena.remove_member(reset, :a, %{}, %{})
+    {:ok, %{state: joined}} = Arena.admit_member(vacancy, candidate, context)
+    assert Map.take(joined.players.c, [:x, :y]) == Enum.at(starts, 2)
+
+    for round <- [state, reset] do
+      positions = for {_, player} <- round.players, do: Map.take(player, [:x, :y])
+      assert Enum.sort(positions) == Enum.sort(starts)
+      for a <- positions, b <- positions, a < b, do: refute(Rules.sees?(a, b, round.level.walls))
     end
   end
 
   test "hunters can navigate from every other start toward the first player" do
-    [target | starts] = Level.spawns()
-
-    for start <- starts do
-      state = game(Level.cell_of(target), Level.cell_of(start))
+    for {_, map} <- Level.options(),
+        [target | starts] = Level.layout(map).spawns,
+        start <- starts do
+      state = game(Level.cell_of(target), Level.cell_of(start), %{map: map})
       {%{b: [input]}, _} = Bots.inputs(%{state | bots: %{b: Bots.hunter()}})
       refute input.move == {0, 0}, "Hunter stranded at #{inspect(start)}"
     end
@@ -167,7 +188,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Rules.settle(%{x: 362, y: 105}, state.level.walls).x == 358
     state = fire(state)
     assert %{broken: [[id, 0]], shots: [%{hit: :b}]} = Arena.frame(state)
-    assert %{material: "glass", x: 375.0, y: 105.0} = Enum.at(Level.pieces(), id)
+    assert %{material: "glass", x: 375.0, y: 105.0} = Enum.at(state.level.layout.pieces, id)
     assert Rules.clear?(a, b, state.level.walls, :movement)
     assert state.players.b.health == 66
     refute Rules.clear?(%{x: 665, y: 105}, %{x: 760, y: 105}, state.level.walls, :movement)
@@ -231,7 +252,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{broken: [], shots: [%{hit: nil}]} = Arena.frame(state)
     state = fire(state)
     assert %{broken: [[id, 0]], shots: [%{hit: nil}]} = Arena.frame(state)
-    assert %{material: "desk"} = Enum.at(Level.pieces(), id)
+    assert %{material: "desk"} = Enum.at(state.level.layout.pieces, id)
     assert %{shots: [%{hit: :b}]} = state |> fire() |> Arena.frame()
   end
 

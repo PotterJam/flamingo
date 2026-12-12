@@ -104,7 +104,10 @@ for (const id of ['material', 'thickness', 'fixed', 'weapon', 'name', 'texture',
     if (id === 'name') map.name = $('name').value.trim() || map.name;
     else if (selection?.layer === 'walls') Object.assign(item(), wallOptions());
     else if (selection?.layer === 'floors') item().texture = $('texture').value;
-    else if (selection?.layer === 'decals') Object.assign(item(), {sprite: $('sprite').value, angle: +$('angle').value});
+    else if (selection?.layer === 'decals') {
+      if (id === 'sprite') delete item().light;
+      Object.assign(item(), {sprite: $('sprite').value, angle: +$('angle').value});
+    }
     else if (item()?.kind === 'weapon') item().weapon = $('weapon').value;
     record(before);
   };

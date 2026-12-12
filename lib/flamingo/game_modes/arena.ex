@@ -16,6 +16,7 @@ defmodule Flamingo.GameModes.Arena do
       winner: nil,
       resume_at: nil,
       players: %{},
+      player_order: [],
       bots: %{},
       inputs: %{},
       tick: 0,
@@ -26,37 +27,60 @@ defmodule Flamingo.GameModes.Arena do
 
   def history(_result), do: nil
 
+  def admit_member(%{phase: :lobby} = state, _member, _context), do: ok(state)
+
   def admit_member(state, %{id: id, name: name}, context) do
-    animal = Flamingo.Avatar.animal_label(context.roster.players[id].avatar["head"])
-    ok(add_player(state, id, name, animal))
+    case Spawns.vacant(state.level.layout, state.players) do
+      nil -> {:error, :arena_full}
+      point -> ok(add_player(state, id, name, animal(context, id), point))
+    end
   end
 
   def connection_changed(state, _id, _status, _context), do: ok(state)
 
-  def remove_member(state, id, _removed, _context),
-    do:
-      ok(%{state | players: Map.delete(state.players, id), inputs: Map.delete(state.inputs, id)})
+  def remove_member(state, id, _removed, _context) do
+    ok(%{
+      state
+      | players: Map.delete(state.players, id),
+        player_order: List.delete(state.player_order, id),
+        inputs: Map.delete(state.inputs, id)
+    })
+  end
 
-  def start(state, settings, _context) do
+  def start(state, settings, context) do
     bots = Map.get(settings, :bots, 0)
+    level = Level.fresh(Level.select(settings[:map]))
+    order = context.roster.player_order
+    vacancies = length(level.layout.spawns) - length(order)
 
-    if bots in 0..@max_bots do
-      hunters = for n <- 1..bots//1, do: {"bot-#{n}", Bots.hunter()}
+    cond do
+      bots not in 0..@max_bots ->
+        {:error, :invalid_bots}
 
-      state = %{
-        state
-        | bots: Map.new(hunters),
-          settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
-      }
+      vacancies < 0 ->
+        {:error, {:arena_capacity, length(level.layout.spawns)}}
 
-      state =
-        Enum.reduce(hunters, state, fn {"bot-" <> number = id, _}, state ->
-          add_player(state, id, "Bot " <> number, bot_animal(state))
-        end)
+      true ->
+        hunters = for n <- 1..min(bots, vacancies)//1, do: {"bot-#{n}", Bots.hunter()}
 
-      ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
-    else
-      {:error, :invalid_bots}
+        state = %{
+          state
+          | level: level,
+            bots: Map.new(hunters),
+            settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
+        }
+
+        state =
+          Enum.reduce(order, state, fn id, state ->
+            add_player(state, id, context.roster.players[id].name, animal(context, id))
+          end)
+
+        state =
+          Enum.reduce(hunters, state, fn {"bot-" <> number = id, _}, state ->
+            add_player(state, id, "Bot " <> number, bot_animal(state))
+          end)
+
+        ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
     end
   end
 
@@ -71,6 +95,7 @@ defmodule Flamingo.GameModes.Arena do
     do: %{
       phase: state.phase,
       viewer_id: viewer,
+      map: state.level.layout.id,
       host_id: roster.host_id,
       fog: state.settings.fog,
       result: result(state)
@@ -205,22 +230,24 @@ defmodule Flamingo.GameModes.Arena do
 
   defp advance(state), do: state
 
-  defp next_round(state) do
-    players =
-      state.players
-      |> Enum.with_index(state.round)
-      |> Map.new(fn {{id, player}, i} ->
-        {id, fresh(Spawns.at(i), player.seq, player.name, player.animal)}
-      end)
+  defp spawn_players(state) do
+    state.player_order
+    |> Enum.with_index(state.round)
+    |> Map.new(fn {id, i} ->
+      player = state.players[id]
+      {id, fresh(Spawns.at(state.level.layout, i), player.seq, player.name, player.animal)}
+    end)
+  end
 
+  defp next_round(state) do
     %{
       state
       | phase: :playing,
         round: state.round + 1,
         winner: nil,
         resume_at: nil,
-        players: players,
-        level: Level.fresh(),
+        players: spawn_players(state),
+        level: Level.fresh(state.level.layout.id),
         history: [],
         shots: []
     }
@@ -231,9 +258,17 @@ defmodule Flamingo.GameModes.Arena do
     Flamingo.Avatar.animal_label(rem(map_size(state.players), length(animals)))
   end
 
-  defp add_player(state, id, name, animal) do
-    point = Spawns.at(map_size(state.players))
-    %{state | players: Map.put(state.players, id, fresh(point, 0, name, animal))}
+  defp animal(context, id),
+    do: Flamingo.Avatar.animal_label(context.roster.players[id].avatar["head"])
+
+  defp add_player(state, id, name, animal, point \\ nil) do
+    point = point || Spawns.at(state.level.layout, map_size(state.players))
+
+    %{
+      state
+      | players: Map.put(state.players, id, fresh(point, 0, name, animal)),
+        player_order: state.player_order ++ [id]
+    }
   end
 
   defp fresh(point, seq, name, animal) do
