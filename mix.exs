@@ -71,6 +71,7 @@ defmodule Flamingo.MixProject do
   defp aliases do
     [
       dev: [&ensure_dev_env/1, "cmd docker compose up --wait db", "setup", "phx.server"],
+      "arena.editor": [&ensure_dev_env/1, "run --no-start tools/arena/server.exs"],
       setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build"],
       "ecto.setup": ["ecto.create", "ecto.migrate"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
@@ -88,7 +89,7 @@ defmodule Flamingo.MixProject do
 
   defp ensure_dev_env(_args) do
     if Mix.env() != :dev do
-      Mix.raise("mix dev must run in the dev environment. Unset MIX_ENV or use MIX_ENV=dev.")
+      Mix.raise("This task requires the dev environment. Unset MIX_ENV or use MIX_ENV=dev.")
     end
   end
 end

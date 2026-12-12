@@ -28,6 +28,21 @@ In an Amp orb, `.agents/setup` installs PostgreSQL and the build tools. Run
 database, and get the browser portal. The local database credentials are disposable
 development defaults, not production credentials.
 
+### Arena level editor
+
+Run `mix arena.editor` after `mix deps.get` and open http://127.0.0.1:4040.
+This standalone dev server needs neither Phoenix nor Postgres running. Save writes
+segment maps to `priv/arena/levels/`. Arena still plays its original grid until
+the game engine supports segments.
+
+Open `sun_room` and use Save as to try the artwork on a copy. Drag with Floor
+to paint a rectangle, then Select it and drag the blue midpoints to add corners.
+Props rotate clockwise in degrees around their centre. They don't block movement.
+Coordinates and thickness use world pixels (30 per metre). The PNGs in
+`priv/static/images/arena/` are 4× exports. `catalog.json` gives their world
+sizes. Floors repeat from the world origin and wall strips repeat along the
+segment starting at `from`, stretching across its thickness.
+
 ## Accounts
 
 Playing and joining rooms require no account. Signing in is optional and uses

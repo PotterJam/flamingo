@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Arena level editor</title>
+  <link rel="stylesheet" href="editor.css">
+  <script type="module" src="editor.js"></script>
+</head>
+<body>
+  <header>
+    <strong>Arena editor</strong>
+    <select id="files" aria-label="Open level"></select>
+    <button id="new">New</button>
+    <input id="name" aria-label="Level name" placeholder="Level name">
+    <button id="save">Save</button>
+    <button id="copy">Save as…</button>
+    <output id="status"></output>
+  </header>
+  <aside>
+    <div id="tools">
+      <button data-tool="select">Select</button><button data-tool="bounds">Bounds</button>
+      <button data-tool="wall">Wall</button><button data-tool="player">Player</button>
+      <button data-tool="floor">Floor</button><button data-tool="prop">Prop</button>
+      <button data-tool="weapon">Weapon</button>
+    </div>
+    <div id="actions"><button id="undo">Undo</button><button id="redo">Redo</button><button id="delete">Delete</button></div>
+    <label>Snap <select id="snap"><option value="0">Off</option><option>5</option><option selected>15</option><option>30</option></select> px</label>
+    <label><input type="checkbox" id="art" checked> Show artwork</label>
+    <label><input type="checkbox" id="pieces"> Show 1 m pieces</label>
+    <button id="fit">Fit map</button>
+    <label id="floor">Floor <select id="texture"></select></label>
+    <fieldset id="prop">
+      <legend>Prop</legend>
+      <select id="sprite" aria-label="Prop type"></select>
+      <label>Rotation <input id="angle" type="number" step="15" value="0"> °</label>
+    </fieldset>
+    <fieldset id="wall">
+      <legend>Wall</legend>
+      <label>Material <select id="material"><option>wood</option><option>glass</option><option>concrete</option></select></label>
+      <label>Thickness <input type="number" min="1" max="600" value="15" id="thickness"> px</label>
+      <label><input type="checkbox" id="fixed"> Indestructible</label>
+    </fieldset>
+    <label id="pickup">Weapon <select id="weapon"><option>shotgun</option><option>grenade</option><option>pistol</option></select></label>
+    <p id="hint"></p>
+    <p>Wheel to zoom. Middle-drag to pan. Alt bypasses snap. Esc selects.</p>
+    <output id="coords"></output>
+  </aside>
+  <svg id="map" aria-label="Level canvas">
+    <defs id="patterns"></defs>
+    <g id="scene"></g>
+  </svg>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "floors": ["carpet", "stone"],
+  "props": {"desk": [60, 27], "plant": [30, 30], "sunlight": [150, 120]},
+  "repeat": 60
+}
