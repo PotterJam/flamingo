@@ -119,7 +119,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     cover.drawDebris(ctx);
     drawStains(ctx, effects.splats);
     if (!target) {
-      for (const item of pickups) drawPickup(ctx, item, scene[item.kind]);
+      for (const item of pickups) drawPickup(ctx, item, scene[item.kind], reduced ? 0 : time);
     }
     if (target) {
       const palette = death ? "death" : players.find((p) => p.id === world.you)!.animal;
