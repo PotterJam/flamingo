@@ -7,32 +7,30 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, sprite: 
   const lift = 3 + 2.4 * Math.sin(clock * Math.PI);
   ctx.save();
   ctx.translate(item.x, item.y);
-  const light = ctx.createRadialGradient(0, 0, 6, 0, 0, 34);
-  light.addColorStop(0, "#54ffacac");
-  light.addColorStop(1, "#18ed8700");
-  ctx.fillStyle = light;
-  ctx.fillRect(-34, -34, 68, 68);
-
-  ctx.fillStyle = "#1b103599";
+  ctx.fillStyle = "#23153899";
   ctx.beginPath();
-  ctx.ellipse(1, 8, 13 - lift / 3, 7 - lift / 4, 0, 0, 2 * Math.PI);
+  ctx.ellipse(0, 8, 13 - lift / 3, 7 - lift / 4, 0, 0, 2 * Math.PI);
   ctx.fill();
 
-  for (let i = 0; i < 9; i++) {
-    const age = (clock * 0.68 + i * 0.618) % 1;
-    const x = Math.cos(i * 2.4) * (17 + age * 7);
-    const y = 16 - age * 45 + Math.sin(i * 4) * 6;
-    const size = Math.sin(age * Math.PI) * (i % 3 ? 2 : 4);
-    ctx.fillStyle = "#44ff98";
-    ctx.beginPath();
-    ctx.moveTo(x, y - size * 1.7);
-    ctx.lineTo(x + size * 0.65, y);
-    ctx.lineTo(x, y + size);
-    ctx.lineTo(x - size * 0.65, y);
-    ctx.fill();
-    ctx.fillStyle = "#ecffcf";
-    ctx.fillRect(x - size, y - size / 5, size * 2, size * 0.4);
-  }
+  ctx.save();
+  ctx.translate(0, 9);
+  ctx.scale(1, 0.43);
+  ctx.rotate(Math.floor(clock * 12) * Math.PI / 21);
+  ctx.shadowColor = "#35fd96";
+  ctx.shadowBlur = 5;
+  ctx.fillStyle = "#54ffa2";
+  ctx.beginPath();
+  ctx.arc(0, 0, 19, -1.65, 0);
+  ctx.lineTo(15, 0);
+  ctx.quadraticCurveTo(15, -16, 19 * Math.cos(-1.65), 19 * Math.sin(-1.65));
+  ctx.fill();
+
+  ctx.strokeStyle = "#e6ffca";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, -0.42, 0);
+  ctx.stroke();
+  ctx.restore();
 
   ctx.translate(0, -lift);
   ctx.rotate(0.32);
