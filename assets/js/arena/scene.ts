@@ -9,8 +9,9 @@ const prepare = (world: Level) => {
   const room = office(world, art);
   const cover = createCover(world, room.lighting, art);
   const grenade = art.image("grenade.svg");
+  const medkit = art.image("medkit.webp");
   const blast = art.image("blast.webp");
-  return { level: world.level, room, cover, art, grenade, blast };
+  return { level: world.level, room, cover, art, grenade, medkit, blast };
 };
 
 export type Scene = ReturnType<typeof prepare>;

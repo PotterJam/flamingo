@@ -50,7 +50,7 @@ export type Shot = {
   x2: number;
   y2: number;
 };
-export type Pickup = { kind: "grenade"; x: number; y: number };
+export type Pickup = { kind: "grenade" | "medkit"; x: number; y: number };
 export type Grenade = {
   shooter: string;
   seq: number;

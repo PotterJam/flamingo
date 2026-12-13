@@ -4,7 +4,7 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   @limit 2
   @cooldown 15..25
   @replacement 3..6
-  @items [:grenade]
+  @items [:grenade, :medkit]
 
   def fresh(spots) do
     ready = Map.new(spots, &{&1, 0})
@@ -67,6 +67,10 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
   def collect(:grenade, %{grenades: 0} = player), do: %{player | grenades: 1}
   def collect(:grenade, _player), do: nil
+
+  def collect(:medkit, player) do
+    if player.health < Rules.max_health(), do: %{player | health: Rules.max_health()}
+  end
 
   defp after_seconds(tick, range), do: tick + Enum.random(range) * Rules.tick_rate()
 end

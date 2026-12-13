@@ -33,7 +33,12 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, sprite: 
   ctx.restore();
 
   ctx.translate(0, -lift);
-  ctx.rotate(0.32);
-  ctx.drawImage(sprite, -13, -16, 26, 32);
+  if (item.kind === "medkit") {
+    ctx.rotate(-0.16);
+    ctx.drawImage(sprite, -14, -9, 28, 18);
+  } else {
+    ctx.rotate(0.32);
+    ctx.drawImage(sprite, -13, -16, 26, 32);
+  }
   ctx.restore();
 };

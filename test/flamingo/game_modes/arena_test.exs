@@ -15,8 +15,13 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   defp game(a, b, settings \\ %{}) do
     start(settings)
+    |> Map.put(:pickups, Pickups.fresh([]))
     |> update_in([:players, :a], &Map.merge(&1, Level.centre(a)))
     |> update_in([:players, :b], &Map.merge(&1, Level.centre(b)))
+  end
+
+  defp pickup(kind, spot) do
+    %{Pickups.fresh([spot]) | active: [Map.put(spot, :kind, kind)]}
   end
 
   defp fire(state) do
@@ -98,7 +103,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   test "only the closest living player with room gets the pickup" do
     spot = Level.centre({5, 3})
     state = game({5, 3}, {5, 3})
-    {:continue, state} = Arena.tick(%{state | pickups: Pickups.fresh([spot])})
+    {:continue, state} = Arena.tick(%{state | pickups: pickup(:grenade, spot)})
     assert [%{kind: :grenade}] = Arena.frame(state).pickups
 
     a = %{state.players.a | grenades: 0, x: spot.x + 20}
@@ -110,11 +115,23 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Arena.frame(state).pickups == []
   end
 
+  test "a medkit stays for healthy players and fully heals a hurt or critical player on contact" do
+    state = game({5, 3}, {5, 3})
+    {:continue, state} = Arena.tick(%{state | pickups: pickup(:medkit, Level.centre({5, 3}))})
+    assert [%{kind: :medkit}] = Arena.frame(state).pickups
+
+    for health <- [66, 32] do
+      {:continue, healed} = Arena.tick(put_in(state.players.b.health, health))
+      assert healed.players.b.health == Rules.max_health()
+      assert Arena.frame(healed).pickups == []
+    end
+  end
+
   test "crossing the edge of a pickup counts even when movement arrives in a batch" do
     state = game({10, 3}, {14, 3})
     a = %{state.players.a | grenades: 0}
     spot = %{x: a.x + 8, y: a.y + 25}
-    state = %{state | players: %{state.players | a: a}, pickups: Pickups.fresh([spot])}
+    state = %{state | players: %{state.players | a: a}, pickups: pickup(:grenade, spot)}
     first = %{seq: 1, move: {1, 0}, aim: 0, fire: false, reload: false}
     second = %{first | seq: 2}
     moving = Arena.input(state, :a, first)
@@ -141,7 +158,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     players =
       for {id, item} <- [a: first, b: second], into: %{} do
         player = Map.fetch!(state.players, id)
-        {id, %{player | x: item.x, y: item.y, grenades: 0}}
+        {id, %{player | x: item.x, y: item.y, grenades: 0, health: 32}}
       end
 
     {:continue, empty} = Arena.tick(%{state | players: players})
@@ -159,26 +176,31 @@ defmodule Flamingo.GameModes.ArenaTest do
     spots = for x <- [5, 8, 11], do: Level.centre({x, 3})
     pool = Pickups.fresh(spots)
     [a, b] = pool.active
+    pool = %{pool | active: [%{a | kind: :grenade}, %{b | kind: :medkit}]}
     players = game({5, 3}, {8, 3}).players
-    players = %{a: %{players.a | grenades: 0, x: a.x}, b: %{players.b | grenades: 0, x: b.x}}
 
-    {pool, %{a: %{grenades: 1}, b: %{grenades: 1}}} = Pickups.step(pool, players, 100)
+    players = %{
+      a: %{players.a | grenades: 0, x: a.x},
+      b: %{players.b | health: 32, x: b.x}
+    }
+
+    {pool, %{a: %{grenades: 1}, b: %{health: 100}}} = Pickups.step(pool, players, 100)
     {pool, _} = Pickups.step(pool, %{}, 189)
     assert pool.active == []
     {pool, _} = Pickups.step(pool, %{}, 280)
     assert [other] = pool.active
-    refute other in [a, b]
+    refute other.x in [a.x, b.x]
     {pool, _} = Pickups.step(pool, %{}, 549)
     assert pool.active == [other]
     {pool, _} = Pickups.step(pool, %{}, 850)
     assert [returned, ^other] = pool.active
-    assert returned in [a, b]
+    assert returned.x in [a.x, b.x]
   end
 
   test "a hunter collects a nearby grenade and can spend it when firing is enabled" do
     state = game({20, 11}, {10, 11})
     state = put_in(state.players.b.grenades, 0)
-    state = %{state | bots: %{b: Bots.hunter()}, pickups: Pickups.fresh([Level.centre({8, 11})])}
+    state = %{state | bots: %{b: Bots.hunter()}, pickups: pickup(:grenade, Level.centre({8, 11}))}
     state = Enum.reduce(1..10, state, fn _, state -> elem(Arena.tick(state), 1) end)
     assert state.players.b.grenades == 1
     assert Arena.frame(state).pickups == []
