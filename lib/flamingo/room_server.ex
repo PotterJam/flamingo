@@ -765,6 +765,7 @@ defmodule Flamingo.RoomServer do
       game_mode: state.game_mode,
       # The draft may hold custom words, which only the host may see.
       settings_draft: if(id == state.members.host_id, do: state.settings_draft, else: %{}),
+      arena_map: state.settings_draft["map"],
       saved_lobby: state.saved_lobby,
       mode_vote: mode_vote_view(state.mode_vote, id),
       viewer_id: id,

@@ -2,7 +2,7 @@
 
 ## Development
 
-Install Erlang/OTP 28, Elixir 1.20, and Docker with Compose v2, then start Docker and run:
+Install Erlang/OTP 28, Elixir 1.20, WebP tools (`cwebp`), and Docker with Compose v2, then start Docker and run:
 
 ```sh
 mix dev
@@ -40,7 +40,8 @@ to paint a rectangle, then Select it and drag the blue midpoints to add corners.
 Props rotate clockwise in degrees around their centre. Breakable props block
 movement, but players can see over low furniture.
 Coordinates and thickness use world pixels (30 per metre). The PNGs in
-`priv/static/images/arena/` are 4× exports. `catalog.json` gives their world
+`priv/static/images/arena/` are the editor originals. Run `mix assets.arena` after
+changing them to rebuild the game's WebP copies. `catalog.json` gives their world
 sizes. Floors repeat from the world origin and wall strips repeat along the
 segment starting at `from`, stretching across its thickness.
 

@@ -1,4 +1,4 @@
-import type { World } from "./protocol";
+import type { Level } from "./protocol";
 import { createLamps } from "./lamps";
 
 export const walnut = "#49333a";
@@ -16,13 +16,14 @@ export const soften = (ctx: CanvasRenderingContext2D, radius: number) => {
 
 export const load = (name: string) => {
   const image = new Image();
-  image.src = `/images/arena/${name}.png`;
+  image.fetchPriority = name === "fragments" ? "low" : "high";
+  image.src = `/assets/arena/${name}.webp`;
   return image.decode().then(() => image);
 };
 
 export type Lighting = ReturnType<typeof office>["lighting"];
 
-export function office(world: World) {
+export function office(world: Level) {
   const { width, height, pieces } = world;
   const grotto = world.level === "santas_grotto";
   const floor = layer(width, height),
@@ -83,7 +84,7 @@ export function office(world: World) {
         for (const [x, y] of points) floor.lineTo(x, y);
         floor.fill();
       }
-      function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: World["decals"][number]) {
+      function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
         ctx.save();
         ctx.translate(...at);
         ctx.rotate(angle * Math.PI / 180);
@@ -147,20 +148,25 @@ export function office(world: World) {
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const shade = grotto ? 0.62 : 0.68;
 
+      const grain = layer(512, 512);
+      const strokes = 45000 * (512 + 25) * (512 + 3) / (width * height);
+      for (let i = 0; i < strokes; i++) {
+        const x = random() * (512 + 25) - 25,
+          y = random() * (512 + 3) - 3;
+        grain.globalAlpha = 0.08 * random();
+        grain.strokeStyle = random() > 0.5 ? "#fff2db" : "#25294c";
+        grain.lineWidth = random() * 3;
+        grain.beginPath();
+        grain.moveTo(x, y);
+        grain.lineTo(x + random() * 25, y + random() * 3);
+        grain.stroke();
+      }
+
       for (const ctx of [floor, walls]) {
         ctx.save();
         ctx.globalCompositeOperation = "source-atop";
-        for (let i = 0; i < 45000; i++) {
-          const x = random() * width,
-            y = random() * height;
-          ctx.globalAlpha = 0.08 * random();
-          ctx.strokeStyle = random() > 0.5 ? "#fff2db" : "#25294c";
-          ctx.lineWidth = random() * 3;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + random() * 25, y + random() * 3);
-          ctx.stroke();
-        }
+        ctx.fillStyle = ctx.createPattern(grain.canvas, "repeat")!;
+        ctx.fillRect(0, 0, width, height);
         ctx.globalAlpha = ctx === floor ? shade : 0.11;
         ctx.fillStyle = "#0d1c49";
         ctx.fillRect(0, 0, width, height);

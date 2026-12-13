@@ -15,6 +15,7 @@ defmodule FlamingoWeb.LobbyLive do
        host_id: nil,
        mode: GameModes.default(),
        mode_vote: nil,
+       arena_map: nil,
        settings_form: to_form(%{}, as: :settings),
        saved_lobby: nil,
        saved_lobby_form: nil
@@ -59,6 +60,7 @@ defmodule FlamingoWeb.LobbyLive do
       changelog
     >
       <link :for={href <- @mode.prefetch(@settings_form.params)} rel="prefetch" href={href} />
+      <GameModes.Arena.preload :if={@mode == GameModes.Arena} map={@arena_map} />
       <div class="flex h-screen w-full items-center justify-center px-4 py-8">
         <div class="flex h-full w-full max-w-3xl flex-col items-center justify-center gap-4">
           <.mode_picker
@@ -410,7 +412,7 @@ defmodule FlamingoWeb.LobbyLive do
   defp sync_lobby(socket) do
     %{room_id: room_id, mode: mode, settings_form: form} = socket.assigns
     Rooms.update_lobby(room_id, mode.id(), form.params)
-    socket
+    assign(socket, :arena_map, form.params["map"])
   end
 
   defp save_lobby_error(:not_host), do: "Only the host can save this lobby."
@@ -445,6 +447,7 @@ defmodule FlamingoWeb.LobbyLive do
         player_order: snapshot.player_order,
         host_id: snapshot.host_id,
         mode: GameModes.get(snapshot.game_mode),
+        arena_map: snapshot.arena_map,
         mode_vote: snapshot.mode_vote,
         saved_lobby: snapshot.saved_lobby
       )

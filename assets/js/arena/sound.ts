@@ -19,7 +19,7 @@ export const createSounds = () => {
 
   const loading = new Map<Clip, Promise<AudioBuffer>>();
   for (const clip of clipsToLoad) {
-    const loaded = fetch(`/sounds/arena/${clip}.mp3`)
+    const loaded = fetch(`/sounds/arena/${clip}.mp3`, { priority: "low" })
       .then((response) => response.arrayBuffer())
       .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => (clips[clip] = buffer));

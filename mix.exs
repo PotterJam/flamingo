@@ -77,14 +77,29 @@ defmodule Flamingo.MixProject do
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind flamingo", "esbuild flamingo"],
+      "assets.arena": [&arena_art/1],
+      "assets.build": ["compile", "assets.arena", "tailwind flamingo", "esbuild flamingo"],
       "assets.deploy": [
+        "assets.arena",
         "tailwind flamingo --minify",
         "esbuild flamingo --minify",
         "phx.digest"
       ],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
     ]
+  end
+
+  defp arena_art(_args) do
+    dir = "priv/static/assets/arena"
+    File.mkdir_p!(dir)
+
+    for source <- Path.wildcard("priv/static/images/arena/*.png") do
+      target = Path.join(dir, Path.basename(source, ".png") <> ".webp")
+
+      if Mix.Utils.stale?([source, "mix.exs"], [target]) do
+        {_, 0} = System.cmd("cwebp", ["-quiet", "-q", "80", source, "-o", target])
+      end
+    end
   end
 
   defp ensure_dev_env(_args) do

@@ -342,6 +342,16 @@ defmodule Flamingo.RoomServerTest do
     assert state.host_id == p1
   end
 
+  test "guests can prepare the host's map without seeing private settings", %{room_id: room_id} do
+    {:ok, alice, _} = join_connected(room_id, "Alice")
+    {:ok, bob, _} = join_connected(room_id, "Bob")
+    draft = %{"map" => "santas_grotto", "custom_words" => "penguin"}
+    :ok = as_player(alice, fn -> Rooms.update_lobby(room_id, :arena, draft) end)
+
+    assert {:ok, %{arena_map: "santas_grotto", settings_draft: draft}} = snapshot_as(room_id, bob)
+    assert draft == %{}
+  end
+
   test "only the host hands hosting, with its draft, to an online player in the lobby", %{
     room_id: room_id
   } do

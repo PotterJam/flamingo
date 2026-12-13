@@ -4,20 +4,19 @@ import type { Effects } from "./effects";
 import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tracer } from "./ink";
 import type { Position } from "./rules";
 import { drawCharacter, type Motion } from "./characters";
-import { layer, office } from "./office";
+import { layer } from "./office";
 import { createFilm } from "./film";
 import { createFogMask } from "./fogMask";
-import { createCover } from "./cover";
+import { takeScene } from "./scene";
 
 const INK = "#111827";
 const YOU = "#f472b6";
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
-  const room = office(world);
+  const { room, cover } = takeScene(world);
   const fog = createFogMask();
   const drawHud = createHud(ctx, world);
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
-  const cover = createCover(world, room.lighting);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number }>();
   let heldSize: World["view"] | null = null;

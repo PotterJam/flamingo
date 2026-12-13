@@ -1,7 +1,7 @@
 defmodule FlamingoWeb.GameModes.Arena do
   use FlamingoWeb.GameMode
 
-  alias Flamingo.GameModes.Arena.Level
+  alias Flamingo.GameModes.Arena.{Level, Rules}
 
   def id, do: :arena
   def title, do: "Arena"
@@ -24,6 +24,20 @@ defmodule FlamingoWeb.GameModes.Arena do
   def path(room_id, token), do: ~p"/game/#{room_id}/arena?resume_token=#{token}"
 
   @bot_range 0..Flamingo.GameModes.Arena.max_bots()
+
+  def preload(assigns) do
+    assigns = assign(assigns, :level, Level.select(assigns.map))
+
+    ~H"""
+    <div
+      hidden
+      id={"arena-preload-#{@level}"}
+      phx-hook="ArenaPreload"
+      phx-update="ignore"
+      data-world={Jason.encode!(Rules.world(@level))}
+    />
+    """
+  end
 
   def settings(assigns) do
     ~H"""

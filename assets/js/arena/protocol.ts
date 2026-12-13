@@ -10,10 +10,15 @@ export type Piece = {
   blocks_view?: boolean;
   inward?: 1 | -1;
 };
-export type World = {
+export type Level = {
   level: string;
   width: number;
   height: number;
+  floors: { texture: string; points: [number, number][] }[];
+  decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
+  pieces: Piece[];
+};
+export type World = Level & {
   view: { width: number; height: number };
   radius: number;
   speed: number;
@@ -21,9 +26,6 @@ export type World = {
   pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
-  floors: { texture: string; points: [number, number][] }[];
-  decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
-  pieces: Piece[];
   you: string;
 };
 export type Player = {

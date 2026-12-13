@@ -1,5 +1,5 @@
 import { layer, load, type Lighting } from "./office";
-import type { Piece, World } from "./protocol";
+import type { Level, Piece } from "./protocol";
 
 const atlas = {
   leftDesk: [0, "heavy"], rightDesk: [1, "heavy"], rail: [2, "heavy"], plank: [3, "heavy"],
@@ -197,7 +197,7 @@ const fragments = (p: Piece, id: number, direction: number, level: string) => {
   });
 };
 
-export const createDebris = ({ width, height, pieces, level }: World, lighting: Lighting) => {
+export const createDebris = ({ width, height, pieces, level }: Level, lighting: Lighting) => {
   const floor = layer(width, height);
   floor.imageSmoothingQuality = "high";
   let sheet: HTMLImageElement | undefined;

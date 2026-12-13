@@ -1,8 +1,8 @@
 import { layer, load, soften, walnut, type Lighting } from "./office";
 import { createDebris } from "./debris";
-import type { World } from "./protocol";
+import type { Level } from "./protocol";
 
-export const createCover = (world: World, lighting: Lighting) => {
+export const createCover = (world: Level, lighting: Lighting) => {
   const { width, height, pieces } = world;
   const furniture = layer(width, height);
   const partitions = layer(width, height);
@@ -128,6 +128,8 @@ export const createCover = (world: World, lighting: Lighting) => {
   });
 
   const update = (ids: Map<number, number>, hits: Record<number, number>, animate: boolean) => {
+    if (!ids.size && !broken.size && !Object.keys(hits).length && !Object.keys(damage).length) return;
+
     const restored = [...broken].some(([id, direction]) => ids.get(id) !== direction);
     if (restored) debris.clear();
     for (const [id, direction] of ids) {

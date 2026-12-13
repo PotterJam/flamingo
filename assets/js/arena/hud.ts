@@ -94,7 +94,7 @@ export type Hud = Player | { players: Player[]; scale: number } | null;
 export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
   const style = readStyle(ctx);
   const pistol = new Image();
-  pistol.src = "/images/arena/pistol.png";
+  pistol.src = "/assets/arena/pistol.webp";
 
   const scale = 120 / world.width;
   const map = layer(world.width * scale, world.height * scale);
