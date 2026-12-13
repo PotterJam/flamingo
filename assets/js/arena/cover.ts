@@ -1,17 +1,18 @@
-import { layer, load, soften, walnut, type Lighting } from "./office";
+import { layer, soften, walnut, type Lighting } from "./office";
 import { createDebris } from "./debris";
 import type { Level } from "./protocol";
+import type { Textures } from "./textures";
 
-export const createCover = (world: Level, lighting: Lighting) => {
+export const createCover = (world: Level, lighting: Lighting, art: Textures) => {
   const { width, height, pieces } = world;
   const furniture = layer(width, height);
   const partitions = layer(width, height);
   const casts = layer(width, height);
   const shadows = world.level === "twilight_tower" ? layer(width, height) : casts;
-  const debris = createDebris(world, lighting);
+  const debris = createDebris(world, lighting, art);
   let damage: Record<number, number> = {};
   let broken = new Map<number, number>();
-  let textures: Record<string, HTMLImageElement> = {};
+  let textures: Record<string, ImageBitmap | undefined> | undefined;
 
   const paint = (recast = true) => {
     furniture.clearRect(0, 0, width, height);
@@ -23,7 +24,7 @@ export const createCover = (world: Level, lighting: Lighting) => {
       if (material === "concrete" || broken.has(id)) return;
       const glass = material === "glass";
       const cover = glass || (material === "wood" && piece.blocks_view) ? partitions : furniture;
-      const image = textures[piece.sprite ?? material];
+      const image = textures?.[piece.sprite ?? material];
 
       cover.save();
       cover.transform(c, s, -s, c, x, y);
@@ -120,15 +121,16 @@ export const createCover = (world: Level, lighting: Lighting) => {
   sprites.delete("glass");
   const images = Array.from(sprites, async ([name, hits]) => {
     const file = name === "wood" ? "wall-damage" : hits === 1 ? name : `${name}-stages`;
-    return [name, await load(file)] as const;
+    return [name, await art.load(file)] as const;
   });
   Promise.all([Promise.all(images), lighting.ready]).then(([loaded]) => {
+    if (art.signal.aborted) return;
     textures = Object.fromEntries(loaded);
     paint();
   });
 
   const update = (ids: Map<number, number>, hits: Record<number, number>, animate: boolean) => {
-    if (!ids.size && !broken.size && !Object.keys(hits).length && !Object.keys(damage).length) return;
+    if (textures && !ids.size && !broken.size && !Object.keys(hits).length && !Object.keys(damage).length) return;
 
     const restored = [...broken].some(([id, direction]) => ids.get(id) !== direction);
     if (restored) debris.clear();

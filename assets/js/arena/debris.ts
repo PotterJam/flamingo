@@ -1,5 +1,6 @@
-import { layer, load, type Lighting } from "./office";
+import { layer, type Lighting } from "./office";
 import type { Level, Piece } from "./protocol";
+import type { Textures } from "./textures";
 
 const atlas = {
   leftDesk: [0, "heavy"], rightDesk: [1, "heavy"], rail: [2, "heavy"], plank: [3, "heavy"],
@@ -197,10 +198,10 @@ const fragments = (p: Piece, id: number, direction: number, level: string) => {
   });
 };
 
-export const createDebris = ({ width, height, pieces, level }: Level, lighting: Lighting) => {
+export const createDebris = ({ width, height, pieces, level }: Level, lighting: Lighting, { load }: Textures) => {
   const floor = layer(width, height);
   floor.imageSmoothingQuality = "high";
-  let sheet: HTMLImageElement | undefined;
+  let sheet: ImageBitmap | undefined;
   load("fragments").then((image) => {
     sheet = image;
   });

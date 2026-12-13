@@ -9,6 +9,7 @@ import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import type { Position } from "./rules";
 import { createRenderer } from "./render";
+import { startScene, takeScene } from "./scene";
 import type { Tracer } from "./ink";
 import { shoot } from "./rules";
 import { createSounds } from "./sound";
@@ -28,6 +29,7 @@ const ArenaGame = {
     const respawn = document.querySelector<HTMLButtonElement>("#arena-respawn");
     const fogged = canvas.dataset.fog === "true";
     const ctx = canvas.getContext("2d")!;
+    let preload = takeScene();
     let renderer: ReturnType<typeof createRenderer> | null = null;
     const input = trackInput(canvas, document.querySelector<HTMLDialogElement>("#arena-menu")!);
     const sounds = createSounds();
@@ -91,7 +93,8 @@ const ArenaGame = {
         others = interpolate(joined);
         resize();
         renderer?.stop();
-        renderer = createRenderer(ctx, destruction.displayed);
+        renderer = createRenderer(ctx, destruction.displayed, startScene(joined, preload));
+        preload = undefined;
       },
       onFrame: (next) => {
         if (next.round !== frame?.round) {
@@ -239,6 +242,7 @@ const ArenaGame = {
       cancelAnimationFrame(raf);
       window.removeEventListener("arena:winner", onWinner);
       window.removeEventListener("resize", resize);
+      preload?.art.stop();
       renderer?.stop();
       input.stop();
       net.stop();

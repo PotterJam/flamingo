@@ -7,13 +7,13 @@ import { drawCharacter, type Motion } from "./characters";
 import { layer } from "./office";
 import { createFilm } from "./film";
 import { createFogMask } from "./fogMask";
-import { takeScene } from "./scene";
+import type { Scene } from "./scene";
 
 const INK = "#111827";
 const YOU = "#f472b6";
 
-export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
-  const { room, cover } = takeScene(world);
+export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
+  const { room, cover } = scene;
   const fog = createFogMask();
   const drawHud = createHud(ctx, world);
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
@@ -170,7 +170,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
       bodies.clear();
     },
     stop() {
-      room.stop();
+      scene.art.stop();
       film?.stop();
     },
   };

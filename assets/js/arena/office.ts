@@ -1,4 +1,5 @@
 import type { Level } from "./protocol";
+import type { Textures } from "./textures";
 import { createLamps } from "./lamps";
 
 export const walnut = "#49333a";
@@ -14,16 +15,9 @@ export const soften = (ctx: CanvasRenderingContext2D, radius: number) => {
   ctx.restore();
 };
 
-export const load = (name: string) => {
-  const image = new Image();
-  image.fetchPriority = name === "fragments" ? "low" : "high";
-  image.src = `/assets/arena/${name}.webp`;
-  return image.decode().then(() => image);
-};
-
 export type Lighting = ReturnType<typeof office>["lighting"];
 
-export function office(world: Level) {
+export function office(world: Level, { load, signal }: Textures) {
   const { width, height, pieces } = world;
   const grotto = world.level === "santas_grotto";
   const floor = layer(width, height),
@@ -70,13 +64,13 @@ export function office(world: Level) {
     ...world.floors.map(({ texture }) => `floor-${texture}`),
     ...decals.map(({ sprite }) => sprite),
   ]);
-  let stopped = false;
   const ready = Promise.all(Array.from(names, async name => [name, await load(name)] as const))
     .then((loaded) => {
-      if (stopped) return;
+      if (signal.aborted) return;
       const images = Object.fromEntries(loaded);
       for (const { texture, points } of world.floors) {
         const image = images[`floor-${texture}`];
+        if (!image) continue;
         const pattern = floor.createPattern(image, "repeat")!;
         pattern.setTransform(new DOMMatrix().scale(60 / image.width, 60 / image.height));
         floor.fillStyle = pattern;
@@ -85,11 +79,13 @@ export function office(world: Level) {
         floor.fill();
       }
       function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
+        const image = images[sprite];
+        if (!image) return;
         ctx.save();
         ctx.translate(...at);
         ctx.rotate(angle * Math.PI / 180);
         const width = sprite === "bay-window" ? w + 4 : w;
-        ctx.drawImage(images[sprite], -width / 2, -h / 2, width, h);
+        ctx.drawImage(image, -width / 2, -h / 2, width, h);
         ctx.restore();
       }
       const facade = decals.filter(({ sprite }) =>
@@ -244,9 +240,6 @@ export function office(world: Level) {
       update(ids: Map<number, number>) {
         if (update(ids) && lights) relight();
       },
-    },
-    stop() {
-      stopped = true;
     },
   };
 }
