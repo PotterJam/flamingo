@@ -1,3 +1,4 @@
+import { characterAccent } from "./characters";
 import { layer } from "./office";
 import type { Player, World } from "./protocol";
 import type { Position } from "./rules";
@@ -88,6 +89,8 @@ const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position, style: Style
   ctx.stroke();
 };
 
+export type Hud = Player | { players: Player[]; scale: number } | null;
+
 export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
   const style = readStyle(ctx);
   const pistol = new Image();
@@ -99,9 +102,10 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
   map.scale(scale, scale);
   let mapped: World["pieces"];
 
-  return (own: Player | null, aim: number, mouse: Position) => {
-    if (own) {
-      drawMagazine(ctx, world, own, pistol, style);
+  return (hud: Hud, aim: number, mouse: Position) => {
+    if (hud) {
+      const spectator = "players" in hud;
+      if (!spectator) drawMagazine(ctx, world, hud, pistol, style);
 
       if (mapped !== world.pieces) {
         mapped = world.pieces;
@@ -116,11 +120,29 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
       }
 
       ctx.save();
-      ctx.translate(ctx.canvas.width - MARGIN - map.canvas.width, ctx.canvas.height - MARGIN - map.canvas.height);
+      ctx.translate(ctx.canvas.width, ctx.canvas.height);
+      if (spectator) ctx.scale(hud.scale, hud.scale);
+      ctx.translate(-MARGIN - map.canvas.width, -MARGIN - map.canvas.height);
       ctx.shadowColor = style.ink;
       ctx.shadowBlur = 3;
       ctx.drawImage(map.canvas, 0, 0);
-      ctx.translate(own.x * scale, own.y * scale);
+      ctx.strokeStyle = style.ink;
+      ctx.lineWidth = 2;
+
+      if (spectator) {
+        for (const player of hud.players) {
+          if (!player.alive) continue;
+          ctx.fillStyle = characterAccent(player.animal);
+          ctx.beginPath();
+          ctx.arc(player.x * scale, player.y * scale, 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
+      ctx.translate(hud.x * scale, hud.y * scale);
       ctx.rotate(aim);
       ctx.beginPath();
       ctx.moveTo(6, 0);
@@ -128,8 +150,6 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
       ctx.lineTo(-2, 0);
       ctx.lineTo(-4, -4);
       ctx.closePath();
-      ctx.strokeStyle = style.ink;
-      ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = style.amber;
       ctx.fill();

@@ -26,13 +26,28 @@ export const createSounds = () => {
     loading.set(clip, loaded);
   }
 
+  const enable = document.querySelector<HTMLButtonElement>("#arena-enable-sound");
   const unlock = () => ctx.resume();
-  const syncVolume = () => (out.gain.value = volume());
+  const syncVolume = () => {
+    out.gain.value = volume();
+    if (enable) enable.hidden = ctx.state === "running" && volume() > 0;
+  };
+  const enableSound = () => {
+    unlock();
+    if (volume() > 0) return;
+    const slider = document.querySelector<HTMLInputElement>("#sound-volume-slider")!;
+    slider.value = localStorage.getItem("flamingo_sound_previous_volume") || "100";
+    slider.dispatchEvent(new Event("input"));
+  };
+
+  syncVolume();
+  enable?.addEventListener("click", enableSound);
+  ctx.addEventListener("statechange", syncVolume);
+  window.addEventListener("keydown", unlock);
   window.addEventListener("pointerdown", unlock);
   window.addEventListener("flamingo:volumechange", syncVolume);
 
   const voice = (gain: number, pan: number) => {
-    syncVolume();
     const level = ctx.createGain();
     level.gain.value = gain;
     const panner = ctx.createStereoPanner();
@@ -43,7 +58,7 @@ export const createSounds = () => {
 
   const play = (clip: Clip, { gain = 1, pan = 0, cutoff = 0, delay = 0 } = {}) => {
     const buffer = clips[clip];
-    if (!buffer || volume() === 0) return;
+    if (!buffer || volume() === 0 || ctx.state !== "running") return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     if (clip !== "kill" && clip !== "death") source.playbackRate.value = 0.96 + Math.random() * 0.08;
@@ -104,6 +119,9 @@ export const createSounds = () => {
       }
     },
     stop: () => {
+      enable?.removeEventListener("click", enableSound);
+      ctx.removeEventListener("statechange", syncVolume);
+      window.removeEventListener("keydown", unlock);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("flamingo:volumechange", syncVolume);
       ctx.close();

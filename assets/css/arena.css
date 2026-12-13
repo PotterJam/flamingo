@@ -15,6 +15,21 @@
   font-family: var(--arena-face);
 }
 
+.arena-test-action {
+  cursor: pointer;
+  background: var(--arena-ink);
+  color: var(--arena-amber);
+  padding: 0.5em 1em 0.5em 0.7em;
+  font: italic 900 16px/1 var(--arena-face);
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+}
+
+.arena-test-action:is(:hover, :focus-visible) {
+  background: var(--arena-amber);
+  color: var(--arena-ink);
+}
+
 .arena-result {
   position: absolute;
   inset: 0;

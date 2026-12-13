@@ -1,5 +1,5 @@
 import type { Player, World } from "./protocol";
-import { createHud } from "./hud";
+import { createHud, type Hud } from "./hud";
 import type { Effects } from "./effects";
 import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tracer } from "./ink";
 import type { Position } from "./rules";
@@ -15,7 +15,7 @@ const FOG_BLUR = 3;
 
 const fogLayer = document.createElement("canvas");
 
-const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Position) => {
+const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Position, strength: number) => {
   const pad = FOG_BLUR * 3;
   fogLayer.width = ctx.canvas.width + pad * 2;
   fogLayer.height = ctx.canvas.height + pad * 2;
@@ -30,6 +30,7 @@ const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Posi
     fog.fill();
   }
   ctx.save();
+  ctx.globalAlpha = strength;
   ctx.globalCompositeOperation = "destination-out";
   ctx.filter = `blur(${FOG_BLUR}px)`;
   ctx.drawImage(fogLayer, -pad, -pad);
@@ -51,9 +52,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     mouse: Position,
     camera: Position,
     tracers: Tracer[],
-    local: Player | null,
+    hud: Hud,
     effects: Effects,
-    seen: { polygons: Position[][]; sensed: Player[] } | null,
+    seen: { polygons: Position[][]; sensed: Player[]; strength: number } | null,
   ) => {
     const { impact, reduced } = effects;
     const victim = impact && (players.find((p) => p.id === impact.id) ?? seen?.sensed.find((p) => p.id === impact.id));
@@ -152,7 +153,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     if (target) ctx.filter = "brightness(0)";
     ctx.drawImage(cover.furniture, 0, 0);
     ctx.restore();
-    if (seen) drawFog(ctx, seen.polygons, camera);
+    if (seen) drawFog(ctx, seen.polygons, camera, seen.strength);
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
     seen?.sensed.forEach(drawPlayer);
@@ -175,7 +176,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
       ctx.drawImage(ctx.canvas, 0, 0);
       ctx.restore();
     }
-    drawHud(local, ownAim, mouse);
+    drawHud(hud, ownAim, mouse);
     if (effects.grayscale > 0) {
       ctx.save();
       ctx.filter = `grayscale(${effects.grayscale})`;

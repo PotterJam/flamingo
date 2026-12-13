@@ -10,6 +10,7 @@ const SPRING_MS = 26;
 const LOOK_AHEAD_MS = 76;
 
 const HIT_OFFSET = 6;
+const PAN_MS = 1000;
 
 export const viewport = (world: Bounds, aspect: number) => {
   const area = world.view.width * world.view.height;
@@ -57,6 +58,8 @@ export const createCamera = () => {
   const horizontal = axis();
   const vertical = axis();
 
+  let centre: Position | null = null;
+  let scale = 1;
   let last: number | null = null;
   let impact = { x: 0, y: 0, at: 0 };
 
@@ -95,5 +98,25 @@ export const createCamera = () => {
     };
   };
 
-  return { follow, hit };
+  const roam = (world: Bounds, view: World["view"], player: Position, move: Position, wheel: number, now: number) => {
+    const dt = centre && last !== null ? Math.min(100, now - last) : 0;
+    last = now;
+    centre ??= {
+      x: Math.max(view.width / 2, Math.min(player.x, world.width - view.width / 2)),
+      y: Math.max(view.height / 2, Math.min(player.y, world.height - view.height / 2)),
+    };
+
+    const limit = Math.min(world.width / view.width, world.height / view.height);
+    scale = Math.max(0.5, Math.min(limit, scale * Math.exp(wheel / 600)));
+    const width = 2 * Math.round(view.width * scale / 2);
+    const height = 2 * Math.round(view.height * scale / 2);
+
+    const step = (dt * Math.min(width, height)) / (PAN_MS * Math.max(1, Math.hypot(move.x, move.y)));
+    centre.x = Math.max(width / 2, Math.min(centre.x + move.x * step, world.width - width / 2));
+    centre.y = Math.max(height / 2, Math.min(centre.y + move.y * step, world.height - height / 2));
+
+    return { width, height, x: Math.round(centre.x - width / 2), y: Math.round(centre.y - height / 2) };
+  };
+
+  return { follow, hit, roam, listener: () => centre };
 };

@@ -2,7 +2,7 @@ import type { Position } from "./rules";
 import type { Shot } from "./protocol";
 
 const SPECK_MS = 210;
-const DEATH = { release: 333, end: 500, fade: 1000 };
+const DEATH = { release: 333, end: 500, fade: 1300 };
 const FINISH = { release: 150, end: 200 };
 const MAX_SPLATS = 800;
 const HIT = { count: 9, reach: 60, size: 2, spread: 0.65 };

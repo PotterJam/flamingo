@@ -4,10 +4,11 @@ defmodule FlamingoWeb.ArenaLive do
   alias Flamingo.Rooms
   alias FlamingoWeb.RoomRoute
 
-  def mount(%{"room_id" => room_id}, _session, socket) do
+  def mount(%{"room_id" => room_id}, session, socket) do
     {:ok,
      assign(socket,
        room_id: room_id,
+       playtest: session["arena_playtest"] == room_id,
        resume_token: nil,
        viewer_id: nil,
        host_id: nil,
@@ -48,6 +49,12 @@ defmodule FlamingoWeb.ArenaLive do
           class="size-full cursor-none"
         />
         <.result :if={@result} result={@result} />
+        <div :if={@playtest} class="absolute top-4 left-4 flex gap-2">
+          <button id="arena-enable-sound" class="arena-test-action" hidden>Enable sound</button>
+          <button id="arena-respawn" class="arena-test-action" phx-click="respawn" hidden>
+            Respawn
+          </button>
+        </div>
         <dialog id="arena-menu" aria-label="Game menu" phx-mounted={JS.ignore_attributes("open")}>
           <div class="arena-options">
             <button id="arena-resume" commandfor="arena-menu" command="close">Resume</button>
@@ -113,6 +120,11 @@ defmodule FlamingoWeb.ArenaLive do
       </div>
     </section>
     """
+  end
+
+  def handle_event("respawn", _params, %{assigns: %{playtest: true}} = socket) do
+    Rooms.command(socket.assigns.room_id, :respawn)
+    {:noreply, socket}
   end
 
   def handle_event("end", _params, socket) do

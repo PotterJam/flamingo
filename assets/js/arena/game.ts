@@ -25,6 +25,7 @@ interface ArenaGameHook {
 const ArenaGame = {
   mounted(this: ArenaGameHook) {
     const canvas = this.el;
+    const respawn = document.querySelector<HTMLButtonElement>("#arena-respawn");
     const fogged = canvas.dataset.fog === "true";
     const ctx = canvas.getContext("2d")!;
     let renderer: ReturnType<typeof createRenderer> | null = null;
@@ -54,18 +55,20 @@ const ArenaGame = {
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
     let camera = createCamera();
+    let view: World["view"];
+
+    const setSize = ({ width, height }: World["view"]) => {
+      if (canvas.width === width && canvas.height === height) return;
+
+      canvas.width = width;
+      canvas.height = height;
+      input.updateMouse();
+    };
 
     const resize = () => {
       if (!world) return;
-
-      const view = viewport(world, canvas.clientWidth / canvas.clientHeight);
-
-      if (canvas.width !== view.width || canvas.height !== view.height) {
-        canvas.width = view.width;
-        canvas.height = view.height;
-      }
-
-      input.updateMouse();
+      view = viewport(world, canvas.clientWidth / canvas.clientHeight);
+      setSize(view);
     };
 
     window.addEventListener("resize", resize);
@@ -75,7 +78,7 @@ const ArenaGame = {
       const { displayed } = destruction;
       if (update.changed) fog = createFog(displayed);
       renderer?.cover(update.broken, update.damage, !!frame && !reducedMotion.matches);
-      const listener = prediction?.position();
+      const listener = camera.listener() ?? prediction?.position();
       if (listener) sounds.environment(displayed, listener, update.struck, update.shattered);
     };
 
@@ -93,6 +96,8 @@ const ArenaGame = {
       onFrame: (next) => {
         if (next.round !== frame?.round) {
           camera = createCamera();
+          input.reset();
+          setSize(view);
           effects.clear();
           renderer?.reset();
           killed.clear();
@@ -123,13 +128,12 @@ const ArenaGame = {
       const server = me();
       if (!world || !prediction || !others || !at || !server) return;
       const { shotAim, ...sampled } = input.sample(at);
-      if (frame?.phase !== "playing") return;
+      if (frame?.phase !== "playing" || !server.alive) return;
       seq += 1;
       const next = {
         seq,
         ...sampled,
-        fire: !!shotAim && server.alive,
-        reload: sampled.reload && server.alive,
+        fire: !!shotAim,
         view_tick: others.renderTick(),
       };
       const event = prediction.apply(next);
@@ -171,9 +175,6 @@ const ArenaGame = {
       if (!predicted) return;
       const own = server.alive ? { ...server, ...predicted, ...prediction!.gun() } : server;
       const you = world.you;
-      const cursor = own.alive && !reducedMotion.matches ? input.mouse : null;
-      const offset = camera.follow(world, canvas, own, cursor, now, input.peeking());
-      input.setView(own, offset);
       const drawn = others.players().flatMap((player) => {
         if (player.id === you) return [];
         const kill = killed.get(player.id);
@@ -188,14 +189,32 @@ const ArenaGame = {
       for (const next of frames) {
         for (const shot of next.shots) {
           if (shot.shooter === you) continue;
-          sounds.otherShot(destruction.displayed, own, { x: shot.x1, y: shot.y1 });
+          sounds.otherShot(destruction.displayed, camera.listener() ?? own, { x: shot.x1, y: shot.y1 });
           effects.present(shot, you);
         }
         const player = next.players.find((player) => player.id === you);
         if (player) updateCover(destruction.present(next, player.seq));
       }
-      const seen = server.alive && fogged ? fog!.view(own, drawn) : null;
-      const players = [...(seen?.visible ?? drawn), own];
+
+      const fx = effects.frame(now, you);
+      const spectating = !own.alive && fx.grayscale === 0;
+      if (respawn) respawn.hidden = !spectating;
+
+      const cursor = own.alive && !fx.reduced ? input.mouse : null;
+      const wheel = input.scroll();
+      const offset = spectating
+        ? camera.roam(world, view, own, input.movement(), wheel, now)
+        : { ...view, ...camera.follow(world, view, own, cursor, now, input.peeking()) };
+
+      setSize(offset);
+      input.setView(own, offset);
+
+      const strength = own.alive ? 1 : fx.grayscale;
+      const seen = fogged && strength > 0 ? { ...fog!.view(own, drawn), strength } : null;
+      const opponents = seen && !own.alive ? drawn.filter((p) => !seen.sensed.includes(p)) : seen?.visible ?? drawn;
+      const players = [...opponents, own];
+      const hud = spectating ? { players: drawn, scale: canvas.width / view.width } : own.alive ? own : null;
+
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
       const tracers = [
         ...remote.filter((shot) => shot.shooter !== you),
@@ -208,8 +227,8 @@ const ArenaGame = {
         input.mouse,
         offset,
         tracers,
-        own.alive ? own : null,
-        effects.frame(now, you),
+        hud,
+        fx,
         seen,
       );
     };

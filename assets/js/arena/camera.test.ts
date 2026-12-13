@@ -6,6 +6,22 @@ const world = { width: 1800, height: 1080, view };
 const player = { x: 900, y: 540 };
 const centre = { x: 480, y: 270 };
 
+test("free movement starts at the clamped death view and zoom keeps the centre", () => {
+  const { roam, listener } = createCamera();
+  const right = { x: 1, y: 0 };
+  const still = { x: 0, y: 0 };
+  const corner = { x: 30, y: 40 };
+
+  expect(listener()).toBeNull();
+  expect(roam(world, view, corner, right, 0, 0)).toEqual({ ...view, x: 0, y: 0 });
+  expect(listener()).toEqual(centre);
+  expect(roam(world, view, corner, right, 0, 100).x).toBe(54);
+  expect(roam(world, view, corner, still, -2000, 200)).toEqual({ width: 480, height: 270, x: 294, y: 135 });
+  expect(listener()).toEqual({ x: 534, y: 270 });
+  expect(roam(world, view, corner, right, 0, 300).x).toBe(321);
+  expect(roam(world, view, corner, still, 2000, 400)).toEqual({ width: 1800, height: 1012, x: 0, y: 0 });
+});
+
 test("the view fits the display without increasing the render budget on wide screens", () => {
   expect(viewport(world, 16 / 9)).toEqual(view);
 

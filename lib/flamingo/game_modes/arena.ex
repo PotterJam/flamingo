@@ -87,6 +87,26 @@ defmodule Flamingo.GameModes.Arena do
   def command(state, actor, :end, context) when actor == context.roster.host_id,
     do: ok(%{state | phase: :ended})
 
+  if Application.compile_env(:flamingo, :dev_routes) do
+    def command(state, actor, :respawn, context)
+        when actor == context.roster.host_id and
+               map_size(state.players) == map_size(state.bots) + 1 do
+      cond do
+        state.players[actor].alive ->
+          {:error, :invalid_command}
+
+        state.phase == :ended ->
+          ok(next_round(%{state | wins: %{}}), [{:start_ticking, Rules.tick_rate()}])
+
+        match?(%{match: true}, state.winner) ->
+          ok(next_round(%{state | wins: %{}}))
+
+        true ->
+          ok(next_round(state))
+      end
+    end
+  end
+
   def command(_state, _actor, _command, _context), do: {:error, :invalid_command}
 
   def timeout(_state, _key, _context), do: :ignored

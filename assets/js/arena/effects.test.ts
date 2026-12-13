@@ -37,8 +37,8 @@ test("colour returns gradually after the death animation without extending the f
   const at = (ms: number) => effects.frame(born + ms, "me");
 
   expect(at(500)).toMatchObject({ impact: null, grayscale: 1 });
-  expect(at(1000).grayscale).toBeCloseTo(0.5);
-  expect(at(1500).grayscale).toBe(0);
+  expect(at(1150).grayscale).toBeCloseTo(0.5);
+  expect(at(1800).grayscale).toBe(0);
 });
 
 test("reduced motion keeps the death cue without the full-screen flash or freeze", () => {
