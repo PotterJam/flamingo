@@ -100,8 +100,10 @@ defmodule FlamingoWeb.ArenaLive do
       id={"arena-winner-#{@result.round}"}
       class={["arena-result", @result.match && "arena-match"]}
       role="status"
+      hidden
       data-animal={@result.animal}
       data-elapsed={@result.elapsed}
+      style={"--duration: #{@result.duration}ms"}
       phx-update="ignore"
       phx-mounted={JS.dispatch("arena:winner")}
     >
@@ -113,7 +115,7 @@ defmodule FlamingoWeb.ArenaLive do
             <strong>{@result.name}</strong>
             <div class="arena-tally">
               <span>{@result.kills} {if @result.kills == 1, do: "kill", else: "kills"}</span>
-              <i :for={_ <- 1..@result.kills//1} aria-hidden="true"></i>
+              <i :for={at <- @result.marks} style={"--shot: #{at}ms"} aria-hidden="true"></i>
             </div>
           </div>
         </div>

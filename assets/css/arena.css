@@ -30,7 +30,10 @@
   color: var(--arena-ink);
 }
 
+.arena-result[hidden] { display: none; }
+
 .arena-result {
+  --slam: 1100ms;
   position: absolute;
   inset: 0;
   container-type: inline-size;
@@ -140,28 +143,29 @@
   animation: arena-appear 1ms var(--shot) both;
 }
 
-.arena-caption strong, .arena-caption > span { animation: arena-appear 1ms 395ms both; }
-.arena-tally span { animation: arena-appear .13s .585s both; }
+.arena-caption strong, .arena-caption > span { animation: arena-appear 1ms var(--slam) both; }
+.arena-tally span { animation: arena-appear .13s 1.82s both; }
 
 @keyframes arena-appear { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .arena-result { animation: arena-open .24s linear both; }
-  .arena-plate { animation: arena-slide .3s ease-out both; }
-  .arena-strip img { animation: arena-portrait .3s ease-out both; }
-  .arena-caption strong { animation: arena-land 85ms 310ms cubic-bezier(.55,0,1,.5) both; }
+  .arena-result { animation: arena-open .48s linear both; }
+  .arena-plate { animation: arena-slide .6s ease-out both; }
+  .arena-strip img { animation: arena-portrait .6s ease-out both; }
+  .arena-caption strong { animation: arena-land 85ms calc(var(--slam) - 85ms) cubic-bezier(.55,0,1,.5) both; }
   .arena-tally i { animation: arena-stamp 70ms calc(var(--shot) - 36ms) steps(1) both; }
 
   .arena-result:not(.arena-match) {
-    animation: arena-open .24s linear both, arena-open .22s 2.78s linear reverse forwards;
+    animation: arena-open .48s linear both, arena-open .22s calc(var(--duration) - .22s) linear reverse forwards;
   }
+  #arena-draw { animation: arena-open .24s linear both, arena-open .22s 2.78s linear reverse forwards; }
   .arena-result:not(.arena-match) .arena-plate {
-    animation: arena-slide .3s ease-out both, arena-slide .23s 2.77s ease-in reverse forwards;
+    animation: arena-slide .6s ease-out both, arena-slide .23s calc(var(--duration) - .23s) ease-in reverse forwards;
   }
   .arena-result:not(.arena-match) img {
-    animation: arena-portrait .3s ease-out both, arena-portrait .23s 2.77s ease-in reverse forwards;
+    animation: arena-portrait .6s ease-out both, arena-portrait .23s calc(var(--duration) - .23s) ease-in reverse forwards;
   }
-  .arena-result:not(.arena-match) .arena-caption { animation: arena-leave .23s 2.64s ease-in forwards; }
+  .arena-result:not(.arena-match) .arena-caption { animation: arena-leave .23s calc(var(--duration) - .36s) ease-in forwards; }
 }
 
 @keyframes arena-open {

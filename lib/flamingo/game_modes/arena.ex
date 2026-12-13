@@ -2,7 +2,11 @@ defmodule Flamingo.GameModes.Arena do
   alias Flamingo.GameModes.Arena.{Bots, Level, Rules, Shots, Spawns}
 
   @max_bots 7
-  @round_over_ticks 90
+  @impact_ms 600
+  @first_mark_ms 2000
+  @mark_interval_ms 180
+  @hold_ms 5000
+  @exit_ms 500
   @wins_needed 3
 
   def max_bots, do: @max_bots
@@ -121,11 +125,12 @@ defmodule Flamingo.GameModes.Arena do
       result: result(state)
     }
 
+  defp result(%{phase: :impact}), do: nil
   defp result(%{phase: :round_over, winner: nil}), do: :draw
   defp result(%{winner: nil}), do: nil
 
   defp result(state) do
-    elapsed = div((state.tick + @round_over_ticks - state.resume_at) * 1000, Rules.tick_rate())
+    elapsed = div((state.tick - state.winner.started_at) * 1000, Rules.tick_rate())
     Map.put(state.winner, :elapsed, elapsed)
   end
 
@@ -208,32 +213,18 @@ defmodule Flamingo.GameModes.Arena do
 
   defp advance(%{phase: :playing} = state) do
     case for({id, %{alive: true}} <- state.players, do: id) do
-      [_, _ | _] ->
-        state
+      [] when map_size(state.players) > 1 ->
+        %{state | phase: :round_over, resume_at: state.tick + 3 * Rules.tick_rate()}
 
-      survivors when map_size(state.players) > 1 ->
-        id = List.first(survivors)
-        wins = if id, do: Map.update(state.wins, id, 1, &(&1 + 1)), else: state.wins
-
-        winner =
-          if id do
-            player = state.players[id]
-
-            %{
-              id: id,
-              round: state.round,
-              name: player.name,
-              animal: player.animal,
-              kills: player.kills,
-              match: wins[id] >= @wins_needed
-            }
-          end
+      [id] when map_size(state.players) > 1 ->
+        wins = Map.update(state.wins, id, 1, &(&1 + 1))
+        winner = winner(state, id, wins[id])
 
         %{
           state
-          | phase: :round_over,
+          | phase: :impact,
             winner: winner,
-            resume_at: state.tick + @round_over_ticks,
+            resume_at: winner.started_at + ceil(winner.duration * Rules.tick_rate() / 1000),
             wins: wins
         }
 
@@ -242,6 +233,9 @@ defmodule Flamingo.GameModes.Arena do
     end
   end
 
+  defp advance(%{phase: :impact} = state) when state.tick >= state.winner.started_at,
+    do: %{state | phase: :round_over}
+
   defp advance(%{phase: :round_over} = state) when state.tick >= state.resume_at do
     if state.winner && state.winner.match,
       do: %{state | phase: :ended},
@@ -249,6 +243,23 @@ defmodule Flamingo.GameModes.Arena do
   end
 
   defp advance(state), do: state
+
+  defp winner(state, id, wins) do
+    player = state.players[id]
+    marks = for i <- 0..(player.kills - 1)//1, do: @first_mark_ms + i * @mark_interval_ms
+
+    %{
+      id: id,
+      round: state.round,
+      name: player.name,
+      animal: player.animal,
+      kills: player.kills,
+      match: wins >= @wins_needed,
+      started_at: state.tick + ceil(@impact_ms * Rules.tick_rate() / 1000),
+      marks: marks,
+      duration: List.last(marks, @first_mark_ms) + @hold_ms + @exit_ms
+    }
+  end
 
   defp spawn_players(state) do
     state.player_order

@@ -35,9 +35,19 @@ defmodule Flamingo.GameModes.ArenaTest do
     end)
   end
 
+  defp finish_impact(state) do
+    {:continue, state} = Arena.tick(%{state | tick: state.tick + 17})
+    state
+  end
+
   test "both players see the same round winner and only this round's kills" do
     roster = %{host_id: :a}
     state = game({10, 3}, {14, 3}) |> fire() |> fire() |> fire()
+    assert %{phase: :impact, result: nil} = Arena.view(state, :a, roster)
+    {:continue, before_reveal} = Arena.tick(%{state | tick: state.tick + 16})
+    assert is_nil(Arena.view(before_reveal, :b, roster).result)
+
+    {:continue, state} = Arena.tick(before_reveal)
     assert %{winner: :a, phase: :round_over} = Arena.frame(state)
     result = Arena.view(state, :a, roster).result
     assert %{name: "a", animal: "flamingo", kills: 1, match: false, elapsed: 0} = result
@@ -46,7 +56,9 @@ defmodule Flamingo.GameModes.ArenaTest do
     {:continue, next} = Arena.tick(%{state | tick: state.resume_at - 1})
     assert is_nil(Arena.view(next, :a, roster).result)
     {:continue, next} = Arena.tick(put_in(next.players.b.alive, false))
-    assert %{kills: 0, match: false} = Arena.view(next, :a, roster).result
+
+    assert %{kills: 0, marks: [], duration: 7500, match: false} =
+             Arena.view(finish_impact(next), :a, roster).result
   end
 
   test "a kill still counts when the victim leaves before the round ends" do
@@ -59,19 +71,28 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:ok, %{state: state}} = Arena.remove_member(state, :b, %{}, %{})
     state = update_in(state.players.c, &Map.merge(&1, Level.centre({14, 3})))
-    state = state |> fire() |> fire() |> fire()
-    assert %{name: "a", kills: 2} = Arena.view(state, :c, %{host_id: :a}).result
+    state = state |> fire() |> fire() |> fire() |> finish_impact()
+    roster = %{host_id: :a}
+    result = Arena.view(state, :c, roster).result
+    assert %{name: "a", kills: 2, marks: [2000, 2180], duration: 7680} = result
+
+    {:continue, late} = Arena.tick(%{state | tick: state.tick + 62})
+    assert Arena.view(late, :a, roster).result == %{result | elapsed: 2100}
+
+    {:continue, held} = Arena.tick(%{state | tick: state.tick + 229})
+    assert held.phase == :round_over
+    assert {:continue, %{phase: :playing, round: 2}} = Arena.tick(held)
   end
 
   test "the deciding round keeps its result after the match ends and the winner leaves" do
     state = game({10, 3}, {14, 3})
-    state = %{state | wins: %{a: 2}} |> fire() |> fire() |> fire()
+    state = %{state | wins: %{a: 2}} |> fire() |> fire() |> fire() |> finish_impact()
     assert %{match: true, kills: 1} = Arena.view(state, :b, %{host_id: :a}).result
 
     {{:finished, _}, ended} = Arena.tick(%{state | tick: state.resume_at - 1})
     {:ok, %{state: ended}} = Arena.remove_member(ended, :a, %{}, %{})
 
-    assert %{name: "a", match: true, kills: 1, elapsed: 3000} =
+    assert %{name: "a", match: true, kills: 1, elapsed: 7500} =
              Arena.view(ended, :b, %{host_id: :b}).result
   end
 
@@ -118,7 +139,9 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:ok, %{state: state}} = Arena.remove_member(state, second, %{}, %{})
     {:continue, state} = Arena.tick(state)
-    assert %{id: ^first, kills: 1} = Arena.view(state, first, %{host_id: first}).result
+
+    assert %{id: ^first, kills: 1} =
+             Arena.view(finish_impact(state), first, %{host_id: first}).result
   end
 
   test "every player start has room for the full player radius" do

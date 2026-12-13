@@ -55,7 +55,7 @@ export type Frame = {
   tick: number;
   round: number;
   wins: Record<string, number>;
-  phase: "playing" | "round_over" | "ended";
+  phase: "playing" | "impact" | "round_over" | "ended";
   winner: string | null;
   players: Player[];
   shots: Shot[];

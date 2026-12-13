@@ -1,9 +1,8 @@
 import { characterAccent } from "./characters";
 import type { createSounds } from "./sound";
 
-export const showWinner = async (strip: HTMLElement, sounds: ReturnType<typeof createSounds>) => {
-  if (strip.style.getPropertyValue("--accent")) return;
-  const start = performance.now() - Number(strip.dataset.elapsed);
+export const showWinner = async (strip: HTMLElement, sounds: ReturnType<typeof createSounds>, start: number) => {
+  strip.hidden = false;
   strip.style.setProperty("--accent", characterAccent(strip.dataset.animal!));
 
   const name = strip.querySelector("strong")!;
@@ -18,21 +17,17 @@ export const showWinner = async (strip: HTMLElement, sounds: ReturnType<typeof c
   name.style.fontSize = `${Math.min(11 * width / name.offsetWidth, name.childElementCount ? 8.5 : 11)}cqw`;
   name.style.setProperty("--zoom", String(Math.min(1.55, width / name.offsetWidth)));
 
+  const slam = parseFloat(getComputedStyle(strip).getPropertyValue("--slam"));
   const marks = strip.querySelectorAll<HTMLElement>(".arena-tally i");
-  const interval = 1620 / Math.max(9, marks.length);
-  const shots = Array.from(marks, (mark, i) => {
-    const at = 766 + i * interval;
-    mark.style.setProperty("--shot", `${at}ms`);
-    return at;
-  });
+  const shots = Array.from(marks, (mark) => parseFloat(mark.style.getPropertyValue("--shot")));
 
   for (const animation of strip.getAnimations({ subtree: true })) animation.currentTime = performance.now() - start;
 
-  if (Number(strip.dataset.elapsed) >= 3000) return;
+  if (performance.now() - start >= (shots.at(-1) ?? slam)) return;
   await sounds.winnerReady();
   if (!strip.isConnected) return;
   const elapsed = performance.now() - start;
-  if (elapsed < 395) sounds.slam((395 - elapsed) / 1000);
+  if (elapsed < slam) sounds.slam((slam - elapsed) / 1000);
   for (const at of shots) {
     if (at > elapsed) sounds.shot((at - elapsed) / 1000);
   }

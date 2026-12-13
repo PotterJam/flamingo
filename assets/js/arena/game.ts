@@ -33,9 +33,19 @@ const ArenaGame = {
     let renderer: ReturnType<typeof createRenderer> | null = null;
     const input = trackInput(canvas, document.querySelector<HTMLDialogElement>("#arena-menu")!);
     const sounds = createSounds();
+    let pending: { strip: HTMLElement; start: number } | null = null;
+
     const onWinner = () => {
-      const strip = document.querySelector<HTMLElement>(".arena-result[data-animal]");
-      if (strip) showWinner(strip, sounds);
+      const strip = document.querySelector<HTMLElement>(".arena-result[hidden]");
+      if (!strip) return;
+
+      const elapsed = Number(strip.dataset.elapsed);
+      const start = performance.now() - elapsed;
+      if (elapsed >= parseFloat(strip.style.getPropertyValue("--duration"))) {
+        showWinner(strip, sounds, start);
+      } else {
+        pending = { strip, start };
+      }
     };
     window.addEventListener("arena:winner", onWinner);
     onWinner();
@@ -200,6 +210,11 @@ const ArenaGame = {
       }
 
       const fx = effects.frame(now, you);
+      if (pending && !fx.impact && frame && frame.phase !== "playing" && pending.strip.id === `arena-winner-${frame.round}`) {
+        if (pending.strip.isConnected) showWinner(pending.strip, sounds, pending.start);
+        pending = null;
+      }
+
       const spectating = !own.alive && fx.grayscale === 0;
       if (respawn) respawn.hidden = !spectating;
 
