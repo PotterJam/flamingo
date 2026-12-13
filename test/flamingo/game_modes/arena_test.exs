@@ -107,9 +107,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     {:continue, state} = Arena.tick(%{state | players: %{a: a, b: b, dead: dead}})
 
     assert %{a: ^a, b: %{grenades: 1}, dead: ^dead} = state.players
-    assert %{pickups: [], collectors: [:b]} = Arena.frame(state)
-    {:continue, state} = Arena.tick(state)
-    assert Arena.frame(state).collectors == []
+    assert Arena.frame(state).pickups == []
   end
 
   test "two simultaneous collections leave both spots cooling while another spot stocks" do

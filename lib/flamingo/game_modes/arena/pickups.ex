@@ -9,11 +9,11 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   def fresh(spots) do
     ready = Map.new(spots, &{&1, 0})
     due = List.duplicate(0, min(@limit, map_size(ready)))
-    stock(%{active: [], ready: ready, due: due, collectors: []}, 0)
+    stock(%{active: [], ready: ready, due: due}, 0)
   end
 
   def step(pool, players, tick) do
-    pool = stock(%{pool | collectors: []}, tick)
+    pool = stock(pool, tick)
 
     Enum.reduce(pool.active, {pool, players}, fn item, {pool, players} ->
       case collector(item, players) do
@@ -22,7 +22,6 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
         {_, id, player} ->
           pool = %{
-            collectors: [id | pool.collectors],
             active: List.delete(pool.active, item),
             ready: Map.put(pool.ready, Map.delete(item, :kind), after_seconds(tick, @cooldown)),
             due: Enum.sort([after_seconds(tick, @replacement) | pool.due])

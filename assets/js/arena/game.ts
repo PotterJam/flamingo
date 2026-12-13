@@ -128,7 +128,6 @@ const ArenaGame = {
         const server = next.players.find((player) => player.id === world?.you);
         const hits = next.shots.concat(next.blasts.flatMap((blast) => blast.hits));
         if (server) {
-          if (next.collectors.includes(server.id)) sounds.pickup();
           if (refill) refill.hidden = !server.alive || server.grenades > 0 || next.phase !== "playing";
           updateCover(destruction.receive(next, server.seq));
           prediction?.reconcile(server, next.phase);

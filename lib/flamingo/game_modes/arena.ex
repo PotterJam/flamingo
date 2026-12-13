@@ -187,7 +187,6 @@ defmodule Flamingo.GameModes.Arena do
       | tick: state.tick + 1,
         players: players,
         inputs: %{},
-        pickups: %{state.pickups | collectors: []},
         shots: [],
         grenades: [],
         blasts: []
@@ -264,7 +263,6 @@ defmodule Flamingo.GameModes.Arena do
       phase: state.phase,
       winner: state.winner && state.winner.id,
       pickups: state.pickups.active,
-      collectors: state.pickups.collectors,
       grenades: state.grenades,
       blasts: state.blasts,
       players:
