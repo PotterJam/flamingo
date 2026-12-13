@@ -8,7 +8,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @max_health 100
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
-  @pistol %{magazine: 8, cooldown: 4, reload: 36, damage: 34, knockback: 10}
+  @pistol %{magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10}
 
   def tick_rate, do: @tick_rate
   def radius, do: @radius

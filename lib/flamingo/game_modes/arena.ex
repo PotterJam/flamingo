@@ -148,18 +148,25 @@ defmodule Flamingo.GameModes.Arena do
     {bot_inputs, bots} = Bots.inputs(state)
     inputs = Map.merge(state.inputs, bot_inputs)
 
-    {players, fired} =
-      Enum.map_reduce(state.players, [], fn {id, player}, fired ->
+    {players, fired, pending} =
+      Enum.reduce(state.players, {%{}, [], %{}}, fn {id, player}, {players, fired, pending} ->
+        player = Shots.tick(player)
+        batch = Enum.reverse(Map.get(inputs, id, []))
+
+        {ready, waiting} =
+          if player.alive and not Map.has_key?(bots, id) and Shots.nearly_ready?(player) do
+            Enum.split_while(batch, &(not &1.fire))
+          else
+            {batch, []}
+          end
+
+        pending = if waiting == [], do: pending, else: Map.put(pending, id, Enum.reverse(waiting))
+
         {player, fired} =
-          inputs
-          |> Map.get(id, [])
-          |> Enum.reverse()
-          |> Enum.reduce({player, fired}, &apply_input(id, &1, &2, state.level.walls))
+          Enum.reduce(ready, {player, fired}, &apply_input(id, &1, &2, state.level.walls))
 
-        {{id, player}, fired}
+        {Map.put(players, id, player), fired, pending}
       end)
-
-    players = Map.new(players)
 
     {shots, impacts} =
       fired
@@ -174,7 +181,7 @@ defmodule Flamingo.GameModes.Arena do
       state
       | players: players,
         bots: bots,
-        inputs: %{},
+        inputs: pending,
         tick: tick,
         level: Level.damage(state.level, List.flatten(impacts)),
         shots: shots,
@@ -278,6 +285,7 @@ defmodule Flamingo.GameModes.Arena do
         winner: nil,
         resume_at: nil,
         players: spawn_players(state),
+        inputs: %{},
         level: Level.fresh(state.level.layout.id),
         history: [],
         shots: []

@@ -56,7 +56,6 @@ const ArenaGame = {
     let prediction: ReturnType<typeof predict> | null = null;
     let fog: ReturnType<typeof createFog> | null = null;
     let others: ReturnType<typeof interpolate> | null = null;
-    let seq = 0;
     let fired: (Tracer & { at: number })[] = [];
     let clock: number | null = null;
     let sent = 0;
@@ -142,14 +141,11 @@ const ArenaGame = {
       if (!world || !prediction || !others || !at || !server) return;
       const { shotAim, ...sampled } = input.sample(at);
       if (frame?.phase !== "playing" || !server.alive) return;
-      seq += 1;
-      const next = {
-        seq,
+      const { input: next, event } = prediction.apply({
         ...sampled,
         fire: !!shotAim,
         view_tick: others.renderTick(),
-      };
-      const event = prediction.apply(next);
+      });
       if (event === "fired" && shotAim) {
         const from = prediction.position()!;
         next.aim = shotAim(from);
@@ -159,7 +155,7 @@ const ArenaGame = {
         const { hit, to, impacts } = shoot(from, next.aim, targets, world);
         fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, age: 0, at: performance.now() });
         sounds.shot();
-        if (impacts.length) updateCover(destruction.predict(seq, impacts, next.aim));
+        if (impacts.length) updateCover(destruction.predict(next.seq, impacts, next.aim));
         if (hit) {
           effects.hit(to, next.aim);
           sounds.hit();

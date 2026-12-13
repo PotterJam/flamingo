@@ -21,7 +21,7 @@ const world: World = {
   max_health: 100,
   speed: 240,
   tick_rate: 30,
-  pistol: { magazine: 8, cooldown: 4, reload: 36, damage: 34, knockback: 10 },
+  pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10 },
 };
 
 const cat = {
@@ -37,6 +37,37 @@ const cat = {
   cooldown: 0,
   reloading: 0,
 };
+
+test("a refreshed player keeps a six-tick cadence with three ticks of input lag", () => {
+  const prediction = predict(world, () => world);
+  const fired = [];
+  for (let tick = 1; tick <= 30; tick++) {
+    const ack = Math.max(0, tick - 3);
+    const ammo = 8 - Math.ceil(ack / 6);
+    const cooldown = ack === 0 ? 0 : 6 - ((ack - 1) % 6);
+    prediction.reconcile({ ...cat, seq: 500 + ack, ammo, cooldown });
+
+    const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, reload: false, view_tick: tick });
+    expect(input.fire).toBe(event === "fired");
+    if (input.fire) fired.push(input.seq);
+  }
+  expect(fired).toEqual([501, 507, 513, 519, 525]);
+  expect(prediction.gun()?.ammo).toBe(3);
+});
+
+test("a batched acknowledgment does not restart the cooldown or replay blocked clicks", () => {
+  const prediction = predict(world, () => world);
+  const click = () => prediction.apply({ x: 0, y: 0, aim: 0, fire: true, reload: false, view_tick: 0 });
+
+  prediction.reconcile(cat);
+  expect(click().event).toBe("fired");
+  expect(click().input.fire).toBe(false);
+  prediction.reconcile({ ...cat, seq: 2, ammo: 7, cooldown: 6 });
+  for (let i = 3; i <= 6; i++) expect(click().event).toBeNull();
+  expect(click().event).toBe("fired");
+  prediction.reconcile({ ...cat, seq: 6, ammo: 7, cooldown: 2 });
+  expect(prediction.gun()?.ammo).toBe(6);
+});
 
 test("a tail beyond cover does not reveal a hidden body, but a partially exposed body does", () => {
   const fog = createFog(world);
@@ -110,7 +141,7 @@ test("only movement after the breaking input crosses the pane during replay", ()
   cover.receive(frame, 0);
   prediction.reconcile(player);
   for (const seq of [1, 2, 3, 4]) {
-    prediction.apply({ seq, x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, view_tick: 0 });
+    prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, view_tick: 0 });
     if (seq === 3) cover.predict(seq, [pane], 0);
   }
   expect(prediction.position()?.x).toBe(126);

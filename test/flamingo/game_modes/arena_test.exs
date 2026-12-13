@@ -40,6 +40,27 @@ defmodule Flamingo.GameModes.ArenaTest do
     state
   end
 
+  test "batched clicks cannot shorten the interval and idle ticks count toward it" do
+    state = game({10, 3}, {14, 3})
+    input = %{move: {0, 0}, aim: 0, fire: true, reload: false, view_tick: 0}
+
+    batch = fn state ->
+      Enum.reduce(1..10, state, fn n, acc ->
+        Arena.input(acc, :a, Map.put(input, :seq, state.players.a.seq + n))
+      end)
+    end
+
+    {:continue, state} = Arena.tick(batch.(state))
+    assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 7, seq: 10}}} = state
+
+    state = Enum.reduce(1..4, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    {:continue, state} = Arena.tick(batch.(state))
+    assert %{shots: [], players: %{a: %{ammo: 7}}} = state
+
+    {:continue, state} = Arena.tick(state)
+    assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 6, seq: 20}, b: %{health: 32}}} = state
+  end
+
   test "both players see the same round winner and only this round's kills" do
     roster = %{host_id: :a}
     state = game({10, 3}, {14, 3}) |> fire() |> fire() |> fire()

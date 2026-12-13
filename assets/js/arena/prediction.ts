@@ -1,23 +1,33 @@
 import type { Gun, Input, Player, World } from "./protocol";
-import { move, trigger, type Position, type Trigger } from "./rules";
+import { move, trigger, type Position } from "./rules";
 
 export const predict = (world: World, before: (seq: number) => World) => {
   let pending: Input[] = [];
+  let seq = 0;
+  let lastShot: number | null = null;
   let position: Position | null = null;
   let previous: Position | null = null;
   let gun: Gun | null = null;
 
-  const apply = (input: Input): Trigger => {
-    pending.push(input);
-    if (!position || !gun) return null;
+  const apply = (sample: Omit<Input, "seq">) => {
+    const input = { ...sample, seq: ++seq };
     previous = position;
-    position = move(position, input, world);
-    const pulled = trigger(gun, input, world);
+    position = move(position!, input, world);
+    const pulled = trigger(gun!, input, world);
+    input.fire = pulled.event === "fired";
+    input.reload = pulled.event === "reloading";
+    pending.push(input);
     gun = pulled.gun;
-    return pulled.event;
+    return { input, event: pulled.event };
   };
 
   const reconcile = (server: Player) => {
+    seq = Math.max(seq, server.seq);
+    for (const input of pending) {
+      if (input.seq > server.seq) break;
+      if (input.fire) lastShot = input.seq;
+    }
+    if (!server.cooldown) lastShot = null;
     pending = pending.filter((input) => input.seq > server.seq);
     const corrected = pending.reduce((at, input) => move(at, input, before(input.seq)), {
       x: server.x,
@@ -31,9 +41,10 @@ export const predict = (world: World, before: (seq: number) => World) => {
           }
         : corrected;
     position = corrected;
+    const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world.pistol.cooldown - server.seq);
     gun = pending.reduce((at, input) => trigger(at, input, world).gun, {
       ammo: server.ammo,
-      cooldown: server.cooldown,
+      cooldown,
       reloading: server.reloading,
     });
   };

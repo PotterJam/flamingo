@@ -3,19 +3,24 @@ defmodule Flamingo.GameModes.Arena.Shots do
 
   @rewind_ticks 10
   @history_ticks 12
+  @jitter_ticks 2
 
   def loaded, do: %{ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
 
-  def trigger(id, player, input, fired) do
-    pistol = Rules.pistol()
+  def nearly_ready?(player), do: max(player.cooldown, player.reloading) in 1..@jitter_ticks
+
+  def tick(player) do
     player = %{player | cooldown: max(player.cooldown - 1, 0)}
 
-    player =
-      case player.reloading do
-        1 -> %{player | reloading: 0, ammo: pistol.magazine}
-        0 -> player
-        left -> %{player | reloading: left - 1}
-      end
+    case player.reloading do
+      1 -> %{player | reloading: 0, ammo: Rules.pistol().magazine}
+      0 -> player
+      left -> %{player | reloading: left - 1}
+    end
+  end
+
+  def trigger(id, player, input, fired) do
+    pistol = Rules.pistol()
 
     cond do
       player.reloading > 0 ->
