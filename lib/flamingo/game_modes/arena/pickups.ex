@@ -12,11 +12,14 @@ defmodule Flamingo.GameModes.Arena.Pickups do
     stock(%{active: [], ready: ready, due: due}, 0)
   end
 
-  def step(pool, players, tick) do
+  def step(pool, players, tick, paths \\ %{}) do
+    active = pool.active
     pool = stock(pool, tick)
 
     Enum.reduce(pool.active, {pool, players}, fn item, {pool, players} ->
-      case collector(item, players) do
+      paths = if item in active, do: paths, else: %{}
+
+      case collector(item, players, paths) do
         nil ->
           {pool, players}
 
@@ -49,12 +52,14 @@ defmodule Flamingo.GameModes.Arena.Pickups do
     }
   end
 
-  defp collector(item, players) do
+  defp collector(item, players, paths) do
     candidates =
       for {id, %{alive: true} = player} <- players,
-          d = (player.x - item.x) ** 2 + (player.y - item.y) ** 2,
-          d <= (Rules.radius() + 12) ** 2,
           updated = collect(item.kind, player),
+          point <- [player | Map.get(paths, id, [])],
+          d = (point.x - item.x) ** 2 + (point.y - item.y) ** 2,
+          d <= (Rules.radius() + 12) ** 2,
+          collect(item.kind, point),
           do: {d, id, updated}
 
     Enum.min(candidates, fn -> nil end)

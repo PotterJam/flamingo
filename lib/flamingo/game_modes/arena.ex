@@ -197,9 +197,10 @@ defmodule Flamingo.GameModes.Arena do
     {bot_inputs, bots} = Bots.inputs(state)
     inputs = Map.merge(state.inputs, bot_inputs)
 
-    {players, {fired, grenades}, pending} =
-      Enum.reduce(state.players, {%{}, {[], state.grenades}, %{}}, fn {id, player},
-                                                                      {players, actions, pending} ->
+    initial = {%{}, {[], state.grenades}, %{}, %{}}
+
+    {players, {fired, grenades}, pending, paths} =
+      Enum.reduce(state.players, initial, fn {id, player}, {players, actions, pending, paths} ->
         player = Shots.tick(player)
         batch = Enum.reverse(Map.get(inputs, id, []))
 
@@ -212,10 +213,19 @@ defmodule Flamingo.GameModes.Arena do
 
         pending = if waiting == [], do: pending, else: Map.put(pending, id, Enum.reverse(waiting))
 
-        {player, actions} =
-          Enum.reduce(ready, {player, actions}, &apply_input(id, &1, &2, state.level.walls))
+        {player, actions, path} =
+          Enum.reduce(ready, {player, actions, []}, fn input, {before, actions, path} ->
+            {after_move, actions} = apply_input(id, input, {before, actions}, state.level.walls)
+            {after_move, actions, [after_move | path]}
+          end)
 
-        {Map.put(players, id, player), actions, pending}
+        paths =
+          case path do
+            [_ | [_ | _] = intermediate] -> Map.put(paths, id, intermediate)
+            _ -> paths
+          end
+
+        {Map.put(players, id, player), actions, pending, paths}
       end)
 
     {shots, impacts} =
@@ -236,7 +246,7 @@ defmodule Flamingo.GameModes.Arena do
         {blast, {players, [pieces | impacts]}}
       end)
 
-    {pickups, players} = Pickups.step(state.pickups, players, tick)
+    {pickups, players} = Pickups.step(state.pickups, players, tick, paths)
 
     %{
       state

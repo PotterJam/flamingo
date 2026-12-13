@@ -166,8 +166,7 @@ const ArenaGame = {
       if (event === "fired" && shotAim) {
         const from = prediction.position()!;
         next.aim = shotAim(from);
-        const targets = others
-          .players()
+        const targets = others.snapshot(next.view_tick).players
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
         const { hit, to, impacts } = shoot(from, next.aim, targets, world);
         fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, age: 0, at: performance.now() });
@@ -202,7 +201,8 @@ const ArenaGame = {
       const own = server.alive ? { ...server, ...predicted, ...prediction!.gun() } : server;
       if (server.alive && frame?.phase === "playing" && thrown > server.seq) own.grenades = 0;
       const you = world.you;
-      const drawn = others.players().flatMap((player) => {
+      const snapshot = others.snapshot();
+      const drawn = snapshot.players.flatMap((player) => {
         if (player.id === you) return [];
         const kill = killed.get(player.id);
         if (!kill) return [player];
@@ -278,7 +278,7 @@ const ArenaGame = {
         hud,
         fx,
         others.grenades(),
-        frame.pickups,
+        snapshot.pickups,
         seen,
       );
     };

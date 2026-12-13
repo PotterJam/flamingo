@@ -30,6 +30,9 @@ defmodule ArenaEditorTest do
   end
 
   test "only player markers designate starts, regardless of who fills them" do
+    markers = [%{kind: "pickup", at: [120, 45]} | @level.markers]
+    assert :ok = Level.check(Jason.encode!(%{@level | markers: markers}))
+
     for markers <- [
           [],
           [%{kind: "pickup", at: [90, 30]}],

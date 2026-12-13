@@ -110,6 +110,51 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Arena.frame(state).pickups == []
   end
 
+  test "crossing the edge of a pickup counts even when movement arrives in a batch" do
+    state = game({10, 3}, {14, 3})
+    a = %{state.players.a | grenades: 0}
+    spot = %{x: a.x + 8, y: a.y + 25}
+    state = %{state | players: %{state.players | a: a}, pickups: Pickups.fresh([spot])}
+    first = %{seq: 1, move: {1, 0}, aim: 0, fire: false, reload: false}
+    second = %{first | seq: 2}
+    moving = Arena.input(state, :a, first)
+    {:continue, midway} = Arena.tick(moving)
+    {:continue, separate} = Arena.tick(Arena.input(midway, :a, second))
+    {:continue, batched} = Arena.tick(Arena.input(moving, :a, second))
+
+    for result <- [separate, batched] do
+      assert result.players.a.x == a.x + 16
+      assert result.players.a.grenades == 1
+      assert Arena.frame(result).pickups == []
+    end
+
+    full = put_in(moving.players.a.grenades, 1)
+    {:continue, late} = Arena.tick(Arena.input(full, :a, Map.put(second, :throw, true)))
+    assert late.players.a.grenades == 0
+    assert Arena.frame(late).pickups == Arena.frame(full).pickups
+  end
+
+  test "Twilight Tower stocks its markers again after both pickups are taken" do
+    state = start(%{map: "twilight_tower"})
+    assert [first, second] = Arena.frame(state).pickups
+
+    players =
+      for {id, item} <- [a: first, b: second], into: %{} do
+        player = Map.fetch!(state.players, id)
+        {id, %{player | x: item.x, y: item.y, grenades: 0}}
+      end
+
+    {:continue, empty} = Arena.tick(%{state | players: players})
+    assert Arena.frame(empty).pickups == []
+    {:continue, reset} = Arena.tick(%{empty | phase: :round_over, resume_at: empty.tick})
+
+    for round <- [state, reset] do
+      assert [a, b] = Arena.frame(round).pickups
+      refute a == b
+      for item <- [a, b], do: assert(Map.delete(item, :kind) in state.level.layout.pickups)
+    end
+  end
+
   test "two simultaneous collections leave both spots cooling while another spot stocks" do
     spots = for x <- [5, 8, 11], do: Level.centre({x, 3})
     pool = Pickups.fresh(spots)
@@ -378,6 +423,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Map.take(joined.players.c, [:x, :y]) == Enum.at(starts, 2)
 
     for round <- [state, reset] do
+      assert Arena.frame(round).pickups == []
       positions = for {_, player} <- round.players, do: Map.take(player, [:x, :y])
       assert Enum.sort(positions) == Enum.sort(starts)
       for a <- positions, b <- positions, a < b, do: refute(Rules.sees?(a, b, round.level.walls))
