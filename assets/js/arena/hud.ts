@@ -68,7 +68,12 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.restore();
 };
 
-const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position, style: Style) => {
+const createCrosshair = (canvas: HTMLCanvasElement, style: Style) => {
+  const cursor = document.querySelector<HTMLCanvasElement>("#arena-crosshair")!;
+  const centre = CROSSHAIR + 3;
+  cursor.width = cursor.height = centre * 2;
+  const ctx = cursor.getContext("2d")!;
+  ctx.translate(centre, centre);
   ctx.beginPath();
   for (const [dx, dy] of [
     [1, 0],
@@ -76,8 +81,8 @@ const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position, style: Style
     [0, 1],
     [0, -1],
   ]) {
-    ctx.moveTo(at.x + dx * CROSSHAIR_GAP, at.y + dy * CROSSHAIR_GAP);
-    ctx.lineTo(at.x + dx * CROSSHAIR, at.y + dy * CROSSHAIR);
+    ctx.moveTo(dx * CROSSHAIR_GAP, dy * CROSSHAIR_GAP);
+    ctx.lineTo(dx * CROSSHAIR, dy * CROSSHAIR);
   }
   ctx.lineCap = "square";
   ctx.lineWidth = 5;
@@ -87,12 +92,24 @@ const drawCrosshair = (ctx: CanvasRenderingContext2D, at: Position, style: Style
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = style.cursor;
   ctx.stroke();
+
+  return (mouse: Position, spectating: boolean) => {
+    cursor.toggleAttribute("hidden", spectating);
+    if (spectating) return;
+
+    const x = 100 / canvas.width;
+    const y = 100 / canvas.height;
+    cursor.style.width = `${cursor.width * x}vw`;
+    cursor.style.height = `${cursor.height * y}vh`;
+    cursor.style.translate = `${(mouse.x - centre) * x}vw ${(mouse.y - centre) * y}vh`;
+  };
 };
 
 export type Hud = Player | { players: Player[]; scale: number } | null;
 
 export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
   const style = readStyle(ctx);
+  const crosshair = createCrosshair(ctx.canvas, style);
   const pistol = new Image();
   pistol.src = "/assets/arena/pistol.webp";
 
@@ -103,8 +120,10 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
   let mapped: World["pieces"];
 
   return (hud: Hud, aim: number, mouse: Position) => {
+    const spectator = !!hud && "players" in hud;
+    crosshair(mouse, spectator);
+
     if (hud) {
-      const spectator = "players" in hud;
       if (!spectator) drawMagazine(ctx, world, hud, pistol, style);
 
       if (mapped !== world.pieces) {
@@ -155,7 +174,5 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
       ctx.fill();
       ctx.restore();
     }
-
-    drawCrosshair(ctx, mouse, style);
   };
 };

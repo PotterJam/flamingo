@@ -1265,10 +1265,13 @@ defmodule Flamingo.RoomServerTest do
         token
       end
 
-    settings = %{game_mode: :arena, map: "santas_grotto"}
-    assert {:error, {:arena_capacity, 8}} = start_game_as(room_id, hd(tokens), settings)
+    for map <- ["santas_grotto", "twilight_tower"] do
+      assert {:error, {:arena_capacity, 8}} =
+               start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: map})
+    end
+
     :ok = leave_as(room_id, List.last(tokens))
-    assert :ok = start_game_as(room_id, hd(tokens), settings)
+    assert :ok = start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "twilight_tower"})
     assert {:error, :arena_full} = Rooms.join(room_id, "Late")
   end
 

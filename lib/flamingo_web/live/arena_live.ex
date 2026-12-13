@@ -6,12 +6,15 @@ defmodule FlamingoWeb.ArenaLive do
 
   def mount(%{"room_id" => room_id}, session, socket) do
     {:ok,
-     assign(socket,
+     socket
+     |> stream(:scores, [])
+     |> assign(
        room_id: room_id,
        playtest: session["arena_playtest"] == room_id,
        resume_token: nil,
        viewer_id: nil,
        host_id: nil,
+       finished: false,
        fog: true,
        result: nil
      )}
@@ -48,7 +51,36 @@ defmodule FlamingoWeb.ArenaLive do
           data-fog={to_string(@fog)}
           class="size-full cursor-none"
         />
-        <.result :if={@result} result={@result} />
+        <div :if={!@result} id="arena-roster">
+          <.scores scores={@streams.scores} viewer={@viewer_id} />
+        </div>
+        <canvas
+          id="arena-crosshair"
+          phx-update="ignore"
+          aria-hidden="true"
+          class="pointer-events-none absolute top-0 left-0"
+          hidden
+        />
+        <section :if={@finished} id="arena-final" aria-label="Final standings">
+          <img src={"/images/arena/winners/#{@result.animal}.webp"} alt="" />
+          <div class="arena-final-plate">
+            <div class="arena-board" style={"--letters: #{String.length(@result.name)}"}>
+              <h1>Match winner</h1>
+              <strong>{@result.name}</strong>
+              <.scores scores={@streams.scores} viewer={@viewer_id} />
+              <button
+                :if={@viewer_id == @host_id}
+                id="arena-return"
+                class="arena-test-action"
+                phx-click="return"
+              >
+                Back to lobby
+              </button>
+              <p :if={@viewer_id != @host_id}>Waiting for host</p>
+            </div>
+          </div>
+        </section>
+        <.result :if={@result && !@finished} result={@result} />
         <div :if={@playtest} class="absolute top-4 left-4 flex gap-2">
           <button id="arena-enable-sound" class="arena-test-action" hidden>Enable sound</button>
           <button id="arena-respawn" class="arena-test-action" phx-click="respawn" hidden>
@@ -83,6 +115,23 @@ defmodule FlamingoWeb.ArenaLive do
         </dialog>
       </main>
     </Layouts.app>
+    """
+  end
+
+  defp scores(assigns) do
+    ~H"""
+    <ol id="arena-scores" phx-update="stream" aria-label="Rounds won">
+      <li
+        :for={{id, player} <- @scores}
+        id={id}
+        aria-current={player.id == @viewer && "true"}
+        data-dead={!player.alive}
+      >
+        <img src={"/images/arena/winners/#{player.animal}.webp"} alt="" />
+        <span>{player.name}</span>
+        <b>{player.wins}</b>
+      </li>
+    </ol>
     """
   end
 
@@ -124,6 +173,11 @@ defmodule FlamingoWeb.ArenaLive do
     """
   end
 
+  def handle_event("return", _params, socket) do
+    Rooms.return_to_lobby(socket.assigns.room_id)
+    {:noreply, socket}
+  end
+
   def handle_event("respawn", _params, %{assigns: %{playtest: true}} = socket) do
     Rooms.command(socket.assigns.room_id, :respawn)
     {:noreply, socket}
@@ -141,7 +195,10 @@ defmodule FlamingoWeb.ArenaLive do
 
   defp apply_snapshot(socket, snapshot),
     do:
-      assign(socket,
+      socket
+      |> stream(:scores, snapshot.scores, reset: true)
+      |> assign(
+        finished: snapshot.phase == :ended and match?(%{match: true}, snapshot.result),
         viewer_id: snapshot.viewer_id,
         host_id: snapshot.host_id,
         fog: snapshot.fog,

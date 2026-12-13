@@ -1,7 +1,8 @@
 defmodule Flamingo.GameModes.Arena do
   alias Flamingo.GameModes.Arena.{Bots, Level, Rules, Shots, Spawns}
 
-  @max_bots 7
+  @max_players 8
+  @max_bots @max_players - 1
   @impact_ms 600
   @first_mark_ms 2000
   @mark_interval_ms 180
@@ -33,6 +34,9 @@ defmodule Flamingo.GameModes.Arena do
 
   def admit_member(%{phase: :lobby} = state, _member, _context), do: ok(state)
 
+  def admit_member(state, _member, _context) when map_size(state.players) >= @max_players,
+    do: {:error, :arena_full}
+
   def admit_member(state, %{id: id, name: name}, context) do
     case Spawns.vacant(state.level.layout, state.players) do
       nil -> {:error, :arena_full}
@@ -55,14 +59,15 @@ defmodule Flamingo.GameModes.Arena do
     bots = Map.get(settings, :bots, 0)
     level = Level.fresh(Level.select(settings[:map]))
     order = context.roster.player_order
-    vacancies = length(level.layout.spawns) - length(order)
+    capacity = min(@max_players, length(level.layout.spawns))
+    vacancies = capacity - length(order)
 
     cond do
       bots not in 0..@max_bots ->
         {:error, :invalid_bots}
 
       vacancies < 0 ->
-        {:error, {:arena_capacity, length(level.layout.spawns)}}
+        {:error, {:arena_capacity, capacity}}
 
       true ->
         hunters = for n <- 1..min(bots, vacancies)//1, do: {"bot-#{n}", Bots.hunter()}
@@ -122,8 +127,25 @@ defmodule Flamingo.GameModes.Arena do
       map: state.level.layout.id,
       host_id: roster.host_id,
       fog: state.settings.fog,
+      scores: scores(state),
       result: result(state)
     }
+
+  defp scores(%{phase: :ended, winner: %{match: true, standings: standings}}), do: standings
+
+  defp scores(state) do
+    for id <- state.player_order do
+      player = state.players[id]
+
+      %{
+        id: id,
+        name: player.name,
+        animal: player.animal,
+        alive: player.alive,
+        wins: Map.get(state.wins, id, 0)
+      }
+    end
+  end
 
   defp result(%{phase: :impact}), do: nil
   defp result(%{phase: :round_over, winner: nil}), do: :draw
@@ -224,15 +246,14 @@ defmodule Flamingo.GameModes.Arena do
         %{state | phase: :round_over, resume_at: state.tick + 3 * Rules.tick_rate()}
 
       [id] when map_size(state.players) > 1 ->
-        wins = Map.update(state.wins, id, 1, &(&1 + 1))
-        winner = winner(state, id, wins[id])
+        state = %{state | wins: Map.update(state.wins, id, 1, &(&1 + 1))}
+        winner = winner(state, id)
 
         %{
           state
           | phase: :impact,
             winner: winner,
-            resume_at: winner.started_at + ceil(winner.duration * Rules.tick_rate() / 1000),
-            wins: wins
+            resume_at: winner.started_at + ceil(winner.duration * Rules.tick_rate() / 1000)
         }
 
       _ ->
@@ -251,9 +272,10 @@ defmodule Flamingo.GameModes.Arena do
 
   defp advance(state), do: state
 
-  defp winner(state, id, wins) do
+  defp winner(state, id) do
     player = state.players[id]
     marks = for i <- 0..(player.kills - 1)//1, do: @first_mark_ms + i * @mark_interval_ms
+    match = state.wins[id] >= @wins_needed
 
     %{
       id: id,
@@ -261,7 +283,8 @@ defmodule Flamingo.GameModes.Arena do
       name: player.name,
       animal: player.animal,
       kills: player.kills,
-      match: wins >= @wins_needed,
+      match: match,
+      standings: if(match, do: Enum.sort_by(scores(state), & &1.wins, :desc)),
       started_at: state.tick + ceil(@impact_ms * Rules.tick_rate() / 1000),
       marks: marks,
       duration: List.last(marks, @first_mark_ms) + @hold_ms + @exit_ms

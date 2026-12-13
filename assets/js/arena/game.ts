@@ -106,6 +106,12 @@ const ArenaGame = {
         preload = undefined;
       },
       onFrame: (next) => {
+        if (next.phase === "playing" || next.phase === "impact") {
+          for (const { id, alive } of next.players) {
+            document.getElementById(`scores-${id}`)?.toggleAttribute("data-dead", !alive);
+          }
+        }
+
         if (next.round !== frame?.round) {
           camera = createCamera();
           input.reset();

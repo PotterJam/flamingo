@@ -76,6 +76,10 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:continue, next} = Arena.tick(%{state | tick: state.resume_at - 1})
     assert is_nil(Arena.view(next, :a, roster).result)
+    scores = Arena.view(next, :a, roster).scores
+    assert [%{id: :b, alive: true, wins: 0}, %{id: :a, alive: true, wins: 1}] = scores
+    assert scores == Arena.view(next, :b, roster).scores
+
     {:continue, next} = Arena.tick(put_in(next.players.b.alive, false))
 
     assert %{kills: 0, marks: [], duration: 7500, match: false} =
@@ -89,6 +93,9 @@ defmodule Flamingo.GameModes.ArenaTest do
     state = state |> fire() |> fire() |> fire()
     refute state.players.b.alive
     assert state.phase == :playing
+
+    assert [%{id: :b, alive: false}, %{id: :a, alive: true}, %{id: :c, alive: true}] =
+             Arena.view(state, :c, %{host_id: :a}).scores
 
     {:ok, %{state: state}} = Arena.remove_member(state, :b, %{}, %{})
     state = update_in(state.players.c, &Map.merge(&1, Level.centre({14, 3})))
@@ -107,11 +114,15 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   test "the deciding round keeps its result after the match ends and the winner leaves" do
     state = game({10, 3}, {14, 3})
-    state = %{state | wins: %{a: 2}} |> fire() |> fire() |> fire() |> finish_impact()
+    state = %{state | wins: %{a: 2, b: 1}} |> fire() |> fire() |> fire() |> finish_impact()
     assert %{match: true, kills: 1} = Arena.view(state, :b, %{host_id: :a}).result
 
     {{:finished, _}, ended} = Arena.tick(%{state | tick: state.resume_at - 1})
+    scores = Arena.view(ended, :a, %{host_id: :a}).scores
+    assert [%{id: :a, wins: 3}, %{id: :b, wins: 1}] = scores
     {:ok, %{state: ended}} = Arena.remove_member(ended, :a, %{}, %{})
+
+    assert ^scores = Arena.view(ended, :b, %{host_id: :b}).scores
 
     assert %{name: "a", match: true, kills: 1, elapsed: 7500} =
              Arena.view(ended, :b, %{host_id: :b}).result
@@ -175,6 +186,13 @@ defmodule Flamingo.GameModes.ArenaTest do
         assert Rules.settle(point, walls) == point
       end
     end
+  end
+
+  test "bots share the eight player limit even when the map has spare starts" do
+    state = start(%{map: "twilight_tower", bots: Arena.max_bots()})
+    assert map_size(state.bots) == 6
+    assert map_size(state.players) == 8
+    assert {:error, :arena_full} = Arena.admit_member(state, %{id: :c, name: "c"}, %{})
   end
 
   test "bots fill only vacant grotto starts and players spawn out of sight each round" do
