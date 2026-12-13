@@ -38,7 +38,7 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  precision highp int;
  in vec2 uv;out vec4 result;uniform sampler2D scene,lights,visibility;
  uniform bool fogged;
- const vec4 controls=vec4(.15,.30,.10,.08);
+ const vec3 weights=vec3(.2126,.7152,.0722);
  uniform uint tick;
  uniform vec2 camera;
  const vec2 grain=vec2(1.2,.85);
@@ -59,25 +59,34 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  vec3 sampleScene(vec2 pos){
    return texture(scene,pos).rgb;
  }
- void main(){vec3 col=sampleScene(uv);
- vec2 px=1./vec2(textureSize(scene,0));vec2 d=uv-.5;vec2 off=px*(.35+controls.z*1.65);
- vec3 blurred=(sampleScene(uv+off)+sampleScene(uv-off)+sampleScene(uv+vec2(off.x,-off.y))+sampleScene(uv+vec2(-off.x,off.y)))*.25;
- col=mix(col,blurred,controls.z*.93);vec2 drift=px*d*.72;
- col.r+=(sampleScene(uv+drift).r-sampleScene(uv).r)*.8;col.b+=(sampleScene(uv-drift).b-sampleScene(uv).b)*.8;
+ void main(){
+ vec2 px=1./vec2(textureSize(scene,0));
+ vec2 d=uv-.5;
+ vec3 centre=sampleScene(uv);
+ vec3 neighbours=(sampleScene(uv+px)+sampleScene(uv-px)
+                 +sampleScene(uv+vec2(px.x,-px.y))+sampleScene(uv+vec2(-px.x,px.y)))*.25;
+ vec3 col=centre+clamp((centre-neighbours)*.40,-.045,.045);
+
+ vec2 drift=px*d*.18;
+ col.r+=(sampleScene(uv+drift).r-centre.r)*.8;
+ col.b+=(sampleScene(uv-drift).b-centre.b)*.8;
+
  vec2 lightUV=(camera+uv/px)/(2.*vec2(textureSize(lights,0)));
  float seen=fogged?texture(visibility,uv).a:1.;
  vec3 m=texture(lights,lightUV).rgb*seen;
  bool cold=m.b>m.r;
  vec3 tint=cold?vec3(.17,.67,1.):vec3(1.,.56,.17);
  vec3 fringe=cold?vec3(.055,.45,1.):vec3(1.,.17,.055);
- col+=(1.-col)*(tint*max(m.r,m.b)*controls.x*1.9+fringe*m.g*controls.y*2.)*(1.-min(m.r,m.b));
- col*=1.-.34*dot(d,d)*1.6;
- float luma=clamp(dot(col,vec3(.2126,.7152,.0722)),0.,1.);
+ float bloom=mix(.25,1.,smoothstep(.08,.48,dot(col,weights)))*.19;
+ col+=(1.-col)*(tint*max(m.r,m.b)*bloom*1.9+fringe*m.g*.32*2.)*(1.-min(m.r,m.b));
+ col*=1.-.29*dot(d,d)*1.6;
+
+ float luma=clamp(dot(col,weights),0.,1.);
  float grey=mix(.5,luma*${FOG_BRIGHTNESS},${FOG_CONTRAST});
  col=mix(vec3(grey),col,seen);
  luma=mix(grey,luma,seen);
  float response=mix(1.,4.*luma*(1.-luma),grain.y);
- col+=controls.w*.29*response*emulsion((gl_FragCoord.xy-.5)/grain.x);
+ col+=.08*.29*response*emulsion((gl_FragCoord.xy-.5)/grain.x);
  result=vec4(col,1.);}`,
   );
   gl.linkProgram(program);
