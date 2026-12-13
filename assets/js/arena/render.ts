@@ -5,40 +5,16 @@ import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tr
 import type { Position } from "./rules";
 import { drawCharacter, type Motion } from "./characters";
 import { layer, office } from "./office";
-import { createFilm, fogColour } from "./film";
+import { createFilm } from "./film";
+import { createFogMask } from "./fogMask";
 import { createCover } from "./cover";
 
 const INK = "#111827";
 const YOU = "#f472b6";
-const FOG = `rgb(${fogColour.join(",")})`;
-const FOG_BLUR = 3;
-
-const fogLayer = document.createElement("canvas");
-
-const drawFog = (ctx: CanvasRenderingContext2D, seen: Position[][], camera: Position, strength: number) => {
-  const pad = FOG_BLUR * 3;
-  fogLayer.width = ctx.canvas.width + pad * 2;
-  fogLayer.height = ctx.canvas.height + pad * 2;
-  const fog = fogLayer.getContext("2d")!;
-  fog.translate(pad - camera.x, pad - camera.y);
-  fog.fillRect(camera.x - pad, camera.y - pad, fogLayer.width, fogLayer.height);
-  fog.globalCompositeOperation = "destination-out";
-  for (const polygon of seen) {
-    fog.beginPath();
-    polygon.forEach((point, i) => (i === 0 ? fog.moveTo(point.x, point.y) : fog.lineTo(point.x, point.y)));
-    fog.closePath();
-    fog.fill();
-  }
-  ctx.save();
-  ctx.globalAlpha = strength;
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.filter = `blur(${FOG_BLUR}px)`;
-  ctx.drawImage(fogLayer, -pad, -pad);
-  ctx.restore();
-};
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
   const room = office(world);
+  const fog = createFogMask();
   const drawHud = createHud(ctx, world);
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
   const cover = createCover(world, room.lighting);
@@ -133,7 +109,10 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     ctx.save();
     ctx.translate(-camera.x, -camera.y);
     ctx.drawImage(room.floor, 0, 0);
-    cover.draw(ctx);
+    cover.drawShadows(ctx);
+    const fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
+
+    cover.drawDebris(ctx);
     drawStains(ctx, effects.splats);
     if (target) {
       const palette = death ? "death" : players.find((p) => p.id === world.you)!.animal;
@@ -150,25 +129,24 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World) => {
     }
     players.forEach(drawPlayer);
     drawSpray(ctx, effects.specks, !!target);
+    if (fade) fog.mask(ctx, !!target);
+
+    ctx.save();
     if (target) ctx.filter = "brightness(0)";
     ctx.drawImage(cover.furniture, 0, 0);
     ctx.restore();
-    if (seen) drawFog(ctx, seen.polygons, camera, seen.strength);
-    ctx.save();
-    ctx.translate(-camera.x, -camera.y);
+
     seen?.sensed.forEach(drawPlayer);
     if (target) ctx.filter = "brightness(0)";
     ctx.drawImage(room.walls, 0, 0);
     ctx.drawImage(cover.partitions, 0, 0);
     ctx.restore();
-    const filtered = !target && room.glow && film?.apply(ctx, room.glow, camera, time);
-    if (seen && !filtered) {
-      ctx.save();
-      ctx.globalCompositeOperation = "destination-over";
-      ctx.fillStyle = target ? "#120919" : FOG;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      ctx.restore();
+
+    if (!target) {
+      const filtered = room.glow && film?.apply(ctx, room.glow, camera, time, fade);
+      if (fade && !filtered) fog.shade(ctx);
     }
+
     if (impact?.cel === "release") {
       ctx.save();
       ctx.globalAlpha = impact.strength;

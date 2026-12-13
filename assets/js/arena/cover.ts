@@ -145,17 +145,15 @@ export const createCover = (world: World, lighting: Lighting) => {
     paint(recast);
   };
 
-  const draw = (ctx: CanvasRenderingContext2D) => {
+  const drawShadows = (ctx: CanvasRenderingContext2D) => {
+    ctx.save();
     ctx.globalAlpha = 0.55;
     ctx.drawImage(casts.canvas, 0, 0);
-    ctx.globalAlpha = 1;
-    debris.draw(ctx);
-    ctx.save();
     ctx.globalCompositeOperation = "multiply";
-    ctx.globalAlpha = 0.55;
     ctx.drawImage(furniture.canvas, 1, 3);
     ctx.drawImage(partitions.canvas, 1, 3);
     ctx.restore();
   };
-  return { furniture: furniture.canvas, partitions: partitions.canvas, update, draw };
+
+  return { furniture: furniture.canvas, partitions: partitions.canvas, update, drawShadows, drawDebris: debris.draw };
 };
