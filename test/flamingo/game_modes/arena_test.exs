@@ -388,12 +388,12 @@ defmodule Flamingo.GameModes.ArenaTest do
              Arena.view(finish_impact(state), first, %{host_id: first}).result
   end
 
-  test "every player start has room for the full player radius" do
+  test "every player start and pickup spot has room for the full player radius" do
     for {_, map} <- Level.options() do
-      %{walls: walls, layout: %{spawns: starts}} = Level.fresh(map)
+      %{walls: walls, layout: %{spawns: starts, pickups: pickups}} = Level.fresh(map)
       assert [_ | _] = starts
 
-      for point <- starts do
+      for point <- starts ++ pickups do
         assert Rules.clear?(point, point, walls, :movement)
         assert Rules.settle(point, walls) == point
       end
@@ -423,7 +423,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Map.take(joined.players.c, [:x, :y]) == Enum.at(starts, 2)
 
     for round <- [state, reset] do
-      assert Arena.frame(round).pickups == []
+      assert length(Arena.frame(round).pickups) == 2
       positions = for {_, player} <- round.players, do: Map.take(player, [:x, :y])
       assert Enum.sort(positions) == Enum.sort(starts)
       for a <- positions, b <- positions, a < b, do: refute(Rules.sees?(a, b, round.level.walls))
