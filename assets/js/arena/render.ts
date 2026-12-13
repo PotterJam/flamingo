@@ -1,4 +1,4 @@
-import type { Grenade, Player, World } from "./protocol";
+import type { Grenade, Pickup, Player, World } from "./protocol";
 import { createHud, type Hud } from "./hud";
 import type { Effects } from "./effects";
 import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tracer } from "./ink";
@@ -9,6 +9,7 @@ import { createFilm } from "./film";
 import { createFogMask } from "./fogMask";
 import type { Scene } from "./scene";
 import { drawBlast, drawGrenade, drawScorch } from "./grenades";
+import { drawPickup } from "./pickups";
 
 const INK = "#111827";
 const YOU = "#f472b6";
@@ -31,6 +32,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     hud: Hud,
     effects: Effects,
     grenades: Grenade[],
+    pickups: Pickup[],
     seen: { polygons: Position[][]; sensed: Player[]; strength: number } | null,
   ) => {
     const { impact, reduced } = effects;
@@ -116,6 +118,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     for (const blast of effects.blasts) drawScorch(ctx, blast);
     cover.drawDebris(ctx);
     drawStains(ctx, effects.splats);
+    if (!target) {
+      for (const item of pickups) drawPickup(ctx, item, scene[item.kind]);
+    }
     if (target) {
       const palette = death ? "death" : players.find((p) => p.id === world.you)!.animal;
       drawImpactFrame(ctx, target.x - camera.x, target.y - camera.y, target.cel === "strike", palette);

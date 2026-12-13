@@ -51,7 +51,7 @@ function render() {
     : 'Click to place. This prop is decorative.';
   if (tool === 'select') $('hint').textContent = selection?.layer === 'floors'
     ? 'Drag a blue midpoint to add a corner. Delete removes the selected corner or floor.'
-    : 'Drag to move. Select a wall to edit it or drag either end. P = player, W = weapon.';
+    : 'Drag to move. Select a wall to edit it or drag either end. P = player, W = weapon, + = pickup.';
   storage.status();
 }
 
@@ -66,6 +66,7 @@ function choose(next) {
     wall: 'Drag to draw. Shift snaps to 15°. Turn artwork off to see indestructible stripes.',
     floor: 'Drag a rectangle. Use Select to move its corners.',
     player: 'Click to place a player start. Humans and bots use the same spots.',
+    pickup: 'Click to place a random pickup spot. Empty spots are hidden in play.',
   }[tool] ?? `Click to place a ${tool}.`;
   render();
 }

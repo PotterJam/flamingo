@@ -30,6 +30,7 @@ defmodule Flamingo.GameModes.Arena.Level do
       decals: decals,
       pieces: pieces,
       cells: pieces |> Enum.with_index() |> Map.new(fn {p, i} -> {i, Geometry.cells(p)} end),
+      pickups: for(%{"kind" => "pickup", "at" => [x, y]} <- map["markers"], do: %{x: x, y: y}),
       spawns: for(%{"kind" => "player", "at" => [x, y]} <- map["markers"], do: %{x: x, y: y})
     }
 

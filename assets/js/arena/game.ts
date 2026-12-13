@@ -187,7 +187,7 @@ const ArenaGame = {
     const render = () => {
       raf = requestAnimationFrame(render);
       const server = me();
-      if (!world || !others || !server) return;
+      if (!world || !others || !frame || !server) return;
       const tickMs = 1000 / world.tick_rate;
       const now = performance.now();
       clock ??= now;
@@ -278,6 +278,7 @@ const ArenaGame = {
         hud,
         fx,
         others.grenades(),
+        frame.pickups,
         seen,
       );
     };

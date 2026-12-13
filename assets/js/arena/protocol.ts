@@ -50,6 +50,7 @@ export type Shot = {
   x2: number;
   y2: number;
 };
+export type Pickup = { kind: "grenade"; x: number; y: number };
 export type Grenade = {
   shooter: string;
   seq: number;
@@ -69,6 +70,7 @@ export type Frame = {
   phase: "playing" | "impact" | "round_over" | "ended";
   winner: string | null;
   players: Player[];
+  pickups: Pickup[];
   grenades: Grenade[];
   blasts: { x: number; y: number; hits: Shot[]; pieces: number[] }[];
   shots: Shot[];

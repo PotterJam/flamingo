@@ -52,7 +52,7 @@ defmodule ArenaEditor.Level do
   defp marker?(%{"kind" => "weapon", "weapon" => type, "at" => p}),
     do: type in ~w(shotgun grenade pistol) and point?(p)
 
-  defp marker?(%{"kind" => "player", "at" => p}), do: point?(p)
+  defp marker?(%{"kind" => kind, "at" => p}) when kind in ~w(player pickup), do: point?(p)
   defp marker?(_), do: false
 
   defp floor?(%{"texture" => texture, "points" => points}),

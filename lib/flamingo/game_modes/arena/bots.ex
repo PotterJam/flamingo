@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena.Bots do
-  alias Flamingo.GameModes.Arena.{Grenades, Level, Rules}
+  alias Flamingo.GameModes.Arena.{Grenades, Level, Pickups, Rules}
 
   @range 160
   @reaction_ticks 8
@@ -48,11 +48,19 @@ defmodule Flamingo.GameModes.Arena.Bots do
       {target_id, target} ->
         seen = Rules.sees?(me, target, state.level.walls)
         open = Rules.clear?(me, target, state.level.walls, :movement)
+        range = distance(me, target)
         brain = watch(brain, target_id, seen, state.tick)
+
+        pickup =
+          Enum.find(state.pickups.active, fn item ->
+            distance(me, item) <= @range and Pickups.collect(item.kind, me) != nil and
+              Rules.clear?(me, item, state.level.walls, :movement)
+          end)
 
         move =
           cond do
-            open and distance(me, target) <= @range -> {0, 0}
+            pickup -> toward(me, pickup)
+            open and range <= @range -> {0, 0}
             open -> toward(me, target)
             true -> step(me, fields[target_id])
           end
@@ -64,7 +72,10 @@ defmodule Flamingo.GameModes.Arena.Bots do
             {false, {x, y}} -> :math.atan2(y, x)
           end
 
-        {input(state, me, move, aim, fire?(state, brain, seen)), brain}
+        fire = fire?(state, brain, seen)
+        toss = fire and open and me.grenades > 0 and range >= 300 and range <= 410
+        action = input(state, me, move, aim, fire and not toss)
+        {Map.put(action, :throw, toss), brain}
     end
   end
 
@@ -72,7 +83,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
     do: {input(state, me, {0, 0}, me.aim, false), %{brain | target: nil}}
 
   defp input(state, me, move, aim, fire),
-    do: %{seq: me.seq, move: move, aim: aim, fire: fire, reload: false, view_tick: state.tick}
+    do: %{seq: me.seq + 1, move: move, aim: aim, fire: fire, reload: false, view_tick: state.tick}
 
   defp watch(brain, target, true, _tick) when brain.target == target, do: brain
   defp watch(brain, target, true, tick), do: %{brain | target: target, since: tick}

@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena do
-  alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Rules, Shots, Spawns}
+  alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Pickups, Rules, Shots, Spawns}
 
   @max_players 8
   @max_bots @max_players - 1
@@ -26,6 +26,7 @@ defmodule Flamingo.GameModes.Arena do
       inputs: %{},
       tick: 0,
       level: Level.fresh(),
+      pickups: Pickups.fresh([]),
       history: [],
       grenades: [],
       blasts: [],
@@ -77,6 +78,7 @@ defmodule Flamingo.GameModes.Arena do
         state = %{
           state
           | level: level,
+            pickups: Pickups.fresh(level.layout.pickups),
             bots: Map.new(hunters),
             settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
         }
@@ -234,9 +236,12 @@ defmodule Flamingo.GameModes.Arena do
         {blast, {players, [pieces | impacts]}}
       end)
 
+    {pickups, players} = Pickups.step(state.pickups, players, tick)
+
     %{
       state
       | players: players,
+        pickups: pickups,
         bots: bots,
         inputs: pending,
         tick: tick,
@@ -257,6 +262,7 @@ defmodule Flamingo.GameModes.Arena do
       wins: state.wins,
       phase: state.phase,
       winner: state.winner && state.winner.id,
+      pickups: state.pickups.active,
       grenades: state.grenades,
       blasts: state.blasts,
       players:
@@ -351,6 +357,7 @@ defmodule Flamingo.GameModes.Arena do
         resume_at: nil,
         players: spawn_players(state),
         inputs: %{},
+        pickups: Pickups.fresh(state.level.layout.pickups),
         level: Level.fresh(state.level.layout.id),
         history: [],
         grenades: [],

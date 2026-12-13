@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Arena
-  alias Arena.{Bots, Grenades, Level, Rules}
+  alias Arena.{Bots, Grenades, Level, Pickups, Rules}
 
   defp start(settings) do
     players =
@@ -93,6 +93,54 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert x > state.players.a.x
     assert state.players.a.grenades == 0
     assert [%{seq: 1}] = toss(state, {0, 0}).grenades
+  end
+
+  test "only the closest living player with room gets the pickup" do
+    spot = Level.centre({5, 3})
+    state = game({5, 3}, {5, 3})
+    {:continue, state} = Arena.tick(%{state | pickups: Pickups.fresh([spot])})
+    assert [%{kind: :grenade}] = Arena.frame(state).pickups
+
+    a = %{state.players.a | grenades: 0, x: spot.x + 20}
+    b = %{state.players.b | grenades: 0, x: spot.x + 5}
+    dead = %{b | alive: false, x: spot.x}
+    {:continue, state} = Arena.tick(%{state | players: %{a: a, b: b, dead: dead}})
+
+    assert %{a: ^a, b: %{grenades: 1}, dead: ^dead} = state.players
+    assert Arena.frame(state).pickups == []
+  end
+
+  test "two simultaneous collections leave both spots cooling while another spot stocks" do
+    spots = for x <- [5, 8, 11], do: Level.centre({x, 3})
+    pool = Pickups.fresh(spots)
+    [a, b] = pool.active
+    players = game({5, 3}, {8, 3}).players
+    players = %{a: %{players.a | grenades: 0, x: a.x}, b: %{players.b | grenades: 0, x: b.x}}
+
+    {pool, %{a: %{grenades: 1}, b: %{grenades: 1}}} = Pickups.step(pool, players, 100)
+    {pool, _} = Pickups.step(pool, %{}, 189)
+    assert pool.active == []
+    {pool, _} = Pickups.step(pool, %{}, 280)
+    assert [other] = pool.active
+    refute other in [a, b]
+    {pool, _} = Pickups.step(pool, %{}, 549)
+    assert pool.active == [other]
+    {pool, _} = Pickups.step(pool, %{}, 850)
+    assert [returned, ^other] = pool.active
+    assert returned in [a, b]
+  end
+
+  test "a hunter collects a nearby grenade and can spend it when firing is enabled" do
+    state = game({20, 11}, {10, 11})
+    state = put_in(state.players.b.grenades, 0)
+    state = %{state | bots: %{b: Bots.hunter()}, pickups: Pickups.fresh([Level.centre({8, 11})])}
+    state = Enum.reduce(1..10, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    assert state.players.b.grenades == 1
+    assert Arena.frame(state).pickups == []
+
+    {:continue, state} = Arena.tick(put_in(state.settings.bots_fire, true))
+    assert [%{shooter: :b}] = state.grenades
+    assert state.players.b.grenades == 0
   end
 
   test "a hunter retreats from an incoming grenade even in firing range" do

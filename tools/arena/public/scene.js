@@ -1,6 +1,6 @@
 import { prop } from './art.js';
 
-const colours = { concrete: '#454f5c', wood: '#a96735', glass: '#20a8c3', player: '#178151', weapon: '#8648bc' };
+const colours = { concrete: '#454f5c', wood: '#a96735', glass: '#20a8c3', player: '#178151', weapon: '#8648bc', pickup: '#ba620d' };
 const blue = '#175bf2';
 
 const handle = ([cx, cy], key, unit) => `<circle cx="${cx}" cy="${cy}" r="${6*unit}" fill="white" stroke="${blue}" stroke-width="${2*unit}" data-handle="${key}"/>`;
@@ -54,7 +54,7 @@ export function draw(map, tool, selection, options) {
       ${pendants.join('')}
       ${map.markers.map(({kind, at}, i) => `<g data-index="${i}" data-layer="markers" transform="translate(${at})">
         <circle r="17" fill="${colours[kind]}" stroke="${selected === 'markers' && i === index ? blue : 'white'}" stroke-width="4"/>
-        <text fill="white" text-anchor="middle" y="7" font-size="20" font-weight="bold">${kind[0].toUpperCase()}</text></g>`).join('')}
+        <text fill="white" text-anchor="middle" y="7" font-size="20" font-weight="bold">${kind === 'pickup' ? '+' : kind[0].toUpperCase()}</text></g>`).join('')}
       ${wall ? handle(wall.from, 'from', unit) + handle(wall.to, 'to', unit) : ''}
       ${floor ? corners(floor.points, selection.corner, unit) : ''}
     </g>

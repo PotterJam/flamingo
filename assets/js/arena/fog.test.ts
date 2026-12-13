@@ -194,7 +194,7 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
   const shot = { shooter: cat.id, hit: "victim", lethal: true, damage: 34, x1: 200, y1: 108, x2: 60, y2: 108 };
   const frame: Frame = {
     tick: 10, round: 1, phase: "playing", players: [cat], winner: null, wins: {},
-    shots: [shot], broken: [[0, 180]], damage: {}, grenades: [], blasts: [],
+    shots: [shot], broken: [[0, 180]], damage: {}, pickups: [], grenades: [], blasts: [],
   };
   remote.push(frame);
   cover.receive(frame, 1);
