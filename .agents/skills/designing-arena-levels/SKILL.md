@@ -1,11 +1,13 @@
 ---
 name: designing-arena-levels
-description: "Guides art direction for Flamingo Arena maps, props and lighting. Use when designing or reviewing levels, furnishing rooms, painting sprites, tuning light and shadows, or making a map feel less repetitive or more believable. Skip HUD, character art and engine-only work."
+description: "Guides art direction for Flamingo Arena maps, props and lighting. Use when designing or reviewing levels, furnishing rooms, painting scenery sprites, tuning light and shadows, or making a map feel less repetitive or more believable. Skip HUD, character art and engine-only work."
 ---
 
 # Designing Arena levels
 
 Design the place as it was five minutes before the players arrived. What were people doing here? The player should be able to tell from above, at game scale, without a label.
+
+For the shared anime look, primary visual references and how moving cels sit against the painting, see [designing-arena-art](../designing-arena-art/SKILL.md).
 
 ## Start with the place
 
@@ -56,6 +58,6 @@ Compare the same views before and after at gameplay zoom. Walk a character from 
 
 Keep the editable map in `priv/arena/levels/` in the game repo and reuse the shared prop catalogue. Review the whole plan without fog, then walk each changed room in the real game with fog on. Check from both sides of a doorway.
 
-- Separate walking from seeing. A low table or half-height counter stops feet but lets you see across it. A rug does neither. Hide props in fog, including their shadows and debris.
+- Separate walking from seeing. A low table or half-height counter stops feet but lets you see across it. A rug does neither. Keep props visible in dark greyscale beyond sightlines. Check that hidden players and their shadows stay hidden.
 - Damage a prop once, then break it. Preserve the finish through partial damage: crack the paint instead of swapping a white partition for brown timber. Match the impact, break sound, fragments and their weight to the material. Porcelain drops in heavy opaque pieces. Glass scatters bright slivers. Only a desk with a keyboard sheds keys.
-- Revisit the opening. Check what you can now walk through, see and light. Look for floating fittings, stale shadows and props revealed through a still-solid wall.
+- Revisit the opening. Check what you can now walk through, see and light. Look for floating fittings, stale shadows and full colour leaking through a still-solid wall.

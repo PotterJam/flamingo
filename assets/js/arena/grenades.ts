@@ -1,0 +1,85 @@
+import type { Grenade } from "./protocol";
+import type { Position } from "./rules";
+
+export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, reduced: boolean, grenade: HTMLImageElement) => {
+  const moving = g.vx !== 0 || g.vy !== 0;
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  ctx.fillStyle = "#1b1035aa";
+  ctx.beginPath();
+  ctx.ellipse(1, 4, 8, 5, 0, 0, 2 * Math.PI);
+  ctx.fill();
+
+  if (moving && !reduced) {
+    ctx.strokeStyle = "#ffe5a8bb";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-g.vx * 1.6, -g.vy * 1.6);
+    ctx.lineTo(0, 0);
+    ctx.stroke();
+    ctx.rotate(g.fuse * -0.55);
+  }
+
+  if (grenade.naturalWidth) ctx.drawImage(grenade, -9, -12, 18, 22);
+  ctx.restore();
+};
+
+export const drawScorch = (ctx: CanvasRenderingContext2D, { x, y }: Position) => {
+  const soot = ctx.createRadialGradient(x, y, 5, x, y, 64);
+  soot.addColorStop(0, "#200f20cf");
+  soot.addColorStop(0.5, "#32192a88");
+  soot.addColorStop(1, "#35182100");
+  ctx.fillStyle = soot;
+  ctx.fillRect(x - 64, y - 64, 128, 128);
+};
+
+const fadeStart = 335;
+const end = 625;
+const celEnds = [32, 72, 200, fadeStart, 420, 495, 570, end];
+const columns = 4;
+
+export const drawBlast = (
+  ctx: CanvasRenderingContext2D,
+  at: Position & { light: Position[] },
+  age: number,
+  reduced: boolean,
+  sheet: HTMLImageElement,
+) => {
+  if (age >= end || !sheet.naturalWidth) return;
+  const cel = reduced ? 5 : celEnds.findIndex((until) => age < until);
+  const size = sheet.naturalWidth / columns;
+  const radius = reduced ? 105 : 158 - 44 * Math.exp(-age / 65);
+
+  ctx.save();
+  if (!reduced && at.light.length) {
+    const light = ctx.createRadialGradient(at.x, at.y, 40, at.x, at.y, 425);
+    light.addColorStop(0, "#fff6c2");
+    light.addColorStop(0.36, "#ffac56e0");
+    light.addColorStop(0.7, "#ff69224a");
+    light.addColorStop(1, "#ff521100");
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = Math.min(1, (400 - age) / 300);
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    for (const point of at.light) ctx.lineTo(point.x, point.y);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+
+    if (age < 225) {
+      ctx.save();
+      ctx.clip();
+      ctx.translate(at.x, at.y);
+      ctx.rotate(at.x + at.y);
+      ctx.globalAlpha = Math.min(1, (225 - age) / 120);
+      const reach = 178 + age * 0.42;
+      ctx.drawImage(sheet, size, 0, size, size, -reach, -reach, reach * 2, reach * 2);
+      ctx.restore();
+    }
+  }
+
+  ctx.translate(at.x, at.y);
+  ctx.globalAlpha = reduced ? Math.max(0, 0.7 - age / 400) : Math.min(1, (end - age) / (end - fadeStart));
+  ctx.rotate(at.x + at.y);
+  ctx.drawImage(sheet, cel % columns * size, Math.floor(cel / columns) * size, size, size, -radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+};

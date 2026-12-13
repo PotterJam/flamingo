@@ -23,8 +23,7 @@ export const createFog = (world: World) => {
       return { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach };
     });
 
-  const exposed = new Set<Piece>();
-  const polygon = (from: Position) => {
+  const polygon = (from: Position, exposed?: Set<Piece>) => {
     const buckets = Array.from({ length: SECTORS }, () => ({ pieces: [] as Piece[] }));
     const angles: number[] = [];
     for (const { p, corners } of walls) {
@@ -54,8 +53,8 @@ export const createFog = (world: World) => {
     if (last?.x !== at.x || last.y !== at.y) {
       last = { x: at.x, y: at.y };
       origins = eyes(at);
-      exposed.clear();
-      polygons = origins.map(polygon);
+      const exposed = new Set<Piece>();
+      polygons = origins.map((origin) => polygon(origin, exposed));
       for (const { p, corners: [a, b, c, d] } of walls) {
         if (exposed.has(p)) polygons.push([a, b, d, c]);
       }
@@ -75,5 +74,5 @@ export const createFog = (world: World) => {
     }
     return { polygons, sensed, visible };
   };
-  return { view };
+  return { view, polygon };
 };

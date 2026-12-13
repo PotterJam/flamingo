@@ -17,6 +17,7 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
   let impact: (Position & { id: string; angle: number; born: number }) | null = null;
   let nextFlash = 0;
   let flights: Flight[] = [];
+  let blasts: (Position & { born: number; light: Position[] })[] = [];
   let splats: Splat[] = [];
 
   const spray = (at: Position, angle: number, { count, reach, size, spread }: typeof HIT) => {
@@ -84,13 +85,18 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
       grayscale = 1 - t * t * (3 - 2 * t);
     }
 
-    return { specks, splats: splats.filter((s) => now >= s.at), impact: impactCel(now, you), grayscale, reduced: reduced.matches };
+    for (const blast of blasts) {
+      if (now - blast.born >= 400) blast.light.length = 0;
+    }
+
+    return { blasts, specks, splats: splats.filter((s) => now >= s.at), impact: impactCel(now, you), grayscale, reduced: reduced.matches };
   };
 
   const clear = () => {
     impact = null;
     nextFlash = 0;
     flights = [];
+    blasts = [];
     splats = [];
   };
 
@@ -107,7 +113,7 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
       if (cue === "death") continue;
       cue = death ? "death" : "kill";
       const born = performance.now();
-      if (!death && born < nextFlash) continue;
+      if (!death && (impact?.id === you || born < nextFlash)) continue;
       impact = { id: shot.hit, ...at, angle, born };
       nextFlash = born + 400;
     }
@@ -122,7 +128,9 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
     if (shot.lethal && shot.hit !== you) kill(at, angle);
   };
 
-  return { hit, confirm, present, frame, clear };
+  const explode = ({ x, y }: Position, born: number, light: Position[]) => blasts.push({ x, y, born, light });
+
+  return { hit, confirm, present, explode, frame, clear };
 };
 
 export type Effects = ReturnType<ReturnType<typeof createEffects>["frame"]>;

@@ -1,6 +1,6 @@
 import type { Frame, Piece, World } from "./protocol";
 
-type Snapshot = Pick<Frame, "round" | "broken" | "damage">;
+type Snapshot = Pick<Frame, "round" | "broken" | "damage" | "blasts">;
 type Impact = { seq: number; id: number; direction: number };
 
 export const createDestruction = (world: World) => {
@@ -37,8 +37,9 @@ export const createDestruction = (world: World) => {
       const chipped = Object.keys(hits).map(Number).filter((id) => hits[id] !== damage[id]);
       if (!changed && !chipped.length && Object.keys(hits).length === Object.keys(damage).length) return;
 
-      const shattered = reset ? [] : [...breaks.keys()].filter((id) => !broken.has(id)).map((id) => pieces[id]);
-      const struck = reset ? [] : chipped.filter((id) => hits[id] > (damage[id] ?? 0) && !broken.has(id)).map((id) => pieces[id]);
+      const audible = (id: number) => !broken.has(id) && !frame.blasts.some((blast) => blast.pieces.includes(id));
+      const shattered = reset ? [] : [...breaks.keys()].filter(audible).map((id) => pieces[id]);
+      const struck = reset ? [] : chipped.filter((id) => hits[id] > (damage[id] ?? 0) && audible(id)).map((id) => pieces[id]);
       if (changed) room.pieces = pieces.filter((_, id) => !breaks.has(id));
       broken = breaks;
       damage = hits;

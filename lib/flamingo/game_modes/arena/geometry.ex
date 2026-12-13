@@ -78,6 +78,22 @@ defmodule Flamingo.GameModes.Arena.Geometry do
     end
   end
 
+  def separation(at, p) do
+    {x, y} = local(at, p)
+    :math.sqrt(max(abs(x) - p.w / 2, 0) ** 2 + max(abs(y) - p.h / 2, 0) ** 2)
+  end
+
+  def contact(from, dx, dy, p, radius) do
+    {x, y} = local(from, p)
+    {a, b} = slab(x, dx * p.c + dy * p.s, p.w / 2 + radius)
+    {c, d} = slab(y, dy * p.c - dx * p.s, p.h / 2 + radius)
+    enter = max(a, c)
+
+    if enter >= 0 and enter <= min(1, min(b, d)) do
+      if a > c, do: {enter, p.c, p.s}, else: {enter, -p.s, p.c}
+    end
+  end
+
   def distance(from, dx, dy, p) do
     {x, y} = local(from, p)
     {a, b} = slab(x, dx * p.c + dy * p.s, p.w / 2)

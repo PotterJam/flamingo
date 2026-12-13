@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena do
-  alias Flamingo.GameModes.Arena.{Bots, Level, Rules, Shots, Spawns}
+  alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Rules, Shots, Spawns}
 
   @max_players 8
   @max_bots @max_players - 1
@@ -27,6 +27,8 @@ defmodule Flamingo.GameModes.Arena do
       tick: 0,
       level: Level.fresh(),
       history: [],
+      grenades: [],
+      blasts: [],
       shots: []
     }
 
@@ -97,6 +99,12 @@ defmodule Flamingo.GameModes.Arena do
     do: ok(%{state | phase: :ended})
 
   if Application.compile_env(:flamingo, :dev_routes) do
+    def command(%{phase: :playing} = state, actor, :refill, context)
+        when actor == context.roster.host_id and
+               map_size(state.players) == map_size(state.bots) + 1 do
+      ok(put_in(state.players[actor].grenades, 1))
+    end
+
     def command(state, actor, :respawn, context)
         when actor == context.roster.host_id and
                map_size(state.players) == map_size(state.bots) + 1 do
@@ -166,12 +174,30 @@ defmodule Flamingo.GameModes.Arena do
     {status(state), state}
   end
 
+  defp simulate(%{phase: phase} = state) when phase in [:impact, :round_over] do
+    players =
+      Enum.reduce(state.inputs, state.players, fn {id, [latest | _]}, players ->
+        put_in(players[id].seq, latest.seq)
+      end)
+
+    %{
+      state
+      | tick: state.tick + 1,
+        players: players,
+        inputs: %{},
+        shots: [],
+        grenades: [],
+        blasts: []
+    }
+  end
+
   defp simulate(state) do
     {bot_inputs, bots} = Bots.inputs(state)
     inputs = Map.merge(state.inputs, bot_inputs)
 
-    {players, fired, pending} =
-      Enum.reduce(state.players, {%{}, [], %{}}, fn {id, player}, {players, fired, pending} ->
+    {players, {fired, grenades}, pending} =
+      Enum.reduce(state.players, {%{}, {[], state.grenades}, %{}}, fn {id, player},
+                                                                      {players, actions, pending} ->
         player = Shots.tick(player)
         batch = Enum.reverse(Map.get(inputs, id, []))
 
@@ -184,10 +210,10 @@ defmodule Flamingo.GameModes.Arena do
 
         pending = if waiting == [], do: pending, else: Map.put(pending, id, Enum.reverse(waiting))
 
-        {player, fired} =
-          Enum.reduce(ready, {player, fired}, &apply_input(id, &1, &2, state.level.walls))
+        {player, actions} =
+          Enum.reduce(ready, {player, actions}, &apply_input(id, &1, &2, state.level.walls))
 
-        {Map.put(players, id, player), fired, pending}
+        {Map.put(players, id, player), actions, pending}
       end)
 
     {shots, impacts} =
@@ -198,6 +224,15 @@ defmodule Flamingo.GameModes.Arena do
     tick = state.tick + 1
 
     {shots, players} = Enum.map_reduce(shots, players, &damage/2)
+    {grenades, bursts} = Grenades.step(grenades, state.level.walls)
+
+    {blasts, {players, impacts}} =
+      Enum.map_reduce(bursts, {players, impacts}, fn g, {players, impacts} ->
+        {hits, pieces} = Grenades.explode(g, players, state.level.walls)
+        {hits, players} = Enum.map_reduce(hits, players, &damage/2)
+        blast = %{x: g.x, y: g.y, hits: hits, pieces: Enum.uniq(Enum.map(pieces, &elem(&1, 0)))}
+        {blast, {players, [pieces | impacts]}}
+      end)
 
     %{
       state
@@ -206,6 +241,8 @@ defmodule Flamingo.GameModes.Arena do
         inputs: pending,
         tick: tick,
         level: Level.damage(state.level, List.flatten(impacts)),
+        grenades: grenades,
+        blasts: blasts,
         shots: shots,
         history: Shots.record(state.history, tick, players)
     }
@@ -220,6 +257,8 @@ defmodule Flamingo.GameModes.Arena do
       wins: state.wins,
       phase: state.phase,
       winner: state.winner && state.winner.id,
+      grenades: state.grenades,
+      blasts: state.blasts,
       players:
         Enum.map(state.players, fn {id, p} ->
           %{
@@ -231,6 +270,7 @@ defmodule Flamingo.GameModes.Arena do
             seq: p.seq,
             alive: p.alive,
             health: p.health,
+            grenades: p.grenades,
             ammo: p.ammo,
             cooldown: p.cooldown,
             reloading: p.reloading
@@ -242,9 +282,6 @@ defmodule Flamingo.GameModes.Arena do
 
   defp advance(%{phase: :playing} = state) do
     case for({id, %{alive: true}} <- state.players, do: id) do
-      [] when map_size(state.players) > 1 ->
-        %{state | phase: :round_over, resume_at: state.tick + 3 * Rules.tick_rate()}
-
       [id] when map_size(state.players) > 1 ->
         state = %{state | wins: Map.update(state.wins, id, 1, &(&1 + 1))}
         winner = winner(state, id)
@@ -256,8 +293,13 @@ defmodule Flamingo.GameModes.Arena do
             resume_at: winner.started_at + ceil(winner.duration * Rules.tick_rate() / 1000)
         }
 
-      _ ->
-        state
+      survivors ->
+        if survivors == [] or
+             (state.grenades == [] and Enum.all?(survivors, &Map.has_key?(state.bots, &1))) do
+          %{state | phase: :round_over, resume_at: state.tick + 3 * Rules.tick_rate()}
+        else
+          state
+        end
     end
   end
 
@@ -311,6 +353,8 @@ defmodule Flamingo.GameModes.Arena do
         inputs: %{},
         level: Level.fresh(state.level.layout.id),
         history: [],
+        grenades: [],
+        blasts: [],
         shots: []
     }
   end
@@ -338,6 +382,7 @@ defmodule Flamingo.GameModes.Arena do
     |> Map.merge(Shots.loaded())
     |> Map.merge(%{
       seq: seq,
+      grenades: 1,
       health: Rules.max_health(),
       alive: true,
       name: name,
@@ -361,17 +406,27 @@ defmodule Flamingo.GameModes.Arena do
 
       true ->
         players =
-          players
-          |> Map.put(shot.hit, Map.merge(%{player | health: 0, alive: false}, shot.body))
-          |> update_in([shot.shooter, :kills], &(&1 + 1))
+          Map.put(players, shot.hit, Map.merge(%{player | health: 0, alive: false}, shot.body))
+
+        players =
+          if shot.shooter != shot.hit and Map.has_key?(players, shot.shooter),
+            do: update_in(players[shot.shooter].kills, &(&1 + 1)),
+            else: players
 
         {Map.put(shot, :lethal, true), players}
     end
   end
 
-  defp apply_input(id, input, {%{alive: true} = player, fired}, walls) do
-    player = %{Rules.move(player, input.move, walls) | aim: input.aim, seq: input.seq}
-    Shots.trigger(id, player, input, fired)
+  defp apply_input(id, input, {%{alive: true} = before, {fired, grenades}}, walls) do
+    player = %{Rules.move(before, input.move, walls) | aim: input.aim, seq: input.seq}
+    {player, fired} = Shots.trigger(id, player, input, fired)
+
+    if input[:throw] && player.grenades > 0 do
+      grenade = Grenades.launch(id, before, player)
+      {%{player | grenades: player.grenades - 1}, {fired, [grenade | grenades]}}
+    else
+      {player, {fired, grenades}}
+    end
   end
 
   defp apply_input(_id, input, {player, fired}, _walls), do: {%{player | seq: input.seq}, fired}

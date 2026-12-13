@@ -1,4 +1,4 @@
-import type { Player, World } from "./protocol";
+import type { Grenade, Player, World } from "./protocol";
 import { createHud, type Hud } from "./hud";
 import type { Effects } from "./effects";
 import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tracer } from "./ink";
@@ -8,6 +8,7 @@ import { layer } from "./office";
 import { createFilm } from "./film";
 import { createFogMask } from "./fogMask";
 import type { Scene } from "./scene";
+import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 
 const INK = "#111827";
 const YOU = "#f472b6";
@@ -15,7 +16,7 @@ const YOU = "#f472b6";
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
   const { room, cover } = scene;
   const fog = createFogMask();
-  const drawHud = createHud(ctx, world);
+  const drawHud = createHud(ctx, world, scene.grenade);
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number }>();
@@ -29,6 +30,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     tracers: Tracer[],
     hud: Hud,
     effects: Effects,
+    grenades: Grenade[],
     seen: { polygons: Position[][]; sensed: Player[]; strength: number } | null,
   ) => {
     const { impact, reduced } = effects;
@@ -111,6 +113,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     cover.drawShadows(ctx);
     const fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
 
+    for (const blast of effects.blasts) drawScorch(ctx, blast);
     cover.drawDebris(ctx);
     drawStains(ctx, effects.splats);
     if (target) {
@@ -128,6 +131,10 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     }
     players.forEach(drawPlayer);
     drawSpray(ctx, effects.specks, !!target);
+    if (!target) {
+      for (const g of grenades) drawGrenade(ctx, g, reduced, scene.grenade);
+      for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, reduced, scene.blast);
+    }
     if (fade) fog.mask(ctx, !!target);
 
     ctx.save();

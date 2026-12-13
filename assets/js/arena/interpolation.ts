@@ -56,5 +56,18 @@ export const interpolate = (world: World) => {
     return { due, tracers };
   };
 
-  return { push, players, shots, renderTick };
+  const grenades = () => {
+    const at = renderTick();
+    const index = frames.findLastIndex((frame) => frame.tick <= at);
+    const current = frames[index];
+    const next = frames[index + 1];
+    return current?.grenades.map((g) => {
+      const to = next?.grenades.find((other) => other.shooter === g.shooter && other.seq === g.seq);
+      if (!to) return g;
+      const t = (at - current.tick) / (next.tick - current.tick);
+      return { ...g, x: lerp(g.x, to.x, t), y: lerp(g.y, to.y, t) };
+    }) ?? [];
+  };
+
+  return { push, players, shots, grenades, renderTick };
 };

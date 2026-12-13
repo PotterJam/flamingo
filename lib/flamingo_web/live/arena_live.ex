@@ -83,6 +83,9 @@ defmodule FlamingoWeb.ArenaLive do
         <.result :if={@result && !@finished} result={@result} />
         <div :if={@playtest} class="absolute top-4 left-4 flex gap-2">
           <button id="arena-enable-sound" class="arena-test-action" hidden>Enable sound</button>
+          <button id="arena-refill" class="arena-test-action" phx-click="refill" hidden>
+            Refill grenade
+          </button>
           <button id="arena-respawn" class="arena-test-action" phx-click="respawn" hidden>
             Respawn
           </button>
@@ -180,6 +183,11 @@ defmodule FlamingoWeb.ArenaLive do
 
   def handle_event("respawn", _params, %{assigns: %{playtest: true}} = socket) do
     Rooms.command(socket.assigns.room_id, :respawn)
+    {:noreply, socket}
+  end
+
+  def handle_event("refill", _params, %{assigns: %{playtest: true}} = socket) do
+    Rooms.command(socket.assigns.room_id, :refill)
     {:noreply, socket}
   end
 

@@ -32,7 +32,8 @@ const ArenaGame = {
     let preload = takeScene();
     let renderer: ReturnType<typeof createRenderer> | null = null;
     const input = trackInput(canvas, document.querySelector<HTMLDialogElement>("#arena-menu")!);
-    const sounds = createSounds();
+    const sounds = createSounds(preload?.sounds);
+    const refill = document.querySelector<HTMLButtonElement>("#arena-refill");
     let pending: { strip: HTMLElement; start: number } | null = null;
 
     const onWinner = () => {
@@ -56,6 +57,8 @@ const ArenaGame = {
     let prediction: ReturnType<typeof predict> | null = null;
     let fog: ReturnType<typeof createFog> | null = null;
     let others: ReturnType<typeof interpolate> | null = null;
+    let previousGrenades: Frame["grenades"] = [];
+    let thrown = 0;
     let fired: (Tracer & { at: number })[] = [];
     let clock: number | null = null;
     let sent = 0;
@@ -119,17 +122,21 @@ const ArenaGame = {
           effects.clear();
           renderer?.reset();
           killed.clear();
+          thrown = 0;
+          previousGrenades = [];
         }
         const server = next.players.find((player) => player.id === world?.you);
+        const hits = next.shots.concat(next.blasts.flatMap((blast) => blast.hits));
         if (server) {
+          if (refill) refill.hidden = !server.alive || server.grenades > 0 || next.phase !== "playing";
           updateCover(destruction.receive(next, server.seq));
           prediction?.reconcile(server, next.phase);
-          const cue = effects.confirm(next.shots, server.id);
+          const cue = effects.confirm(hits, server.id);
           if (cue) sounds[cue]();
         }
         frame = next;
         others?.push(next);
-        next.shots.forEach((shot) => {
+        hits.forEach((shot) => {
           if (!shot.hit) return;
           if (shot.hit === world?.you) camera.hit(Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1), performance.now());
           if (shot.lethal && shot.shooter === world?.you && !reducedMotion.matches) {
@@ -152,6 +159,10 @@ const ArenaGame = {
         fire: !!shotAim,
         view_tick: others.renderTick(),
       });
+      if (next.throw && server.grenades && server.seq >= thrown) {
+        thrown = next.seq;
+        sounds.toss();
+      }
       if (event === "fired" && shotAim) {
         const from = prediction.position()!;
         next.aim = shotAim(from);
@@ -189,6 +200,7 @@ const ArenaGame = {
       const predicted = prediction?.drawn((now - clock) / tickMs - sent);
       if (!predicted) return;
       const own = server.alive ? { ...server, ...predicted, ...prediction!.gun() } : server;
+      if (server.alive && frame?.phase === "playing" && thrown > server.seq) own.grenades = 0;
       const you = world.you;
       const drawn = others.players().flatMap((player) => {
         if (player.id === you) return [];
@@ -201,14 +213,30 @@ const ArenaGame = {
         return [{ ...player, x, y, alive: false }];
       });
       const { due: frames, tracers: remote } = others.shots();
+      const listener = camera.listener() ?? own;
       for (const next of frames) {
         for (const shot of next.shots) {
           if (shot.shooter === you) continue;
-          sounds.otherShot(destruction.displayed, camera.listener() ?? own, { x: shot.x1, y: shot.y1 });
+          sounds.nearby(destruction.displayed, listener, { x: shot.x1, y: shot.y1 }, "pistol");
           effects.present(shot, you);
         }
         const player = next.players.find((player) => player.id === you);
         if (player) updateCover(destruction.present(next, player.seq));
+
+        for (const g of next.grenades) {
+          if (!g.bounced) continue;
+          const before = previousGrenades.find((p) => p.shooter === g.shooter && p.seq === g.seq);
+          if (!before?.bounced) sounds.nearby(destruction.displayed, listener, g, "bounce");
+        }
+        previousGrenades = next.grenades;
+
+        for (const blast of next.blasts) {
+          effects.explode(blast, now, reducedMotion.matches ? [] : fog!.polygon(blast));
+          sounds.nearby(destruction.displayed, listener, blast, "blast");
+          for (const hit of blast.hits) {
+            if (!hit.lethal || hit.shooter !== you) effects.present(hit, you);
+          }
+        }
       }
 
       const fx = effects.frame(now, you);
@@ -249,6 +277,7 @@ const ArenaGame = {
         tracers,
         hud,
         fx,
+        others.grenades(),
         seen,
       );
     };

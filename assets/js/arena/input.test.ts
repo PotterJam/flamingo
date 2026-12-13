@@ -43,6 +43,17 @@ test("opening the menu clears held inputs and leaves arrow keys to the volume sl
   input.stop();
 });
 
+test("F throws once per press even when held", () => {
+  const { input } = mount();
+  const press = (repeat: boolean) => window.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyF", repeat }));
+  press(false);
+  expect(input.sample(player).throw).toBe(true);
+  expect(input.sample(player).throw).toBe(false);
+  press(true);
+  expect(input.sample(player).throw).toBe(false);
+  input.stop();
+});
+
 test("passing or landing on the click preserves the direction shown when pressed", () => {
   const { input, pointer } = mount();
 

@@ -107,7 +107,7 @@ const createCrosshair = (canvas: HTMLCanvasElement, style: Style) => {
 
 export type Hud = Player | { players: Player[]; scale: number } | null;
 
-export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
+export const createHud = (ctx: CanvasRenderingContext2D, world: World, grenade: HTMLImageElement) => {
   const style = readStyle(ctx);
   const crosshair = createCrosshair(ctx.canvas, style);
   const pistol = new Image();
@@ -125,6 +125,15 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World) => {
 
     if (hud) {
       if (!spectator) drawMagazine(ctx, world, hud, pistol, style);
+
+      if (!spectator && hud.grenades && grenade.naturalWidth) {
+        ctx.save();
+        ctx.shadowColor = style.ink;
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+        ctx.drawImage(grenade, MARGIN + 189, ctx.canvas.height - MARGIN - 55, 45, 54);
+        ctx.restore();
+      }
 
       if (mapped !== world.pieces) {
         mapped = world.pieces;

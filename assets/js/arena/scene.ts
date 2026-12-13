@@ -1,17 +1,21 @@
 import { createCover } from "./cover";
 import { office } from "./office";
 import type { Level } from "./protocol";
+import { preloadSounds } from "./sound";
 import { createTextures } from "./textures";
 
 const prepare = (world: Level) => {
   const art = createTextures();
   const room = office(world, art);
   const cover = createCover(world, room.lighting, art);
-  return { level: world.level, room, cover, art };
+  const grenade = art.image("grenade.svg");
+  const blast = art.image("blast.webp");
+  return { level: world.level, room, cover, art, grenade, blast };
 };
 
 export type Scene = ReturnType<typeof prepare>;
-let pending: Scene | undefined;
+type LobbyScene = Scene & { sounds: ReturnType<typeof preloadSounds> };
+let pending: LobbyScene | undefined;
 
 export const takeScene = () => {
   const scene = pending;
@@ -34,9 +38,10 @@ type Hook = { el: HTMLElement; stop: () => void };
 export const ArenaPreload = {
   mounted(this: Hook) {
     takeScene()?.art.stop();
-    let scene: Scene | undefined;
+    let scene: LobbyScene | undefined;
     const timer = window.setTimeout(() => {
-      scene = prepare(JSON.parse(this.el.dataset.world!));
+      const level = prepare(JSON.parse(this.el.dataset.world!));
+      scene = { ...level, sounds: preloadSounds(level.art) };
     }, 200);
 
     const handoff = (event: Event) => {

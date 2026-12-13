@@ -34,6 +34,7 @@ const cat = {
   alive: true,
   health: 100,
   ammo: 8,
+  grenades: 1,
   cooldown: 0,
   reloading: 0,
 };
@@ -47,7 +48,8 @@ test("a refreshed player keeps a six-tick cadence with three ticks of input lag"
     const cooldown = ack === 0 ? 0 : 6 - ((ack - 1) % 6);
     prediction.reconcile({ ...cat, seq: 500 + ack, ammo, cooldown }, "playing");
 
-    const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, reload: false, view_tick: tick });
+    const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: tick === 7, reload: false, view_tick: tick });
+    expect(input.throw).toBe(tick === 7);
     expect(input.fire).toBe(event === "fired");
     if (input.fire) fired.push(input.seq);
   }
@@ -57,11 +59,11 @@ test("a refreshed player keeps a six-tick cadence with three ticks of input lag"
 
 test("a batched acknowledgment does not restart the cooldown or replay blocked clicks", () => {
   const prediction = predict(world, () => world);
-  const click = () => prediction.apply({ x: 0, y: 0, aim: 0, fire: true, reload: false, view_tick: 0 });
+  const click = (toss = false) => prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: toss, reload: false, view_tick: 0 });
 
   prediction.reconcile(cat, "playing");
   expect(click().event).toBe("fired");
-  expect(click().input.fire).toBe(false);
+  expect(click(true).input).toMatchObject({ fire: false, throw: true, seq: 2 });
   prediction.reconcile({ ...cat, seq: 2, ammo: 7, cooldown: 6 }, "playing");
   for (let i = 3; i <= 6; i++) expect(click().event).toBeNull();
   expect(click().event).toBe("fired");
@@ -115,7 +117,7 @@ test("prediction sees and shoots through a pane but only crosses it once broken"
   const beyond = { ...pane, x: 235 };
   room.pieces.push(beyond);
   const cover = createDestruction(room);
-  const frame = { broken: [], damage: {}, round: 1 };
+  const frame = { broken: [], damage: {}, round: 1, blasts: [] };
   cover.receive(frame, 0);
   const shot = shoot(observer, 0, [target], room);
   expect(shot.hit).toEqual(target);
@@ -135,25 +137,28 @@ test("the last step stops at impact and cannot replay at the next spawn", () => 
   const prediction = predict(world, () => world);
   prediction.reconcile(cat, "playing");
 
-  const step = () => prediction.apply({ x: 1, y: 0, aim: 0, fire: false, reload: false, view_tick: 0 });
+  const step = (attack = false) => prediction.apply({ x: 1, y: 0, aim: 0, fire: attack, throw: attack, reload: false, view_tick: 0 });
   step();
-  step();
+  step(true);
   expect(prediction.drawn(0.5)?.x).toBe(212);
+  expect(prediction.gun()?.ammo).toBe(7);
 
   prediction.reconcile({ ...cat, seq: 1, x: 208 }, "impact");
-  expect(prediction.drawn(0)?.x).toBe(216);
-  expect(prediction.drawn(0.9)?.x).toBe(216);
+  expect(prediction.drawn(0)?.x).toBe(208);
+  expect(prediction.drawn(0.9)?.x).toBe(208);
+  expect(prediction.gun()?.ammo).toBe(8);
 
-  const winner = { ...cat, seq: 2, x: 216 };
+  const winner = { ...cat, seq: 2, x: 208 };
   prediction.reconcile(winner, "impact");
-  expect(prediction.drawn(0.5)?.x).toBe(216);
+  expect(prediction.drawn(0.5)?.x).toBe(208);
   prediction.reconcile(winner, "round_over");
-  expect(prediction.drawn(0)?.x).toBe(216);
+  expect(prediction.drawn(0)?.x).toBe(208);
 
   prediction.reconcile({ ...winner, x: 50 }, "playing");
   expect(prediction.drawn(0)?.x).toBe(50);
   expect(prediction.position()?.x).toBe(50);
-  expect(step().input.seq).toBe(3);
+  expect(prediction.gun()?.ammo).toBe(8);
+  expect(step().input).toMatchObject({ seq: 3, throw: false, fire: false });
   expect(prediction.drawn(0.5)?.x).toBe(54);
 });
 
@@ -162,12 +167,12 @@ test("only movement after the breaking input crosses the pane during replay", ()
   const room = { ...world, pieces: [pane] };
   const cover = createDestruction(room);
   const prediction = predict(room, cover.before);
-  const frame = { broken: [], damage: {}, round: 1 };
+  const frame = { broken: [], damage: {}, round: 1, blasts: [] };
   const player = { ...cat, x: 118, y: 75 };
   cover.receive(frame, 0);
   prediction.reconcile(player, "playing");
   for (const seq of [1, 2, 3, 4]) {
-    prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, view_tick: 0 });
+    prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, throw: false, view_tick: 0 });
     if (seq === 3) cover.predict(seq, [pane], 0);
   }
   expect(prediction.position()?.x).toBe(126);
@@ -185,11 +190,11 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
   const cover = createDestruction(room);
   const observer = createEffects({ matches: true });
   const victim = createEffects({ matches: true });
-  cover.receive({ round: 1, broken: [], damage: {} }, 0);
+  cover.receive({ round: 1, broken: [], damage: {}, blasts: [] }, 0);
   const shot = { shooter: cat.id, hit: "victim", lethal: true, damage: 34, x1: 200, y1: 108, x2: 60, y2: 108 };
   const frame: Frame = {
     tick: 10, round: 1, phase: "playing", players: [cat], winner: null, wins: {},
-    shots: [shot], broken: [[0, 180]], damage: {},
+    shots: [shot], broken: [[0, 180]], damage: {}, grenades: [], blasts: [],
   };
   remote.push(frame);
   cover.receive(frame, 1);
@@ -215,11 +220,23 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
   expect(remote.shots(12.5)).toEqual({ due: [], tracers: [] });
 });
 
+test("the bang replaces only its own debris sounds, even when another pane breaks on the same tick", () => {
+  const pane = { ...world.pieces[0], material: "glass" as const, hits: 1 };
+  const other = { ...pane, x: 280 };
+  const cover = createDestruction({ ...world, pieces: [pane, other] });
+  cover.receive({ round: 1, broken: [], damage: {}, blasts: [] }, 0);
+
+  const blast = { x: 45, y: 135, hits: [], pieces: [0] };
+  const change = cover.present({ round: 1, broken: [[0, 0], [1, 0]], damage: {}, blasts: [blast] }, 1);
+  expect(change?.shattered).toEqual([other]);
+  expect(cover.displayed.pieces).toEqual([]);
+});
+
 test("two local hits open wood before either acknowledgement and a correction restores it", () => {
   const wood = { ...world.pieces[0], material: "wood" as const, hits: 2 };
   const room = { ...world, pieces: [wood] };
   const cover = createDestruction(room);
-  const frame = { broken: [], damage: {}, round: 1 };
+  const frame = { broken: [], damage: {}, round: 1, blasts: [] };
   cover.receive(frame, 0);
   const fire = (seq: number, aim: number) => cover.predict(seq, [wood], aim);
   expect(fire(1, 0)?.struck).toEqual([wood]);

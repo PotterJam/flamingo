@@ -30,7 +30,8 @@ export const predict = (world: World, before: (seq: number) => World) => {
     if (!server.cooldown) lastShot = null;
     pending = pending.filter((input) => input.seq > server.seq);
 
-    const corrected = pending.reduce((at, input) => move(at, input, before(input.seq)), {
+    const replay = phase === "playing" ? pending : [];
+    const corrected = replay.reduce((at, input) => move(at, input, before(input.seq)), {
       x: server.x,
       y: server.y,
     });
@@ -43,7 +44,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
         : corrected;
     position = corrected;
     const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world.pistol.cooldown - server.seq);
-    gun = pending.reduce((at, input) => trigger(at, input, world).gun, {
+    gun = replay.reduce((at, input) => trigger(at, input, world).gun, {
       ammo: server.ammo,
       cooldown,
       reloading: server.reloading,

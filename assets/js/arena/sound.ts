@@ -1,13 +1,29 @@
 import { cues, environment, spatial } from "./acoustics";
 import type { Piece, World } from "./protocol";
 import type { Position } from "./rules";
+import type { Textures } from "./textures";
 
 const clipsToLoad = [...(Object.keys(cues) as (keyof typeof cues)[]), "reload", "slam", "hit", "kill", "death"] as const;
 type Clip = (typeof clipsToLoad)[number];
 
 const volume = () => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100;
 
-export const createSounds = () => {
+const decode = async (ctx: BaseAudioContext, clip: Clip, signal?: AbortSignal) => {
+  const response = await fetch(`/sounds/arena/${clip}.mp3`, { priority: "low", signal });
+  if (!response.ok) throw new Error(`${response.status} loading ${clip}`);
+  return ctx.decodeAudioData(await response.arrayBuffer());
+};
+
+export const preloadSounds = (art: Textures) => {
+  const ctx = new OfflineAudioContext(1, 1, 48000);
+  const sounds = new Map<Clip, Promise<AudioBuffer | undefined>>();
+  for (const clip of ["toss", "bounce", "blast"] as const) {
+    sounds.set(clip, art.prepare(clip, () => decode(ctx, clip, art.signal)));
+  }
+  return sounds;
+};
+
+export const createSounds = (preloaded?: ReturnType<typeof preloadSounds>) => {
   const ctx = new AudioContext();
   const out = ctx.createGain();
   const limiter = ctx.createDynamicsCompressor();
@@ -17,14 +33,11 @@ export const createSounds = () => {
   const clips: Partial<Record<Clip, AudioBuffer>> = {};
   const guitars = new Set<GainNode>();
 
-  const loading = new Map<Clip, Promise<AudioBuffer>>();
-  for (const clip of clipsToLoad) {
-    const loaded = fetch(`/sounds/arena/${clip}.mp3`, { priority: "low" })
-      .then((response) => response.arrayBuffer())
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => (clips[clip] = buffer));
-    loading.set(clip, loaded);
-  }
+  const load = async (clip: Clip) => {
+    const buffer = await preloaded?.get(clip);
+    if (ctx.state !== "closed") clips[clip] = buffer ?? await decode(ctx, clip);
+  };
+  const loading = new Map(clipsToLoad.map((clip) => [clip, load(clip)]));
 
   const enable = document.querySelector<HTMLButtonElement>("#arena-enable-sound");
   const unlock = () => ctx.resume();
@@ -95,8 +108,12 @@ export const createSounds = () => {
   return {
     winnerReady: () => Promise.all([unlock(), loading.get("pistol"), loading.get("slam")]),
     shot: (delay = 0) => play("pistol", { gain: 0.78, delay }),
-    otherShot(world: World, listener: Position, source: Position) {
-      const mix = spatial(world, listener, source, "pistol");
+    async toss() {
+      await Promise.all([unlock(), loading.get("toss")]);
+      play("toss", cues.toss);
+    },
+    nearby(world: World, listener: Position, source: Position, clip: keyof typeof cues) {
+      const mix = spatial(world, listener, source, clip);
       if (mix) play(mix.clip, mix);
     },
     reload: () => play("reload", { gain: 0.8 }),

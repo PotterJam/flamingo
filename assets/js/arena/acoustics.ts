@@ -62,6 +62,9 @@ export const cues = {
   soft: { gain: 0.26, range: 180 },
   tear: { gain: 0.43, range: 270 },
   pistol: { gain: 0.45, range: 720 },
+  toss: { gain: 0.35, range: 270 },
+  bounce: { gain: 0.65, range: 590 },
+  blast: { gain: 1.05, range: 1750 },
 };
 
 const barriers: Partial<Record<Piece["material"], { gain: number; cutoff: number }>> = {

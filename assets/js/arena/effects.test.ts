@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createEffects } from "./effects";
 
 const kill = { shooter: "me", hit: "them", lethal: true, damage: 34, x1: 30, y1: 30, x2: 90, y2: 30 };
@@ -27,6 +27,20 @@ test("death takes priority in either trade order and during the kill flash coold
     const { born } = effects.frame(performance.now(), "me").impact!;
     expect(effects.frame(born + 300, "me").impact).toMatchObject({ id: "me", cel: "strike", angle: Math.PI / 2 });
     expect(effects.frame(born + 500, "me").impact).toBeNull();
+  }
+});
+
+test("a posthumous kill plays its cue without cutting the death fade short", () => {
+  const clock = spyOn(performance, "now").mockReturnValue(0);
+  try {
+    const effects = createEffects({ matches: false });
+    effects.confirm([death], "me");
+    clock.mockReturnValue(600);
+    expect(effects.confirm([kill], "me")).toBe("kill");
+    expect(effects.frame(600, "me").impact).toBeNull();
+    expect(effects.frame(1150, "me").grayscale).toBeCloseTo(0.5);
+  } finally {
+    clock.mockRestore();
   }
 });
 

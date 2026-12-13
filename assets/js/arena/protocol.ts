@@ -36,6 +36,7 @@ export type Player = {
   aim: number;
   seq: number;
   alive: boolean;
+  grenades: number;
   health: number;
 } & Gun;
 export type Gun = { ammo: number; cooldown: number; reloading: number };
@@ -49,6 +50,16 @@ export type Shot = {
   x2: number;
   y2: number;
 };
+export type Grenade = {
+  shooter: string;
+  seq: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  bounced: boolean;
+  fuse: number;
+};
 export type Frame = {
   broken: [id: number, direction: number][];
   damage: Record<number, number>;
@@ -58,6 +69,8 @@ export type Frame = {
   phase: "playing" | "impact" | "round_over" | "ended";
   winner: string | null;
   players: Player[];
+  grenades: Grenade[];
+  blasts: { x: number; y: number; hits: Shot[]; pieces: number[] }[];
   shots: Shot[];
 };
 export type Input = {
@@ -66,6 +79,7 @@ export type Input = {
   y: number;
   aim: number;
   fire: boolean;
+  throw: boolean;
   reload: boolean;
   view_tick: number;
 };

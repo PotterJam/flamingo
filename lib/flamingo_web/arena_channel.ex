@@ -22,18 +22,20 @@ defmodule FlamingoWeb.ArenaChannel do
           "y" => y,
           "aim" => aim,
           "fire" => fire,
+          "throw" => throw,
           "reload" => reload,
           "view_tick" => view
         },
         socket
       )
       when is_integer(seq) and x in -1..1 and y in -1..1 and is_number(aim) and
-             is_boolean(fire) and is_boolean(reload) and is_number(view) do
+             is_boolean(fire) and is_boolean(throw) and is_boolean(reload) and is_number(view) do
     Rooms.input(socket.assigns.room_id, %{
       seq: seq,
       move: {x, y},
       aim: aim,
       fire: fire,
+      throw: throw,
       reload: reload,
       view_tick: view
     })

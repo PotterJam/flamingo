@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena.Bots do
-  alias Flamingo.GameModes.Arena.{Level, Rules}
+  alias Flamingo.GameModes.Arena.{Grenades, Level, Rules}
 
   @range 160
   @reaction_ticks 8
@@ -27,6 +27,20 @@ defmodule Flamingo.GameModes.Arena.Bots do
   end
 
   defp decide(state, %{alive: true} = me, brain, humans, fields) do
+    danger = Enum.min_by(state.grenades, &distance(me, &1), fn -> nil end)
+
+    if danger && distance(me, danger) < Grenades.radius() + 25 do
+      {x, y} = toward(danger, me)
+      move = if {x, y} == {0, 0}, do: {1, 0}, else: {x, y}
+      {input(state, me, move, me.aim, false), %{brain | target: nil}}
+    else
+      hunt(state, me, brain, humans, fields)
+    end
+  end
+
+  defp decide(state, me, brain, _humans, _fields), do: idle(state, me, brain)
+
+  defp hunt(state, me, brain, humans, fields) do
     case nearest(me, humans) do
       nil ->
         idle(state, me, brain)
@@ -53,8 +67,6 @@ defmodule Flamingo.GameModes.Arena.Bots do
         {input(state, me, move, aim, fire?(state, brain, seen)), brain}
     end
   end
-
-  defp decide(state, me, brain, _humans, _fields), do: idle(state, me, brain)
 
   defp idle(state, me, brain),
     do: {input(state, me, {0, 0}, me.aim, false), %{brain | target: nil}}

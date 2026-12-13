@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Arena
-  alias Arena.{Bots, Level, Rules}
+  alias Arena.{Bots, Grenades, Level, Rules}
 
   defp start(settings) do
     players =
@@ -61,11 +61,125 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 6, seq: 20}, b: %{health: 32}}} = state
   end
 
+  test "a throw queued with an early shot executes once on the first ready tick" do
+    state = game({10, 3}, {14, 3}) |> fire()
+    state = Enum.reduce(1..4, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    both = %{seq: 6, move: {0, 0}, aim: 0, fire: true, throw: true, reload: false, view_tick: 5}
+
+    {:continue, waiting} = state |> Arena.input(:a, both) |> Arena.tick()
+    assert %{shots: [], grenades: [], players: %{a: %{ammo: 7, grenades: 1}}} = waiting
+
+    {:continue, ready} = Arena.tick(waiting)
+
+    assert %{
+             shots: [%{hit: :b}],
+             grenades: [%{seq: 6}],
+             players: %{a: %{ammo: 6, grenades: 0, seq: 6}}
+           } = ready
+
+    assert {:continue, %{shots: [], grenades: [%{seq: 6}]}} = Arena.tick(ready)
+  end
+
+  defp toss(state, move) do
+    input = %{seq: state.tick + 1, move: move, aim: 0, throw: true, fire: false, reload: false}
+    {:continue, state} = state |> Arena.input(:a, input) |> Arena.tick()
+    state
+  end
+
+  test "a throw inherits the player's actual strafe and spends the only grenade" do
+    state = game({10, 3}, {14, 3}) |> toss({0, 1})
+    assert [%{x: x, y: y}] = state.grenades
+    assert y - state.players.a.y == 8
+    assert x > state.players.a.x
+    assert state.players.a.grenades == 0
+    assert [%{seq: 1}] = toss(state, {0, 0}).grenades
+  end
+
+  test "a hunter retreats from an incoming grenade even in firing range" do
+    state = game({5, 3}, {9, 3}, %{bots_fire: true})
+    state = %{state | bots: %{b: Bots.hunter()}}
+    {%{b: [%{move: {0, 0}}]}, _} = Bots.inputs(state)
+
+    {%{b: [%{move: {x, y}, fire: false}]}, _} = Bots.inputs(toss(state, {0, 0}))
+    assert x > 0 and y == 0
+  end
+
+  test "a throw bounces off glass, rests, then breaks cover and credits the round winner" do
+    state = game({4, 3}, {10, 3}) |> toss({0, 0})
+    ticks = Stream.iterate(state, fn state -> elem(Arena.tick(state), 1) end)
+    flight = ticks |> Stream.take(60) |> Enum.take_while(&(&1.grenades != []))
+
+    assert Enum.any?(flight, fn %{grenades: [g]} -> g.bounced and g.vx < 0 and g.x < 372 end)
+    assert %{grenades: [%{vx: 0, vy: 0, x: x}], level: %{broken: []}} = List.last(flight)
+
+    {:continue, state} = Arena.tick(List.last(flight))
+    assert %{blasts: [%{x: ^x, hits: [%{hit: :b, lethal: true}]}], shots: []} = Arena.frame(state)
+    roster = %{host_id: :a}
+    assert %{phase: :impact, result: nil} = Arena.view(state, :a, roster)
+
+    state = finish_impact(state)
+    assert %{phase: :round_over, winner: :a, blasts: []} = Arena.frame(state)
+    result = Arena.view(state, :a, roster).result
+    assert %{id: :a, kills: 1, marks: [2000], elapsed: 0} = result
+    assert ^result = Arena.view(state, :b, roster).result
+
+    materials =
+      for [id, _] <- state.level.broken, do: Enum.at(state.level.layout.pieces, id).material
+
+    assert "glass" in materials
+    assert "wood" in materials
+    assert "desk" in materials
+
+    {:continue, reset} = Arena.tick(%{state | tick: state.resume_at - 1})
+    assert reset.players.a.grenades == 1
+    assert %{grenades: [], blasts: [], broken: []} = Arena.frame(reset)
+  end
+
+  test "damage drops gently outside the lethal zone and steeply near the edge" do
+    players =
+      for x <- [78.9, 79, 100, 112, 140, 144.9, 145],
+          into: %{},
+          do: {x, %{alive: true, x: x, y: 0}}
+
+    {hits, []} = Grenades.explode(%{shooter: :a, x: 0, y: 0}, players, [])
+
+    assert Map.new(hits, &{&1.hit, &1.damage}) ==
+             %{78.9 => 100, 79 => 99, 100 => 89, 112 => 75, 140 => 15, 144.9 => 1}
+  end
+
+  test "self damage grants no kill and solid walls shield players and props" do
+    state = game({21, 25}, {21, 29})
+    g = %{shooter: :a, x: 645, y: 765, vx: 0, vy: 0, fuse: 1}
+    {:continue, state} = Arena.tick(%{state | grenades: [g]})
+
+    assert %{alive: false, kills: 0} = state.players.a
+    assert %{health: 100, kills: 0} = state.players.b
+
+    refute Enum.any?(state.level.broken, fn [id, _] ->
+             Enum.at(state.level.layout.pieces, id).y > 810
+           end)
+  end
+
+  test "a solo self-elimination resets the round even with multiple passive bots left" do
+    for bots <- [0, 2] do
+      roster = %{players: %{a: %{name: "a", avatar: %{"head" => 0}}}, player_order: [:a]}
+      {:ok, %{state: state}} = Arena.start(Arena.new(), %{bots: bots}, %{roster: roster})
+      g = %{shooter: :a, x: state.players.a.x, y: state.players.a.y, vx: 0, vy: 0, fuse: 1}
+      {:continue, state} = Arena.tick(%{state | grenades: [g]})
+      assert %{phase: :round_over, winner: nil, wins: %{}} = state
+      {:continue, reset} = Arena.tick(%{state | tick: state.resume_at - 1})
+      assert %{alive: true, grenades: 1} = reset.players.a
+    end
+  end
+
   test "both players see the same round winner and only this round's kills" do
     roster = %{host_id: :a}
     state = game({10, 3}, {14, 3}) |> fire() |> fire() |> fire()
     assert %{phase: :impact, result: nil} = Arena.view(state, :a, roster)
-    {:continue, before_reveal} = Arena.tick(%{state | tick: state.tick + 16})
+    late = toss(state, {1, 0})
+    assert late.players.a == %{state.players.a | seq: state.tick + 1}
+    assert late.grenades == []
+    {:continue, before_reveal} = Arena.tick(%{late | tick: state.tick + 16})
     assert is_nil(Arena.view(before_reveal, :b, roster).result)
 
     {:continue, state} = Arena.tick(before_reveal)
@@ -74,7 +188,12 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{name: "a", animal: "flamingo", kills: 1, match: false, elapsed: 0} = result
     assert ^result = Arena.view(state, :b, roster).result
 
-    {:continue, next} = Arena.tick(%{state | tick: state.resume_at - 1})
+    final_tick = %{state | tick: state.resume_at - 1}
+    {:continue, clean} = Arena.tick(final_tick)
+    next = toss(final_tick, {1, 0})
+    assert next.players.a == %{clean.players.a | seq: state.resume_at}
+    assert next.inputs == %{}
+    assert %{grenades: [], shots: []} = next
     assert is_nil(Arena.view(next, :a, roster).result)
     scores = Arena.view(next, :a, roster).scores
     assert [%{id: :b, alive: true, wins: 0}, %{id: :a, alive: true, wins: 1}] = scores

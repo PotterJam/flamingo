@@ -11,23 +11,35 @@ export const createTextures = () => {
     return createImageBitmap(await response.blob());
   };
 
-  const load = async (name: string) => {
+  const prepare = async <T>(name: string, request: () => Promise<T>) => {
     try {
-      return await read(name);
+      return await request();
     } catch {
       await playing;
       if (signal.aborted) return;
     }
 
     try {
-      return await read(name);
+      return await request();
     } catch (error) {
-      if (!signal.aborted) console.error(`Arena texture unavailable: ${name}`, error);
+      if (!signal.aborted) console.error(`Arena asset unavailable: ${name}`, error);
     }
   };
 
+  const image = (file: string) => {
+    const sprite = new Image();
+    signal.addEventListener("abort", () => sprite.removeAttribute("src"));
+    prepare(file, () => {
+      sprite.src = `/images/arena/${file}`;
+      return sprite.decode();
+    });
+    return sprite;
+  };
+
   return {
-    load,
+    load: (name: string) => prepare(name, () => read(name)),
+    image,
+    prepare,
     signal,
     activate: activate!,
     stop() {
