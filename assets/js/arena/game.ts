@@ -117,7 +117,7 @@ const ArenaGame = {
         const server = next.players.find((player) => player.id === world?.you);
         if (server) {
           updateCover(destruction.receive(next, server.seq));
-          prediction?.reconcile(server);
+          prediction?.reconcile(server, next.phase);
           const cue = effects.confirm(next.shots, server.id);
           if (cue) sounds[cue]();
         }

@@ -45,7 +45,7 @@ test("a refreshed player keeps a six-tick cadence with three ticks of input lag"
     const ack = Math.max(0, tick - 3);
     const ammo = 8 - Math.ceil(ack / 6);
     const cooldown = ack === 0 ? 0 : 6 - ((ack - 1) % 6);
-    prediction.reconcile({ ...cat, seq: 500 + ack, ammo, cooldown });
+    prediction.reconcile({ ...cat, seq: 500 + ack, ammo, cooldown }, "playing");
 
     const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, reload: false, view_tick: tick });
     expect(input.fire).toBe(event === "fired");
@@ -59,13 +59,13 @@ test("a batched acknowledgment does not restart the cooldown or replay blocked c
   const prediction = predict(world, () => world);
   const click = () => prediction.apply({ x: 0, y: 0, aim: 0, fire: true, reload: false, view_tick: 0 });
 
-  prediction.reconcile(cat);
+  prediction.reconcile(cat, "playing");
   expect(click().event).toBe("fired");
   expect(click().input.fire).toBe(false);
-  prediction.reconcile({ ...cat, seq: 2, ammo: 7, cooldown: 6 });
+  prediction.reconcile({ ...cat, seq: 2, ammo: 7, cooldown: 6 }, "playing");
   for (let i = 3; i <= 6; i++) expect(click().event).toBeNull();
   expect(click().event).toBe("fired");
-  prediction.reconcile({ ...cat, seq: 6, ammo: 7, cooldown: 2 });
+  prediction.reconcile({ ...cat, seq: 6, ammo: 7, cooldown: 2 }, "playing");
   expect(prediction.gun()?.ammo).toBe(6);
 });
 
@@ -131,6 +131,32 @@ test("prediction sees and shoots through a pane but only crosses it once broken"
   expect(cover.displayed.pieces).toEqual([pane, beyond]);
 });
 
+test("the last step stops at impact and cannot replay at the next spawn", () => {
+  const prediction = predict(world, () => world);
+  prediction.reconcile(cat, "playing");
+
+  const step = () => prediction.apply({ x: 1, y: 0, aim: 0, fire: false, reload: false, view_tick: 0 });
+  step();
+  step();
+  expect(prediction.drawn(0.5)?.x).toBe(212);
+
+  prediction.reconcile({ ...cat, seq: 1, x: 208 }, "impact");
+  expect(prediction.drawn(0)?.x).toBe(216);
+  expect(prediction.drawn(0.9)?.x).toBe(216);
+
+  const winner = { ...cat, seq: 2, x: 216 };
+  prediction.reconcile(winner, "impact");
+  expect(prediction.drawn(0.5)?.x).toBe(216);
+  prediction.reconcile(winner, "round_over");
+  expect(prediction.drawn(0)?.x).toBe(216);
+
+  prediction.reconcile({ ...winner, x: 50 }, "playing");
+  expect(prediction.drawn(0)?.x).toBe(50);
+  expect(prediction.position()?.x).toBe(50);
+  expect(step().input.seq).toBe(3);
+  expect(prediction.drawn(0.5)?.x).toBe(54);
+});
+
 test("only movement after the breaking input crosses the pane during replay", () => {
   const pane = { x: 135, y: 75, w: 30, h: 6, c: 0, s: 1, material: "glass" as const, hits: 1 };
   const room = { ...world, pieces: [pane] };
@@ -139,7 +165,7 @@ test("only movement after the breaking input crosses the pane during replay", ()
   const frame = { broken: [], damage: {}, round: 1 };
   const player = { ...cat, x: 118, y: 75 };
   cover.receive(frame, 0);
-  prediction.reconcile(player);
+  prediction.reconcile(player, "playing");
   for (const seq of [1, 2, 3, 4]) {
     prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, view_tick: 0 });
     if (seq === 3) cover.predict(seq, [pane], 0);
@@ -147,7 +173,7 @@ test("only movement after the breaking input crosses the pane during replay", ()
   expect(prediction.position()?.x).toBe(126);
   for (const seq of [0, 2, 3]) {
     cover.receive(seq === 3 ? { ...frame, broken: [[0, 0]] } : frame, seq);
-    prediction.reconcile({ ...player, seq });
+    prediction.reconcile({ ...player, seq }, "playing");
     expect(prediction.position()?.x).toBe(126);
   }
 });

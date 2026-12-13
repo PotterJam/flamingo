@@ -1,4 +1,4 @@
-import type { Gun, Input, Player, World } from "./protocol";
+import type { Frame, Gun, Input, Player, World } from "./protocol";
 import { move, trigger, type Position } from "./rules";
 
 export const predict = (world: World, before: (seq: number) => World) => {
@@ -21,7 +21,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
     return { input, event: pulled.event };
   };
 
-  const reconcile = (server: Player) => {
+  const reconcile = (server: Player, phase: Frame["phase"]) => {
     seq = Math.max(seq, server.seq);
     for (const input of pending) {
       if (input.seq > server.seq) break;
@@ -29,12 +29,13 @@ export const predict = (world: World, before: (seq: number) => World) => {
     }
     if (!server.cooldown) lastShot = null;
     pending = pending.filter((input) => input.seq > server.seq);
+
     const corrected = pending.reduce((at, input) => move(at, input, before(input.seq)), {
       x: server.x,
       y: server.y,
     });
     previous =
-      previous && position
+      phase === "playing" && previous && position
         ? {
             x: previous.x + corrected.x - position.x,
             y: previous.y + corrected.y - position.y,
