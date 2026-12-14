@@ -64,6 +64,11 @@ defmodule Flamingo.GameModes.Arena.Geometry do
     end
   end
 
+  def push(at, p, radius)
+      when abs(at.x - p.x) > (p.w + p.h) / 2 + radius or
+             abs(at.y - p.y) > (p.w + p.h) / 2 + radius,
+      do: at
+
   def push(at, p, radius) do
     {x, y} = local(at, p)
     dx = x - max(-p.w / 2, min(x, p.w / 2))
@@ -94,10 +99,10 @@ defmodule Flamingo.GameModes.Arena.Geometry do
     end
   end
 
-  def distance(from, dx, dy, p) do
+  def distance(from, dx, dy, p, padding \\ 0) do
     {x, y} = local(from, p)
-    {a, b} = slab(x, dx * p.c + dy * p.s, p.w / 2)
-    {c, d} = slab(y, dy * p.c - dx * p.s, p.h / 2)
+    {a, b} = slab(x, dx * p.c + dy * p.s, p.w / 2 + padding)
+    {c, d} = slab(y, dy * p.c - dx * p.s, p.h / 2 + padding)
     enter = max(0, max(a, c))
     if enter <= min(b, d), do: enter, else: @far
   end

@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena.Bots do
-  alias Flamingo.GameModes.Arena.{Grenades, Level, Pickups, Rules}
+  alias Flamingo.GameModes.Arena.{Grenades, Level, Navigation, Pickups, Rules}
 
   @range 160
   @reaction_ticks 8
@@ -15,7 +15,8 @@ defmodule Flamingo.GameModes.Arena.Bots do
           p.alive,
           do: {id, p}
 
-    fields = Map.new(humans, fn {id, p} -> {id, field(p, state.level)} end)
+    fields =
+      Map.new(humans, fn {id, p} -> {id, Navigation.field(Level.cell_of(p), state.level.grid)} end)
 
     decisions =
       Map.new(state.bots, fn {id, brain} ->
@@ -108,47 +109,9 @@ defmodule Flamingo.GameModes.Arena.Bots do
   end
 
   defp step(me, field) do
-    {x, y} = Level.cell_of(me)
-
-    options =
-      for dx <- -1..1,
-          dy <- -1..1,
-          {dx, dy} != {0, 0},
-          next <- [{x + dx, y + dy}],
-          Map.has_key?(field, next),
-          dx == 0 or dy == 0 or
-            (Map.has_key?(field, {x + dx, y}) and Map.has_key?(field, {x, y + dy})),
-          do: next
-
-    case Enum.min_by(options, &field[&1], fn -> nil end) do
+    case Navigation.step(Level.cell_of(me), field) do
       nil -> {0, 0}
       next -> toward(me, Level.centre(next))
-    end
-  end
-
-  defp field(target, level) do
-    start = Level.cell_of(target)
-    spread(:queue.from_list([start]), %{start => 0}, level)
-  end
-
-  defp spread(queue, field, %{layout: layout, blocked: walls} = level) do
-    case :queue.out(queue) do
-      {:empty, _} ->
-        field
-
-      {{:value, {x, y} = cell}, rest} ->
-        d = field[cell] + 1
-
-        {queue, field} =
-          for {i, j} = next <- [{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}],
-              i >= 0 and j >= 0 and i * 30 < layout.width and j * 30 < layout.height,
-              not Map.has_key?(walls, next),
-              not Map.has_key?(field, next),
-              reduce: {rest, field} do
-            {queue, field} -> {:queue.in(next, queue), Map.put(field, next, d)}
-          end
-
-        spread(queue, field, level)
     end
   end
 end

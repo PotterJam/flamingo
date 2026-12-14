@@ -3,6 +3,7 @@ defmodule Flamingo.RoomServer do
   use GenServer, restart: :transient
 
   alias Flamingo.GameHistory
+  alias Flamingo.GameModes.Arena.Timing
   alias Flamingo.Room.Members
 
   @disconnect_grace_ms 60_000
@@ -359,6 +360,7 @@ defmodule Flamingo.RoomServer do
   def handle_info({:game_timeout, _, _, _}, state), do: {:noreply, state}
 
   def handle_info({:tick, ref, n}, %{ticker: %{ref: ref}, lifecycle: :playing} = state) do
+    started = System.monotonic_time(:millisecond)
     {status, game} = state.game_module.tick(state.game)
     frame = state.game_module.frame(game)
     Enum.each(state.channels, fn {pid, _} -> send(pid, {:frame, frame}) end)
@@ -376,7 +378,8 @@ defmodule Flamingo.RoomServer do
           |> commit()
       end
 
-    {:noreply, schedule_tick(state, n + 1)}
+    timing = Timing.record(state.ticker.timing, state, tick_at(state.ticker, n), started)
+    {:noreply, schedule_tick(put_in(state.ticker.timing, timing), n + 1)}
   end
 
   def handle_info({:tick, ref, _}, %{ticker: %{ref: ref}} = state),
@@ -705,15 +708,11 @@ defmodule Flamingo.RoomServer do
   defp apply_timers(state, intents, now),
     do: Enum.reduce(intents, state, &apply_timer(&1, &2, now))
 
-  defp apply_timer({:start_ticking, rate}, state, _now),
-    do:
-      schedule_tick(
-        %{
-          state
-          | ticker: %{ref: make_ref(), rate: rate, origin: System.monotonic_time(:millisecond)}
-        },
-        1
-      )
+  defp apply_timer({:start_ticking, rate}, state, _now) do
+    origin = System.monotonic_time(:millisecond)
+    ticker = %{ref: make_ref(), rate: rate, origin: origin, timing: Timing.new(origin)}
+    schedule_tick(%{state | ticker: ticker}, 1)
+  end
 
   defp apply_timer(:cancel_phase_timeout, state, _now), do: cancel_slot(state, :phase_timer)
   defp apply_timer(:cancel_hint_timeout, state, _now), do: cancel_slot(state, :hint_timer)
@@ -735,9 +734,10 @@ defmodule Flamingo.RoomServer do
       else: state
   end
 
+  defp tick_at(ticker, n), do: ticker.origin + div(n * 1000, ticker.rate)
+
   defp schedule_tick(%{ticker: ticker} = state, n) do
-    at = ticker.origin + div(n * 1000, ticker.rate)
-    Process.send_after(self(), {:tick, ticker.ref, n}, at, abs: true)
+    Process.send_after(self(), {:tick, ticker.ref, n}, tick_at(ticker, n), abs: true)
     state
   end
 

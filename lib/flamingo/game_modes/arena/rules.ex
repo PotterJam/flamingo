@@ -47,8 +47,20 @@ defmodule Flamingo.GameModes.Arena.Rules do
   end
 
   def sees?(from, to, walls) do
-    (to.x - from.x) ** 2 + (to.y - from.y) ** 2 <= @vision.sense ** 2 or
-      Enum.any?(eyes(from), fn eye -> Enum.any?(eyes(to), &clear?(eye, &1, walls, :sight)) end)
+    dx = to.x - from.x
+    dy = to.y - from.y
+
+    if dx * dx + dy * dy <= @vision.sense ** 2 do
+      true
+    else
+      blockers =
+        Enum.filter(walls, fn {p, _} ->
+          p.blocks_view and Geometry.distance(from, dx, dy, p, @radius * @vision.reach) <= 1
+        end)
+
+      targets = eyes(to)
+      Enum.any?(eyes(from), fn eye -> Enum.any?(targets, &clear?(eye, &1, blockers, :sight)) end)
+    end
   end
 
   def eyes(at) do

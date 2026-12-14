@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena.Level do
-  alias Flamingo.GameModes.Arena.Geometry
+  alias Flamingo.GameModes.Arena.{Geometry, Navigation}
 
   @catalog "priv/static/images/arena/catalog.json"
   @external_resource @catalog
@@ -47,14 +47,10 @@ defmodule Flamingo.GameModes.Arena.Level do
     %{
       layout: layout,
       walls: walls,
-      blocked: blocked(walls, layout.cells),
+      grid: Navigation.grid(layout, walls),
       broken: [],
       damage: %{}
     }
-  end
-
-  defp blocked(walls, cells) do
-    for {_, id} <- walls, cell <- cells[id], into: %{}, do: {cell, true}
   end
 
   def damage(state, impacts) do
@@ -63,7 +59,7 @@ defmodule Flamingo.GameModes.Arena.Level do
 
     if updated.broken == state.broken,
       do: updated,
-      else: %{updated | blocked: blocked(updated.walls, state.layout.cells)}
+      else: %{updated | grid: Navigation.grid(state.layout, updated.walls)}
   end
 
   defp apply_hits({id, directions}, state) do
