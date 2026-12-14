@@ -714,7 +714,7 @@ defmodule FlamingoWeb.ScribbleLive do
 
     title =
       cond do
-        assigns.phase == :present -> "Round winner"
+        assigns.phase == :present -> "Turn winner"
         assigns.phase == :jumper_results -> "Jumper results"
         gallery -> "Rate the jumpers"
         assigns.jumper? and assigns.player_id == assigns.drawer_id -> "Design a jumper"

@@ -859,15 +859,15 @@ defmodule Flamingo.GameModes.ScribbleTest do
     assert result.drawings == []
   end
 
-  test "the round's top scorer opens a present everyone watches before the next round" do
+  test "the turn's top scorer opens a present everyone watches before the next turn" do
     {:ok, %{state: state}} =
       Scribble.start(admitted(), %{round_count: 2, presents: true}, context())
 
     boundary = %{
       state
       | phase: :turn_reveal,
-        drawn_this_round: MapSet.new(["a", "b"]),
-        round_scores: %{"a" => 100, "b" => 0},
+        drawn_this_round: MapSet.new(["a"]),
+        score_gains: %{"a" => 100, "b" => 250},
         scores: %{"a" => 300, "b" => 250},
         score_history: [%{"a" => 300, "b" => 250}]
     }
@@ -903,7 +903,7 @@ defmodule Flamingo.GameModes.ScribbleTest do
     assert {:error, :present_unavailable} = Scribble.command(opened, "b", :open_present, coal)
 
     {:ok, %{state: next}} = Scribble.timeout(opened, :present, context())
-    assert {next.phase, next.current_round, next.round_scores} == {:word_choice, 1, opened.scores}
+    assert {next.phase, next.current_round, next.drawer_id} == {:word_choice, 0, "b"}
 
     {:ok, %{state: unopened}} = Scribble.timeout(present, :present, context())
     assert unopened.present.prize.name == "A golden bauble"
@@ -913,10 +913,10 @@ defmodule Flamingo.GameModes.ScribbleTest do
 
     assert no_presents.phase == :word_choice
 
-    {:ok, %{state: nobody_scored}} =
-      Scribble.timeout(%{boundary | round_scores: boundary.scores}, :turn_reveal, context())
+    {:ok, %{state: nobody_guessed}} =
+      Scribble.timeout(%{boundary | score_gains: %{"a" => -100}}, :turn_reveal, context())
 
-    assert nobody_scored.phase == :word_choice
+    assert {nobody_guessed.phase, nobody_guessed.scores} == {:word_choice, boundary.scores}
   end
 
   describe "last-place Spin" do

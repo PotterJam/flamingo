@@ -105,7 +105,7 @@ defmodule FlamingoWeb.GameModes.SettingsFields do
         id="presents-input"
       />
       <p class="text-xs text-gray-600">
-        Each round winner unwraps a prize worth −150 to +300 points.
+        Each turn's top scorer unwraps a prize worth −150 to +300 points.
       </p>
     </div>
     """

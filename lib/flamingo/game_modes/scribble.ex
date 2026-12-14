@@ -44,7 +44,6 @@ defmodule Flamingo.GameModes.Scribble do
       spin_started_at: nil,
       remaining_constraints: %{},
       presents: false,
-      round_scores: %{},
       present: nil,
       drawer_id: nil,
       current_round: 0,
@@ -113,7 +112,7 @@ defmodule Flamingo.GameModes.Scribble do
           reconcile_completion(state, seat_id, context)
 
         state.phase == :present and seat_id == state.present.winner ->
-          next_round(%{state | present: nil}, context)
+          next_drawer(%{state | present: nil}, context)
 
         true ->
           {state, []}
@@ -152,7 +151,6 @@ defmodule Flamingo.GameModes.Scribble do
           constraint: nil,
           remaining_constraints: %{},
           presents: presents,
-          round_scores: state.scores,
           present: nil,
           participants: participants,
           drawer_id: Enum.find(roster.player_order, &active?(participants, &1)),
@@ -328,7 +326,7 @@ defmodule Flamingo.GameModes.Scribble do
     do: transition(state, open_present(state, context), :ok)
 
   def timeout(%{phase: :present} = state, :present, context),
-    do: transition(state, next_round(%{state | present: nil}, context), :ok)
+    do: transition(state, next_drawer(%{state | present: nil}, context), :ok)
 
   def timeout(state, :reveal_hint, context) when state.phase == :playing do
     available = Enum.reject(letter_positions(state.word), &(&1 in state.revealed_indices))
@@ -545,9 +543,17 @@ defmodule Flamingo.GameModes.Scribble do
 
   defp next_turn(state, context) do
     participants = Map.new(state.participants, fn {id, _} -> {id, :active} end)
-
+    winner = state.presents && turn_winner(state, context)
     state = %{state | score_gains: %{}, participants: participants}
 
+    if winner,
+      do:
+        {%{state | phase: :present, present: %{winner: winner, prize: nil}},
+         [:cancel_hint_timeout, {:schedule_phase_timeout, :present, @present_wait_ms}]},
+      else: next_drawer(state, context)
+  end
+
+  defp next_drawer(state, context) do
     next =
       Enum.find(
         context.roster.player_order,
@@ -555,17 +561,9 @@ defmodule Flamingo.GameModes.Scribble do
             online?(context.roster, &1))
       )
 
-    cond do
-      next ->
-        enter_word_choice(%{state | drawer_id: next}, context)
-
-      winner = state.presents && round_winner(state, context) ->
-        {%{state | phase: :present, present: %{winner: winner, prize: nil}},
-         [:cancel_hint_timeout, {:schedule_phase_timeout, :present, @present_wait_ms}]}
-
-      true ->
-        next_round(state, context)
-    end
+    if next,
+      do: enter_word_choice(%{state | drawer_id: next}, context),
+      else: next_round(state, context)
   end
 
   defp next_round(state, context) do
@@ -584,7 +582,6 @@ defmodule Flamingo.GameModes.Scribble do
             | current_round: state.current_round + 1,
               spin_holder: award_spin(state, context),
               drawn_this_round: MapSet.new(),
-              round_scores: state.scores,
               drawer_id: first
           },
           context
@@ -597,14 +594,9 @@ defmodule Flamingo.GameModes.Scribble do
 
   def prizes, do: @prizes
 
-  defp round_winner(state, context) do
-    gains =
-      for id <- context.roster.player_order,
-          active?(state, id),
-          do: {id, state.scores[id] - Map.get(state.round_scores, id, 0)}
-
-    best = gains |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
-    if best > 0, do: choose(context, for({id, gain} <- gains, gain == best, do: id))
+  defp turn_winner(state, context) do
+    best = state.score_gains |> Map.values() |> Enum.max(fn -> 0 end)
+    if best > 0, do: choose(context, for({id, ^best} <- state.score_gains, do: id))
   end
 
   defp open_present(state, context) do
