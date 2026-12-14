@@ -126,7 +126,9 @@ defmodule Flamingo.GameModes.ArenaTest do
           {160, 1},
           {180, 72},
           {209, 80},
-          {210, 100}
+          {245, 80},
+          {254, 80},
+          {255, 100}
         ] do
       next = state |> put_in([:players, :b, :x], state.players.a.x + distance) |> fire()
       assert %{a: %{ammo: 3, cooldown: 21}, b: %{health: ^health}} = next.players

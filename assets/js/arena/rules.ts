@@ -77,9 +77,12 @@ export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event
   return { gun: held, event: null };
 };
 
-export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Gun["weapon"]) => {
+export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Gun["weapon"], seq: number) => {
   const { spread, range } = world[weapon];
-  return spread.map((offset) => ray(from, aim + offset, targets, world, range));
+  return spread.map((offset) => {
+    const jitter = Math.abs(offset) > Math.PI / 36 ? Math.sin(seq + offset * 100) * 0.035 : 0;
+    return ray(from, aim + offset + jitter, targets, world, range);
+  });
 };
 
 const ray = (from: Position, aim: number, targets: Player[], world: World, range: number) => {

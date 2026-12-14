@@ -22,7 +22,7 @@ const world: World = {
   speed: 240,
   tick_rate: 30,
   pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10, range: 1e9, spread: [0] },
-  shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 210, spread: [-0.3, 0, 0.3] },
+  shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, spread: [-0.3, 0, 0.3] },
 };
 
 const cat = {
@@ -43,14 +43,15 @@ const cat = {
 };
 
 test("a spread can hit a player beside cover while the centre stops at the wall", () => {
-  const rays = shoot({ x: 60, y: 100 }, 0, [{ ...cat, y: 57 }], world, "shotgun");
+  const rays = shoot({ x: 60, y: 100 }, 0, [{ ...cat, y: 57 }], world, "shotgun", 1);
   expect(rays.map(({ hit }) => hit?.id)).toEqual([cat.id, undefined, undefined]);
   expect(rays[1].to).toEqual({ x: 120, y: 100 });
-  const target = { ...cat, y: 0 };
-  const extended = shoot({ x: 0, y: 0 }, 0, [target], world, "shotgun");
+  const target = { ...cat, x: 245, y: 0 };
+  const extended = shoot({ x: 0, y: 0 }, 0, [target], world, "shotgun", 1);
   expect(extended[1]).toMatchObject({ hit: target, expired: false });
-  const misses = shoot({ x: 0, y: 0 }, 0, [{ ...target, x: 211 }], world, "shotgun");
-  expect(misses[1]).toMatchObject({ hit: null, expired: true, to: { x: 210, y: 0 } });
+  const misses = shoot({ x: 0, y: 0 }, 0, [{ ...target, x: 255 }], world, "shotgun", 2);
+  expect(misses[1]).toMatchObject({ hit: null, expired: true, to: { x: 255, y: 0 } });
+  expect(misses[0].aim).not.toBe(extended[0].aim);
 });
 
 test("a refreshed player keeps a six-tick cadence with three ticks of input lag", () => {
@@ -133,7 +134,7 @@ test("prediction sees and shoots through a pane but only crosses it once broken"
   const cover = createDestruction(room);
   const frame = { broken: [], damage: {}, round: 1, blasts: [] };
   cover.receive(frame, 0);
-  const [shot] = shoot(observer, 0, [target], room, "pistol");
+  const [shot] = shoot(observer, 0, [target], room, "pistol", 1);
   expect(shot.hit).toEqual(target);
   expect(settle({ x: 123, y: 75 }, room).x).toBe(118);
   expect(cover.predict(3, shot.impacts, 0)?.shattered).toEqual([pane]);

@@ -21,7 +21,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
     magazine: 4,
     cooldown: 21,
     damage: 20,
-    range: 210,
+    range: 255,
     spread: for(i <- -4..4, do: i * :math.pi() / 36)
   }
 

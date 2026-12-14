@@ -170,7 +170,7 @@ const ArenaGame = {
         next.aim = shotAim(from);
         const targets = others.snapshot(next.view_tick).players
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
-        const rays = shoot(from, next.aim, targets, world, server.weapon);
+        const rays = shoot(from, next.aim, targets, world, server.weapon, next.seq);
         const at = performance.now();
         sounds.shot(0, server.weapon);
         for (const { aim, hit, to, impacts, expired } of rays) {

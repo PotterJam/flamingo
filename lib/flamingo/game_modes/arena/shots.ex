@@ -30,6 +30,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
       input.fire and player.cooldown == 0 and player.ammo > 0 ->
         shot = %{
           shooter: id,
+          seq: input.seq,
           weapon: player.weapon,
           gun: gun,
           x: player.x,
@@ -61,7 +62,16 @@ defmodule Flamingo.GameModes.Arena.Shots do
     at = shot.view_tick |> max(tick - @rewind_ticks) |> min(tick)
     seen = positions_at(history, at)
 
-    rays = for offset <- shot.gun.spread, do: ray(shot, shot.aim + offset, seen, players, walls)
+    rays =
+      for offset <- shot.gun.spread do
+        jitter =
+          if abs(offset) > :math.pi() / 36,
+            do: :math.sin(shot.seq + offset * 100) * 0.035,
+            else: 0
+
+        ray(shot, shot.aim + offset + jitter, seen, players, walls)
+      end
+
     counts = Enum.frequencies_by(rays, fn {ray, _} -> ray.hit end)
 
     for {ray, impacts} <- rays do
@@ -103,7 +113,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   end
 
   defp damage(%{weapon: :shotgun, gun: gun}, distance) do
-    falloff = max(distance - @close_range, 0) / (gun.range - @close_range)
+    falloff = ((distance - @close_range) / 80) |> max(0) |> min(1)
     round(gun.damage * (2 - falloff))
   end
 

@@ -19,6 +19,10 @@ Use [Arena art direction](../designing-arena-art/SKILL.md) for the ink and film 
 
 ## Keep the direction legible
 
-Give the moving head a bright tapered filament, a warm edge and a few broken slivers parallel to the path. Keep the connecting line thin. Once the head arrives, retract the line from the source and let unequal sparks separate at the endpoint. Preserve the 130 ms cutoff. Reduced motion keeps just the fading line at full length.
+For the pistol, give the moving head a bright tapered filament, a warm edge and a few broken slivers parallel to the path. Keep the connecting line thin and retract it from the source once the head arrives.
+
+For the shotgun, check `/dev/arena?practice=shotgun&bots=7&fog=off`. Draw one burst of uneven fragments. Keep the brightest marks at the source and fade toward the tips. Repeating the pistol head on every path makes the spread look like nine separate bullets.
+
+Draw sparks only on impact. Preserve the 130 ms cutoff. Reduced motion keeps just the fading line at full length.
 
 Record before and after in `/dev/arena?map=office&fog=off&bots=1` at the same zoom. Check a long diagonal across light and dark flooring, then a shot beside cover. The burst should compress into the available space. Watch at full speed alongside a grenade blast. Can you still see the player, the direction and where the tracer stops? Ask every visual reviewer whether it looks like Arena. Revise on a no.

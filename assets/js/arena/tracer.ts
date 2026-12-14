@@ -32,6 +32,10 @@ const streak = new Path2D(`
   M24 -4 L51 -5 42 -3Z M48 4 L75 6 69 4Z M82 -7 L89 -10 87 -7Z
 `);
 const filament = new Path2D("M22 0 L93 -3 Q97 -3 99 0 L94 2Z");
+const fragments = new Path2D(`
+  M0 -1 L37 0 8 2Z M15 -4 L28 -3 19 -2Z M42 1 L71 0 48 3Z
+  M59 -5 L65 -6 78 -4Z M81 0 L100 1 84 2Z M72 5 L79 6 75 7Z
+`);
 const spark = new Path2D("M0 0 Q7 -3 16 -2 L12 -1 32 0 9 2Z M20 3 L27 5 25 3Z");
 const spray = [[-1.35, 26], [-0.92, 14], [-0.38, 36], [0.67, 21], [1.2, 40]];
 
@@ -41,6 +45,8 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
   const dx = shot.x2 - shot.x1;
   const dy = shot.y2 - shot.y1;
   const length = Math.hypot(dx, dy);
+  const angle = Math.atan2(dy, dx);
+  const pellet = shot.flash === "shotgun" || shot.flash === null;
   const start = Math.min(34, length);
   const span = length - start;
   const travel = reduced ? 0 : Math.min(56, 20 + span / 8);
@@ -50,13 +56,33 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
 
   c.save();
   c.translate(shot.x1, shot.y1);
-  c.rotate(Math.atan2(dy, dx));
+  c.rotate(angle);
   c.translate(start, 0);
   c.globalAlpha = 1 - ms / 130;
-  c.fillStyle = PAPER;
-  c.fillRect(wake, -0.8, head - wake, 1.6);
 
-  if (!reduced && head > 16) {
+  if (pellet && span > 0) {
+    const trail = c.createLinearGradient(0, 0, reduced ? span : 100, 0);
+    trail.addColorStop(0, PAPER);
+    trail.addColorStop(0.45, "#ffbe78cf");
+    trail.addColorStop(1, "#ff774420");
+    c.fillStyle = trail;
+    if (reduced) {
+      c.fillRect(0, -0.5, span, 1);
+    } else {
+      const variation = Math.sin(angle * 73);
+      const reach = head + (span - head) * (0.25 + 0.4 * variation);
+      c.save();
+      c.translate(wake, 0);
+      c.scale((reach - wake) / 100, 0.85 + variation * 0.35);
+      c.fill(fragments);
+      c.restore();
+    }
+  } else {
+    c.fillStyle = PAPER;
+    c.fillRect(wake, -0.8, head - wake, 1.6);
+  }
+
+  if (!pellet && !reduced && head > 16) {
     c.save();
     const tail = Math.min(head, 188) * (1 - fade);
     c.translate(head - tail, 0);
@@ -111,6 +137,10 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
   if (!reduced && !shot.expired && ms >= travel) {
     c.translate(span, 0);
     c.globalAlpha = 1 - fade;
+    if (pellet) {
+      c.scale(0.45, 0.45);
+      c.globalAlpha *= 0.6;
+    }
     c.fillStyle = shot.hit ? PAPER : PEACH;
     for (const [angle, reach] of spray) {
       c.save();
