@@ -7,9 +7,11 @@ description: "Guides Flamingo Arena’s 80s anime visual style. Use when designi
 
 Paint the room. Ink what moves. Sam singled out [“the contrast of the hand painted scenery and cell shaded animated characters”](https://ampcode.com/threads/T-002e50d8-d658-4310-a0fb-74cd25cc85e3). Pause a fight at normal zoom. The eye should find the player, their facing and the action before it finds the brushwork in the carpet.
 
+For playable character models, animations and other dynamic sprites that need room lighting, load [capturing-arena-cels](../capturing-arena-cels/SKILL.md). It covers the Blender workflow, including what transfers to equipment and pickups. Keep portraits, HUD illustrations and painted scenery separate.
+
 ## Give each reference a job
 
-Start with the same subject in the running game. Then open a relevant gameplay still, production cel or model sheet at full size. Pick a specific decision to borrow, such as how few marks describe a jacket against a detailed machine. Draw an original Arena version. Sam’s [correction on the grenade](https://ampcode.com/threads/T-01a26ea0-b720-71f9-985d-12831ee92520): “don't overindex on the exact palette, its the overal aesthetic.”
+For a fresh character study, start with the winner portrait and keep the existing model out of sight until comparison. For revisions, start with the same subject in the running game. Open a relevant gameplay still, production cel or model sheet at full size. Pick a specific decision to borrow, such as how few marks describe a jacket against a detailed machine. Draw an original Arena version. Sam’s [correction on the grenade](https://ampcode.com/threads/T-01a26ea0-b720-71f9-985d-12831ee92520): “don't overindex on the exact palette, its the overal aesthetic.”
 
 - **Orbitals for the layers.** Compare the moving figures with the painted surfaces in [Kepler’s gameplay gallery](https://kepler-interactive.com/games/orbitals). Read [Shapefarm’s rendering breakdown](https://www.unrealengine.com/tech-blog/stepping-inside-a-retro-anime-inspired-game-a-look-into-the-rendering-of-orbitals) for the cel, environment and film passes. The [Arena art direction gallery](https://ampcode.com/artifacts/arena-art-direction-c1ecc603-d617-442d-8168-8d5ce816c6ac) collects the views closest to our camera.
 - **[Mobile Suit Gundam](https://gundam-official.com/series/mobile-suit-gundam) for industrial shapes.** Look at where broad panels meet, which seams are inked and how little space a caution marking needs.
@@ -26,7 +28,7 @@ Choose the base, shadow and highlight separately. Cut a hard shadow shape around
 
 ## Keep the animal recognisable
 
-Compare `assets/js/arena/characters.ts` in motion with the same animal in `priv/static/images/arena/winners/`. Match the head shape, outfit, proportions and signature accessory before polishing the portrait. Sam rejected a well-painted flamingo because it didn’t look like *our* flamingo.
+Use `priv/static/images/arena/winners/<animal>.webp` for identity. Match the head shape, outfit, proportions and signature accessory in motion. Sam rejected a well-painted flamingo because it didn’t look like *our* flamingo.
 
 From directly above, make ears, beak, shoulders and stance explain facing. Simplify small marks and keep the larger shapes. Avoid oversized chibi heads and eyes on the crown. Check the pose facing away too. Feet should only show where the stance puts them beyond the body.
 
