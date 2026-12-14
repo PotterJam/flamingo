@@ -6,7 +6,8 @@ export const createTextures = () => {
 
   const read = async (name: string) => {
     const priority = name === "fragments" ? "low" : "high";
-    const response = await fetch(`/assets/arena/${name}.webp`, { signal, priority });
+    const timeout = AbortSignal.timeout(6000);
+    const response = await fetch(`/assets/arena/${name}.webp`, { signal: AbortSignal.any([signal, timeout]), priority });
     if (!response.ok) throw new Error(`${response.status} loading ${name}`);
     return createImageBitmap(await response.blob());
   };

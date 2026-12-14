@@ -59,25 +59,51 @@ export function office(world: Level, { load, signal }: Textures) {
   floor.fillStyle = "#16172c";
   floor.fillRect(0, 0, width, height);
   walls.fillStyle = grotto ? walnut : "#f2eee6";
+  walls.beginPath();
+  for (const { material, x, y, c, s, w, h, inward, blocks_view } of pieces) {
+    if (material !== "concrete" || blocks_view === false) continue;
+    if (inward) {
+      walls.lineWidth = h;
+      walls.lineTo(x - c * w / 2, y - s * w / 2);
+      continue;
+    }
+    walls.save();
+    walls.transform(c, s, -s, c, x, y);
+    walls.fillRect(-w / 2, -h / 2, w, h);
+    walls.restore();
+  }
+  walls.closePath();
+  walls.strokeStyle = walls.fillStyle;
+  walls.stroke();
+
+  const floors = new Map<string, Promise<ImageBitmap | undefined>>();
+  for (const { texture } of world.floors) {
+    if (!floors.has(texture)) floors.set(texture, load(`floor-${texture}`));
+  }
+  const tiles = Promise.all(world.floors.map(async ({ texture, points }) => {
+    const path = new Path2D();
+    for (const [x, y] of points) path.lineTo(x, y);
+    floor.fillStyle = grotto ? walnut : "#44455c";
+    floor.fill(path);
+    return { path, image: await floors.get(texture) };
+  })).then((tiles) => {
+    if (signal.aborted) return;
+    for (const { path, image } of tiles) {
+      if (!image) continue;
+      const pattern = floor.createPattern(image, "repeat")!;
+      pattern.setTransform(new DOMMatrix().scale(60 / image.width, 60 / image.height));
+      floor.fillStyle = pattern;
+      floor.fill(path);
+    }
+  });
+
   const decals = world.decals.filter(({ sprite }) => sprite !== "linear" && sprite !== "globe");
-  const names = new Set([
-    ...world.floors.map(({ texture }) => `floor-${texture}`),
-    ...decals.map(({ sprite }) => sprite),
-  ]);
-  const ready = Promise.all(Array.from(names, async name => [name, await load(name)] as const))
-    .then((loaded) => {
+  const names = new Set(decals.map(({ sprite }) => sprite));
+  const sprites = Array.from(names, async name => [name, await load(name)] as const);
+  const ready = Promise.all([Promise.all(sprites), tiles])
+    .then(([loaded]) => {
       if (signal.aborted) return;
       const images = Object.fromEntries(loaded);
-      for (const { texture, points } of world.floors) {
-        const image = images[`floor-${texture}`];
-        if (!image) continue;
-        const pattern = floor.createPattern(image, "repeat")!;
-        pattern.setTransform(new DOMMatrix().scale(60 / image.width, 60 / image.height));
-        floor.fillStyle = pattern;
-        floor.beginPath();
-        for (const [x, y] of points) floor.lineTo(x, y);
-        floor.fill();
-      }
       function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
         const image = images[sprite];
         if (!image) return;
@@ -98,35 +124,19 @@ export function office(world: Level, { load, signal }: Textures) {
       for (const decal of decals) {
         if (!facade.includes(decal) && !fittings.includes(decal)) drawDecal(floor, decal);
       }
-      walls.beginPath();
-      for (const { material, x, y, c, s, w, h, inward, blocks_view } of pieces) {
-        if (material !== "concrete") continue;
-        if (blocks_view === false) {
-          floor.save();
-          floor.transform(c, s, -s, c, x, y);
-          floor.shadowColor = "#24213799";
-          floor.shadowOffsetY = 5;
-          floor.fillStyle = "#b28460";
-          floor.fillRect(-w / 2, -h / 2, w, h);
-          floor.shadowOffsetY = 0;
-          floor.fillStyle = "#ffdfae";
-          floor.fillRect(-w / 2, 2 - h / 2, w, h - 4);
-          floor.restore();
-          continue;
-        }
-        if (inward) {
-          walls.lineWidth = h;
-          walls.lineTo(x - c * w / 2, y - s * w / 2);
-          continue;
-        }
-        walls.save();
-        walls.transform(c, s, -s, c, x, y);
-        walls.fillRect(-w / 2, -h / 2, w, h);
-        walls.restore();
+      for (const { material, x, y, c, s, w, h, blocks_view } of pieces) {
+        if (material !== "concrete" || blocks_view !== false) continue;
+        floor.save();
+        floor.transform(c, s, -s, c, x, y);
+        floor.shadowColor = "#24213799";
+        floor.shadowOffsetY = 5;
+        floor.fillStyle = "#b28460";
+        floor.fillRect(-w / 2, -h / 2, w, h);
+        floor.shadowOffsetY = 0;
+        floor.fillStyle = "#ffdfae";
+        floor.fillRect(-w / 2, 2 - h / 2, w, h - 4);
+        floor.restore();
       }
-      walls.closePath();
-      walls.strokeStyle = walls.fillStyle;
-      walls.stroke();
 
       walls.save();
       walls.globalCompositeOperation = "destination-over";

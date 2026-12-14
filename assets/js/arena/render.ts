@@ -25,6 +25,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
   let heldSize: World["view"] | null = null;
+  let drawing = false;
+
   const draw = (
     time: number,
     players: Player[],
@@ -46,7 +48,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     const death = impact?.id === world.you && !reduced;
     const hold = death && impact?.cel === "strike";
     const { width, height } = ctx.canvas;
-    if (hold && heldSize?.width === width && heldSize.height === height) return;
+    if (drawing) ctx.reset();
+    else if (hold && heldSize?.width === width && heldSize.height === height) return;
+    drawing = true;
     heldSize = hold ? { width, height } : null;
     let showPair = false;
     const drawPlayer = (player: Player) => {
@@ -183,6 +187,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       ctx.restore();
     }
     if (showPair) compare?.show();
+    drawing = false;
   };
 
   return {

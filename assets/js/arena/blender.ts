@@ -1,5 +1,5 @@
 import { paints } from "./celPaint";
-import { decodeSurface, inkPalette, localLight, normal, type Light } from "./cel";
+import { decodeSurface, inkPalette, loadSurface, localLight, normal, type Light } from "./cel";
 import { layer } from "./office";
 import type { Textures } from "./textures";
 
@@ -26,20 +26,22 @@ type Cel = {
 };
 
 export const prepareModels = (art: Textures, level: string) => {
-  const models = new Map<string, ReturnType<typeof prepare>>();
+  const models = new Map<string, DrawModel | undefined>();
+  const grotto = level === "santas_grotto";
   return (animal: string) => {
     if (!paints[animal]) return;
-    let model = models.get(animal);
-    if (!model) {
-      model = prepare(art, animal, level === "santas_grotto");
-      models.set(animal, model);
+    if (!models.has(animal)) {
+      models.set(animal, undefined);
+      const file = grotto ? `grotto/${animal}.webp` : `${animal}.webp`;
+      loadSurface(art, file).then(sheet => {
+        if (sheet) models.set(animal, prepare(sheet, animal, grotto));
+      });
     }
-    return model.draw;
+    return models.get(animal);
   };
 };
 
-const prepare = (art: Textures, animal: string, grotto: boolean) => {
-  const image = art.image(grotto ? `grotto/${animal}.webp` : `${animal}.webp`);
+const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
   const paint = paints[animal];
   const { ink } = paint;
   const colours = [[ink, ink, ink], ...paint.colours, blood, fresh];
@@ -51,15 +53,14 @@ const prepare = (art: Textures, animal: string, grotto: boolean) => {
   const axolotl = animal === "axolotl";
   const bear = animal === "bear";
   const size = 288;
-  const cel = layer(size, size);
-  const output = cel.createImageData(size, size);
+  const output = new ImageData(size, size);
   const pixels = new Uint32Array(output.data.buffer);
   const frames: Uint8ClampedArray[] = [];
 
   const palette = inkPalette(colours, ink, flamingo ? 0x34182f : ink);
 
   const shade = (frame: number, width: number, x: number, y: number, elevation: number, level: number) => {
-    const normals = (frames[frame] ??= decodeSurface(cel, image, frame));
+    const normals = (frames[frame] ??= decodeSurface(sheet, palette.length, frame, size, size));
     const length = normal * Math.hypot(x, y, elevation);
     const cut = (paint.cut + (0.5 - level) * 0.18) * length;
     const glint = paint.glint * length;
@@ -141,11 +142,7 @@ const prepare = (art: Textures, animal: string, grotto: boolean) => {
     ctx.drawImage(cached.surface.canvas, -width / 2, -width / 2, width, width);
   };
 
-  return {
-    get draw() {
-      return image.complete && image.naturalWidth ? draw : undefined;
-    },
-  };
+  return draw;
 };
 
-export type DrawModel = ReturnType<typeof prepare>["draw"];
+export type DrawModel = ReturnType<typeof prepare>;

@@ -1,4 +1,5 @@
 import type { Lighting } from "./office";
+import type { Textures } from "./textures";
 
 export type Light = ReturnType<Lighting["at"]>;
 export const normal = 127.5;
@@ -10,12 +11,43 @@ export const localLight = (ctx: CanvasRenderingContext2D, light: Light) => {
   return { x, y };
 };
 
-export const decodeSurface = (cel: CanvasRenderingContext2D, image: HTMLImageElement, frame: number) => {
-  const { width, height } = cel.canvas;
-  const columns = image.width / width;
-  cel.drawImage(image, (frame % columns) * width, Math.floor(frame / columns) * height, width, height, 0, 0, width, height);
-  const { data } = cel.getImageData(0, 0, width, height);
+export const loadSurface = (art: Textures, file: string) => art.prepare(file, async () => {
+  const response = await fetch(`/images/arena/${file}`, { signal: art.signal });
+  if (!response.ok) throw new Error(`${response.status} loading ${file}`);
+
+  if (typeof ImageDecoder === "undefined") {
+    const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
+    const { width, height } = bitmap;
+    const ctx = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return ctx.getImageData(0, 0, width, height);
+  }
+
+  const decoder = new ImageDecoder({ type: "image/webp", data: response.body!, colorSpaceConversion: "none" });
+  const { image } = await decoder.decode();
+  try {
+    const sheet = new ImageData(image.displayWidth, image.displayHeight);
+    await image.copyTo(sheet.data, { format: "RGBA" });
+    return sheet;
+  } finally {
+    image.close();
+    decoder.close();
+  }
+});
+
+export const decodeSurface = (sheet: ImageData, paletteSize: number, frame = 0, width = sheet.width, height = sheet.height) => {
+  const columns = sheet.width / width;
+  const x = (frame % columns) * width;
+  const y = Math.floor(frame / columns) * height;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    const start = ((y + row) * sheet.width + x) * 4;
+    data.set(sheet.data.subarray(start, start + width * 4), row * width * 4);
+  }
+
   for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 2] >= paletteSize) data[i + 2] = 0;
     const nx = data[i] - normal;
     const ny = data[i + 1] - normal;
     data[i + 3] = Math.sqrt(Math.max(0, normal ** 2 - nx * nx - ny * ny));

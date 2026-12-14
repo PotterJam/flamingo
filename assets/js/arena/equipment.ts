@@ -1,4 +1,4 @@
-import { decodeSurface, inkPalette, localLight, normal, type Light } from "./cel";
+import { decodeSurface, inkPalette, loadSurface, localLight, normal, type Light } from "./cel";
 import { layer } from "./office";
 import type { Textures } from "./textures";
 
@@ -15,10 +15,10 @@ const palette = inkPalette([
   [0x151227, 0x151227, 0x151227],
 ], ink);
 
-const prepare = (image: HTMLImageElement) => {
+const prepare = (image: ImageData) => {
   const { width, height } = image;
   const cel = layer(width, height);
-  const normals = decodeSurface(cel, image, 0);
+  const normals = decodeSurface(image, palette.length);
   const output = cel.createImageData(width, height);
   const pixels = new Uint32Array(output.data.buffer);
   let icon: HTMLCanvasElement | undefined;
@@ -56,11 +56,11 @@ const prepare = (image: HTMLImageElement) => {
 };
 
 export const equipment = (art: Textures, name: string) => {
-  const image = art.image(`equipment/${name}.webp`);
-  let model: ReturnType<typeof prepare> | undefined;
-  return () => {
-    if (image.complete && image.naturalWidth) return (model ??= prepare(image));
-  };
+  let model: Equipment | undefined;
+  loadSurface(art, `equipment/${name}.webp`).then(sheet => {
+    if (sheet) model = prepare(sheet);
+  });
+  return () => model;
 };
 
 export type Equipment = ReturnType<typeof prepare>;

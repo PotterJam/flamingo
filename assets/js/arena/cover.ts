@@ -71,6 +71,11 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
         cover.globalCompositeOperation = "source-atop";
         cover.fillStyle = "#10173c45";
         cover.fillRect(0, 0, wide, high);
+      } else if (hits) {
+        cover.fillStyle = "#25294c";
+        cover.fillRect(0, 0, wide, high);
+        cover.fillStyle = "#69668b";
+        cover.fillRect(2, 2, wide - 4, high - 4);
       }
       cover.restore();
     });
@@ -123,10 +128,13 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
     const file = name === "wood" ? "wall-damage" : hits === 1 ? name : `${name}-stages`;
     return [name, await art.load(file)] as const;
   });
-  Promise.all([Promise.all(images), lighting.ready]).then(([loaded]) => {
+  Promise.all(images).then((loaded) => {
     if (art.signal.aborted) return;
     textures = Object.fromEntries(loaded);
     paint();
+  });
+  lighting.ready.then(() => {
+    if (textures && !art.signal.aborted) paint();
   });
 
   const update = (ids: Map<number, number>, hits: Record<number, number>, animate: boolean) => {
