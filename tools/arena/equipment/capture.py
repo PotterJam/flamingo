@@ -26,7 +26,13 @@ raw_render(scene)
 for material in bpy.data.materials:
     encode_surface(material)
 
-views = [('pistol', 304, 168, 9), ('held', 56, 132, 6), ('grenade', 180, 216, 10)]
+views = [
+    ('pistol', 304, 168, 9),
+    ('held', 56, 132, 6),
+    ('grenade', 180, 216, 10),
+    ('shotgun', 304, 168, 9),
+    ('shotgun-held', 84, 192, 6),
+]
 output = Path('priv/static/images/arena/equipment')
 output.mkdir(parents=True, exist_ok=True)
 with TemporaryDirectory() as folder:
