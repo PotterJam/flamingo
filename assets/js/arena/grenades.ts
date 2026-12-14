@@ -1,7 +1,8 @@
 import type { Grenade } from "./protocol";
 import type { Position } from "./rules";
+import type { Scene } from "./scene";
 
-export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, reduced: boolean, grenade: HTMLImageElement) => {
+export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, reduced: boolean, scene: Scene) => {
   const moving = g.vx !== 0 || g.vy !== 0;
   ctx.save();
   ctx.translate(g.x, g.y);
@@ -20,7 +21,9 @@ export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, reduced: 
     ctx.rotate(g.fuse * -0.55);
   }
 
-  if (grenade.naturalWidth) ctx.drawImage(grenade, -9, -12, 18, 22);
+  const grenade = scene.grenade()?.lit(ctx, scene.room.lighting.at(g.x, g.y)) ?? scene.fallbackGrenade;
+  ctx.imageSmoothingQuality = "high";
+  if (grenade.width) ctx.drawImage(grenade, -9, -12, 18, 22);
   ctx.restore();
 };
 

@@ -17,7 +17,7 @@ const YOU = "#f472b6";
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
   const { room, cover } = scene;
   const fog = createFogMask();
-  const drawHud = createHud(ctx, world, scene.grenade);
+  const drawHud = createHud(ctx, world, scene);
   const study = document.querySelector("#arena-respawn") && location.hash;
   const models = prepareModels(scene.art, world.level);
   const compare = study === "#compare" ? compareModels(ctx, world, room.lighting) : null;
@@ -81,7 +81,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ) {
           const image = characterLayer();
           image.translate(48 - player.x, 48 - player.y);
-          drawCharacter(image, player, angle, 0, world, room.lighting, { x: player.x, y: player.y, angle, time: 0 }, model);
+          const pose = { x: player.x, y: player.y, angle, time: 0 };
+          drawCharacter(image, player, angle, 0, world, room.lighting, pose, model, scene.held());
           body = { player, canvas: image.canvas, revision: room.lighting.revision, posed };
           bodies.set(player.id, body);
         }
@@ -109,7 +110,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.stroke();
       }
       if (target) ctx.filter = "brightness(0)";
-      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, model);
+      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, model, scene.held());
       if (target) ctx.filter = "none";
       motion.time = time;
     };
@@ -124,7 +125,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     cover.drawDebris(ctx);
     drawStains(ctx, effects.splats);
     if (!target) {
-      for (const item of pickups) drawPickup(ctx, item, scene[item.kind], reduced ? 0 : time);
+      for (const item of pickups) drawPickup(ctx, item, scene, reduced ? 0 : time);
     }
     if (target) {
       const palette = death ? "death" : players.find((p) => p.id === world.you)!.animal;
@@ -142,7 +143,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     players.forEach(drawPlayer);
     drawSpray(ctx, effects.specks, !!target);
     if (!target) {
-      for (const g of grenades) drawGrenade(ctx, g, reduced, scene.grenade);
+      for (const g of grenades) drawGrenade(ctx, g, reduced, scene);
       for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, reduced, scene.blast);
     }
     if (fade) fog.mask(ctx, !!target);

@@ -2,6 +2,7 @@ import { characterAccent } from "./characters";
 import { layer } from "./office";
 import type { Player, World } from "./protocol";
 import type { Position } from "./rules";
+import type { Scene } from "./scene";
 
 const MARGIN = 16;
 const HUD_SCALE = 4;
@@ -35,7 +36,7 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 
 type Style = ReturnType<typeof readStyle>;
 
-const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, pistol: HTMLImageElement, style: Style) => {
+const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, pistol: HTMLImageElement | HTMLCanvasElement, style: Style) => {
   const { magazine, reload } = world.pistol;
   const loading = own.reloading > 0;
   const accent = loading || own.ammo <= 2 ? style.warning : style.amber;
@@ -53,7 +54,7 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.fillText(String(own.ammo).padStart(2, "0"), 35, 0, 76);
   ctx.restore();
 
-  if (pistol.naturalWidth) ctx.drawImage(pistol, 83, -MAGAZINE_HEIGHT, 76, MAGAZINE_HEIGHT - 16);
+  if (pistol.width) ctx.drawImage(pistol, 83, -MAGAZINE_HEIGHT, 76, MAGAZINE_HEIGHT - 16);
 
   ctx.translate(83, 0);
   ctx.scale(8 / magazine, 1);
@@ -106,7 +107,7 @@ const createCrosshair = (style: Style) => {
 
 export type Hud = Player | Player[] | null;
 
-export const createHud = (ctx: CanvasRenderingContext2D, world: World, grenade: HTMLImageElement) => {
+export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
   const style = readStyle(ctx);
   const crosshair = createCrosshair(style);
   const pistol = new Image();
@@ -133,9 +134,11 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, grenade: 
         ctx.save();
         ctx.shadowBlur = 4 * density;
         ctx.shadowOffsetY = 2 * density;
-        drawMagazine(ctx, world, hud, pistol, style);
+        ctx.imageSmoothingQuality = "high";
+        drawMagazine(ctx, world, hud, scene.pistol()?.icon ?? pistol, style);
 
-        if (hud.grenades && grenade.naturalWidth) {
+        const grenade = scene.grenade()?.icon ?? scene.fallbackGrenade;
+        if (hud.grenades && grenade.width) {
           ctx.drawImage(grenade, MARGIN + 189, -MARGIN - 55, 45, 54);
         }
         ctx.restore();

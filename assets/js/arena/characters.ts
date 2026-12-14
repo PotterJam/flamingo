@@ -1,6 +1,7 @@
 import { layer, type Lighting } from "./office";
 import { festive } from "./festive";
 import type { DrawModel } from "./blender";
+import type { Equipment } from "./equipment";
 import type { Player, World } from "./protocol";
 
 export const characterLayer = () => {
@@ -67,6 +68,7 @@ export function drawCharacter(
   lighting: Lighting,
   trail: Motion,
   drawModel?: DrawModel,
+  held?: Equipment,
 ) {
   const { x, y } = player;
   const id = Math.max(0, animals.indexOf(player.animal));
@@ -680,9 +682,14 @@ export function drawCharacter(
   function finish() {
     c.restore();
     c.translate(0, 4 - kick * 3);
-    p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);
-    p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);
-    p(cream, "M-1.5 25L-.7 25 -.7 34 -1.5 34Z", 0);
+    const pistol = held?.lit(c, light);
+    if (pistol) {
+      c.drawImage(pistol, -4.75, 13, 9.5, 23);
+    } else {
+      p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);
+      p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);
+      p(cream, "M-1.5 25L-.7 25 -.7 34 -1.5 34Z", 0);
+    }
     composite(false);
   }
 

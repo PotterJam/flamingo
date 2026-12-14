@@ -7,7 +7,7 @@ description: "Builds and reviews Flamingo Arena character models, poses and anim
 
 Model the moving subject in Blender. Capture surface directions, material IDs and ink. **Let the room choose the shadow and highlight on every pose.** A painted beauty render looks right under one lamp and wrong as soon as the player turns.
 
-Use [designing-arena-art](../designing-arena-art/SKILL.md) for the visual language. For animals, read [the character capture contract](reference/characters.md) before modelling. For another dynamic sprite, start from its own draw call. The character exporter assumes a head, clothing and a particular camera scale.
+Use [designing-arena-art](../designing-arena-art/SKILL.md) for the visual language. Before modelling, read [the character capture contract](reference/characters.md) for animals or [equipment views](reference/equipment.md) for held items, pickups and their HUD icons. For other dynamic sprites, start from their draw calls.
 
 ## Start from the art, then test the silhouette
 
@@ -19,7 +19,7 @@ Use a fixed orthographic camera and shape the mesh for that view. A ring of roun
 
 ## Transfer the technique, not the character rig
 
-Read `tools/arena/characters/capture.py` beside `assets/js/arena/blender.ts`. The exporter’s `encode_surface` and `ink` write a **data image**. The runtime’s `decode` and `shade` read it. Follow that pair when adapting the technique:
+Read `tools/arena/surface.py` beside `assets/js/arena/cel.ts`. Reuse `encode_surface` and `pack` to write a **data image**, then `decodeSurface`, `localLight` and `inkPalette` to shade it. Keep the subject’s ink rules and lighting decisions in its own exporter and renderer.
 
 - Render raw emission with no display transform, dither or denoising. Sample the centre surface of each 3×3 block and combine its nine ink samples. Averaging material IDs invents colours along edges. Preserve the bytes in lossless WebP. Never resize or colour-correct the packed sheet.
 - Red and green encode normal X and inverted Y. Blue packs the material plus ink coverage times the material count, including clear. Blue zero is transparent. Reconstruct positive Z and rotate the light into sprite space before choosing a hard shadow, base or glint from the palette. Preview the decoded result, not the packed RGB.

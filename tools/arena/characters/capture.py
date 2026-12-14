@@ -7,22 +7,8 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 
-def encode_surface(material):
-    material.use_nodes = True
-    nodes = material.node_tree.nodes
-    link = material.node_tree.links.new
-    nodes.clear()
-
-    geometry = nodes.new('ShaderNodeNewGeometry')
-    encode = nodes.new('ShaderNodeVectorMath')
-    encode.operation = 'MULTIPLY_ADD'
-    encode.inputs[1].default_value = (0.5, -0.5, 0)
-    encode.inputs[2].default_value = (0.5, 0.5, material.pass_index / 255)
-    link(geometry.outputs['Normal'], encode.inputs[0])
-
-    emission = nodes.new('ShaderNodeEmission')
-    link(encode.outputs[0], emission.inputs['Color'])
-    link(emission.outputs[0], nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from surface import encode_surface, pack, raw_render
 
 
 def ink(frame):
@@ -40,27 +26,13 @@ def ink(frame):
     weight = np.clip(0.87 + ny * 0.38 - nx * 0.19, 0.4, 1)
     lines = np.where(inside, np.maximum((layers < neighbours) * weight, separation), rim)
 
-    coverage = lines.reshape(size, 3, size, 3).sum(axis=(1, 3))
-    cel = pixels[1::3, 1::3].copy()
-    cel[:, :, 2] += coverage.round().astype(np.uint8) * len(ink_layers)
-    if cel[[0, -1], :, 2].any() or cel[:, [0, -1], 2].any():
-        raise ValueError(f'Clipped ink on frame {scene.frame_current}')
-    return Image.fromarray(cel)
+    return pack(pixels, lines, len(ink_layers), scene.frame_current)
 
 
 scene = bpy.context.scene
-scene.render.engine = 'CYCLES'
-scene.cycles.samples = 1
-scene.cycles.use_denoising = False
-scene.cycles.filter_width = 0.01
-scene.render.dither_intensity = 0
-scene.view_settings.view_transform = 'Raw'
-scene.render.image_settings.file_format = 'PNG'
-scene.render.image_settings.color_mode = 'RGBA'
-scene.render.image_settings.color_depth = '8'
+raw_render(scene)
 size = 288
 scene.render.resolution_x = scene.render.resolution_y = size * 3
-scene.render.resolution_percentage = 100
 
 output = Path('priv/static/images/arena')
 grotto = sys.argv[-1] == 'grotto'

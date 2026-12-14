@@ -1,5 +1,6 @@
 import { paints } from "./celPaint";
-import { layer, type Lighting } from "./office";
+import { decodeSurface, inkPalette, localLight, normal, type Light } from "./cel";
+import { layer } from "./office";
 import type { Textures } from "./textures";
 
 const coat = 1;
@@ -13,9 +14,7 @@ const hat = [
   [0xb49caf, 0xffefcd, 0xfff9e0],
   [0xc79ca2, 0xfff3d7, 0xfffced],
 ];
-const normal = 127.5;
 
-type Light = ReturnType<Lighting["at"]>;
 type Cel = {
   surface: CanvasRenderingContext2D;
   frame: number;
@@ -57,34 +56,10 @@ const prepare = (art: Textures, animal: string, grotto: boolean) => {
   const pixels = new Uint32Array(output.data.buffer);
   const frames: Uint8ClampedArray[] = [];
 
-  const palette = Array.from({ length: 10 }, (_, coverage) =>
-    colours.map((shades, material) =>
-      [...shades, 0xffbe68].map((rgb) => {
-        const line = flamingo && material ? 0x34182f : ink;
-        const channel = (shift: number) => {
-          const base = (rgb >> shift) & 255;
-          return base + ((((line >> shift) & 255) - base) * coverage) / 9;
-        };
-        const rgba = new Uint8ClampedArray([channel(16), channel(8), channel(0), material ? 255 : (255 * coverage) / 9]);
-        return new Uint32Array(rgba.buffer)[0];
-      }),
-    ),
-  ).flat();
-
-  const decode = (frame: number) => {
-    const columns = image.width / size;
-    cel.drawImage(image, (frame % columns) * size, Math.floor(frame / columns) * size, size, size, 0, 0, size, size);
-    const { data } = cel.getImageData(0, 0, size, size);
-    for (let i = 0; i < data.length; i += 4) {
-      const nx = data[i] - normal;
-      const ny = data[i + 1] - normal;
-      data[i + 3] = Math.sqrt(Math.max(0, normal ** 2 - nx * nx - ny * ny));
-    }
-    return data;
-  };
+  const palette = inkPalette(colours, ink, flamingo ? 0x34182f : ink);
 
   const shade = (frame: number, width: number, x: number, y: number, elevation: number, level: number) => {
-    const normals = (frames[frame] ??= decode(frame));
+    const normals = (frames[frame] ??= decodeSurface(cel, image, frame));
     const length = normal * Math.hypot(x, y, elevation);
     const cut = (paint.cut + (0.5 - level) * 0.18) * length;
     const glint = paint.glint * length;
@@ -142,9 +117,7 @@ const prepare = (art: Textures, animal: string, grotto: boolean) => {
 
   const cache = new Map<string, Cel>();
   const draw = (ctx: CanvasRenderingContext2D, light: Light, frame: number, id: string, time: number) => {
-    const m = ctx.getTransform();
-    const x = (light.x * m.a + light.y * m.b) / Math.hypot(m.a, m.b);
-    const y = (light.x * m.c + light.y * m.d) / Math.hypot(m.c, m.d);
+    const { x, y } = localLight(ctx, light);
     const width = frame < 36 ? 48 : 96;
     let cached = cache.get(id);
 
