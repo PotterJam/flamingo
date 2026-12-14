@@ -92,6 +92,25 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
+  test "practice targets stay put and the host gets another four shells after cooldown" do
+    state = start(%{practice: true, bots: 6})
+    assert %{weapon: :shotgun, ammo: 4} = state.players.b
+    targets = Map.take(state.players, Map.keys(state.bots))
+    assert map_size(targets) == 6
+
+    input = %{seq: 1, move: {0, 0}, aim: -1.57, fire: true, reload: false, view_tick: 0}
+    state = put_in(state.players.b.ammo, 1)
+    {:continue, fired} = state |> Arena.input(:b, input) |> Arena.tick()
+    assert fired.players.b.ammo == 0
+    assert Enum.count(fired.shots, &(&1.flash == :shotgun)) == 1
+
+    {:continue, ready} =
+      Enum.reduce(1..21, {:continue, fired}, fn _, {:continue, s} -> Arena.tick(s) end)
+
+    assert ready.players.b.ammo == 4
+    assert Map.take(ready.players, Map.keys(ready.bots)) == targets
+  end
+
   test "one shell spreads across nearby players and stops at the range limit" do
     state = game({10, 3}, {11, 3})
     state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})

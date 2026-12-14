@@ -172,9 +172,10 @@ const ArenaGame = {
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
         const rays = shoot(from, next.aim, targets, world, server.weapon);
         const at = performance.now();
-        sounds.shot();
-        for (const { aim, hit, to, impacts } of rays) {
-          fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, age: 0, at });
+        sounds.shot(0, server.weapon);
+        for (const { aim, hit, to, impacts, expired } of rays) {
+          const flash = aim === next.aim ? server.weapon : null;
+          fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, flash, expired, age: 0, at });
           if (impacts.length) updateCover(destruction.predict(next.seq, impacts, aim));
           if (hit) effects.hit(to, aim);
         }
@@ -221,7 +222,7 @@ const ArenaGame = {
       for (const next of frames) {
         for (const shot of next.shots) {
           if (shot.shooter === you) continue;
-          sounds.nearby(destruction.displayed, listener, { x: shot.x1, y: shot.y1 }, "pistol");
+          if (shot.flash) sounds.nearby(destruction.displayed, listener, { x: shot.x1, y: shot.y1 }, shot.flash);
           effects.present(shot, you);
         }
         const player = next.players.find((player) => player.id === you);

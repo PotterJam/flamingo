@@ -29,6 +29,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
       input.fire and player.cooldown == 0 and player.ammo > 0 ->
         shot = %{
           shooter: id,
+          weapon: player.weapon,
           gun: gun,
           x: player.x,
           y: player.y,
@@ -79,6 +80,8 @@ defmodule Flamingo.GameModes.Arena.Shots do
 
     result = %{
       shooter: shot.shooter,
+      flash: if(aim == shot.aim, do: shot.weapon),
+      expired: length == shot.gun.range,
       hit: target,
       damage: if(target, do: shot.gun.damage, else: 0),
       body: target && knocked(Map.get(seen, target, players[target]), dx, dy, walls),

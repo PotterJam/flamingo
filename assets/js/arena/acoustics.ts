@@ -89,6 +89,7 @@ export const cues = {
   toss: { gain: 0.35, range: 360 },
   bounce: { gain: 0.36, range: 780 },
   pistol: { gain: 0.6, range: 1800 },
+  shotgun: { gain: 0.85, range: 2400 },
   blast: { gain: 1.05, range: 3600 },
 };
 

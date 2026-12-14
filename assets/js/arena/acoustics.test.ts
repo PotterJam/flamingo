@@ -64,7 +64,7 @@ test("an opening clears the strongest obstruction for both shots and breaking so
   const room = { pieces: [pane, wall, { ...wall, x: 185, material: "desk" as const }] };
   const source = { x: 220, y: 80 };
 
-  for (const clip of ["pistol", "glass"] as const) {
+  for (const clip of ["pistol", "shotgun", "glass"] as const) {
     const throughWood = spatial(room, listener, source, clip)!;
     const throughGlass = spatial({ pieces: [pane] }, listener, source, clip)!;
     const clear = spatial({ pieces: room.pieces.slice(2) }, listener, source, clip)!;

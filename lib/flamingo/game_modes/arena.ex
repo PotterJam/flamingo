@@ -209,9 +209,10 @@ defmodule Flamingo.GameModes.Arena do
         player = Shots.tick(player)
 
         player =
-          if state.settings[:practice] && player.ammo == 0 && player.cooldown == 0,
-            do: %{player | ammo: Rules.shotgun().magazine},
-            else: player
+          if state.settings[:practice] && player.weapon == :shotgun && player.ammo == 0 &&
+               player.cooldown == 0,
+             do: %{player | ammo: Rules.shotgun().magazine},
+             else: player
 
         batch = Enum.reverse(Map.get(inputs, id, []))
 

@@ -109,5 +109,5 @@ const ray = (from: Position, aim: number, targets: Player[], world: World, range
   const length = nearest?.t ?? wall;
   const impacts = panes.filter(({ t }) => t <= length).map(({ piece }) => piece);
   if (!nearest && solid?.hits) impacts.push(solid);
-  return { aim, hit: nearest?.target ?? null, to: { x: from.x + dx * length, y: from.y + dy * length }, impacts };
+  return { aim, expired: length === range, hit: nearest?.target ?? null, to: { x: from.x + dx * length, y: from.y + dy * length }, impacts };
 };

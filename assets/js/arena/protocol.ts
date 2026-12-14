@@ -48,6 +48,8 @@ export type Player = {
 export type Gun = { weapon: "pistol" | "shotgun"; ammo: number; cooldown: number; reloading: number };
 export type Shot = {
   shooter: string;
+  flash?: Gun["weapon"] | null;
+  expired?: boolean;
   hit: string | null;
   lethal: boolean;
   damage: number;

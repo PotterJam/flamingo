@@ -2,9 +2,8 @@ import type { Shot } from "./protocol";
 
 const flashScale = { pistol: 0.78, shotgun: 1 };
 
-export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit"> & {
+export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit" | "expired" | "flash"> & {
   age: number;
-  flash?: keyof typeof flashScale | null;
 };
 
 const PAPER = "#fffbdc";
@@ -109,7 +108,7 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
     c.restore();
   }
 
-  if (!reduced && ms >= travel) {
+  if (!reduced && !shot.expired && ms >= travel) {
     c.translate(span, 0);
     c.globalAlpha = 1 - fade;
     c.fillStyle = shot.hit ? PAPER : PEACH;

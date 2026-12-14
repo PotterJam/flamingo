@@ -108,7 +108,7 @@ export const createSounds = (preloaded?: ReturnType<typeof preloadSounds>) => {
 
   return {
     winnerReady: () => Promise.all([unlock(), loading.get("pistol"), loading.get("slam")]),
-    shot: (delay = 0) => play("pistol", { gain: 0.78, delay }),
+    shot: (delay = 0, weapon: "pistol" | "shotgun" = "pistol") => play(weapon, { gain: 0.78, delay }),
     async toss() {
       await Promise.all([unlock(), loading.get("toss")]);
       play("toss", cues.toss);
