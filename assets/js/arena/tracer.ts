@@ -1,6 +1,11 @@
 import type { Shot } from "./protocol";
 
-export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit"> & { age: number };
+const flashScale = { pistol: 0.78, shotgun: 1 };
+
+export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit"> & {
+  age: number;
+  flash?: keyof typeof flashScale | null;
+};
 
 const PAPER = "#fffbdc";
 const PEACH = "#ff995e";
@@ -64,9 +69,10 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
     c.restore();
   }
 
-  if (!reduced && ms < 104 && span > 0) {
+  if (!reduced && ms < 104 && span > 0 && shot.flash !== null) {
+    const scale = flashScale[shot.flash ?? "pistol"];
     c.save();
-    c.scale(Math.min(1, span / 80), Math.min(1, span / 48));
+    c.scale(Math.min(scale, span / 80), Math.min(scale, span / 48));
 
     if (ms < 70) {
       const light = c.createRadialGradient(12, 0, 3, 12, 0, 68);
