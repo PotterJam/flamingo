@@ -116,14 +116,36 @@ defmodule Flamingo.GameModes.ArenaTest do
     state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})
     state = put_in(state.level.walls, [])
 
-    for {distance, health} <- [{30, 0}, {60, 0}, {120, 40}, {180, 80}, {209, 80}, {210, 100}] do
+    for {distance, health} <- [
+          {30, 0},
+          {60, 0},
+          {90, 10},
+          {120, 40},
+          {180, 80},
+          {209, 80},
+          {210, 100}
+        ] do
       next = state |> put_in([:players, :b, :x], state.players.a.x + distance) |> fire()
       assert %{a: %{ammo: 3, cooldown: 21}, b: %{health: ^health}} = next.players
       assert length(next.shots) == 9
+      if distance == 60, do: assert(Enum.sum_by(next.shots, & &1.damage) == 200)
       kills = if health == 0, do: 1, else: 0
       assert Enum.count(next.shots, & &1.lethal) == kills
       assert next.players.a.kills == kills
     end
+  end
+
+  test "death uses the whole shell's hit count for each victim even when the first pellet kills" do
+    state = game({10, 3}, {14, 3})
+    state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})
+    state = put_in(state.level.walls, [])
+    state = put_in(state.players.b.health, 1)
+    other = %{state.players.b | y: state.players.b.y + 40}
+    next = state |> put_in([:players, :c], other) |> fire()
+
+    assert %{b: 3, c: 2} = Enum.frequencies_by(next.shots, & &1.hit)
+    assert %{a: %{kills: 2}, b: %{death: :blast}, c: %{death: :shot}} = next.players
+    assert next.blasts == []
   end
 
   test "a single shell can break multiple wood panels without passing through them" do

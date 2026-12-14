@@ -247,7 +247,11 @@ defmodule Flamingo.GameModes.Arena do
 
     tick = state.tick + 1
 
-    {shots, players} = Enum.map_reduce(shots, players, &damage(&1, &2, :shot))
+    {shots, players} =
+      Enum.map_reduce(shots, players, fn {shot, cause}, players ->
+        damage(shot, players, cause)
+      end)
+
     {grenades, bursts} = Grenades.step(grenades, state.level.walls)
 
     {blasts, {players, impacts}} =

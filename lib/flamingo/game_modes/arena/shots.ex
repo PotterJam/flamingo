@@ -4,6 +4,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   @rewind_ticks 10
   @history_ticks 12
   @jitter_ticks 2
+  @close_range 60
 
   def loaded, do: %{weapon: :pistol, ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
 
@@ -60,7 +61,13 @@ defmodule Flamingo.GameModes.Arena.Shots do
     at = shot.view_tick |> max(tick - @rewind_ticks) |> min(tick)
     seen = positions_at(history, at)
 
-    for offset <- shot.gun.spread, do: ray(shot, shot.aim + offset, seen, players, walls)
+    rays = for offset <- shot.gun.spread, do: ray(shot, shot.aim + offset, seen, players, walls)
+    counts = Enum.frequencies_by(rays, fn {ray, _} -> ray.hit end)
+
+    for {ray, impacts} <- rays do
+      death = if ray.hit && counts[ray.hit] >= 3, do: :blast, else: :shot
+      {{ray, death}, impacts}
+    end
   end
 
   defp ray(shot, aim, seen, players, walls) do
@@ -83,7 +90,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
       flash: if(aim == shot.aim, do: shot.weapon),
       expired: length == shot.gun.range,
       hit: target,
-      damage: if(target, do: shot.gun.damage, else: 0),
+      damage: if(target, do: damage(shot, length), else: 0),
       body: target && knocked(Map.get(seen, target, players[target]), dx, dy, walls),
       x1: shot.x,
       y1: shot.y,
@@ -94,6 +101,13 @@ defmodule Flamingo.GameModes.Arena.Shots do
     direction = round(aim * 180 / :math.pi())
     {result, for({id, distance} <- pieces, distance <= length, do: {id, direction})}
   end
+
+  defp damage(%{weapon: :shotgun, gun: gun}, distance) do
+    falloff = ((distance - @close_range) / @close_range) |> max(0) |> min(1)
+    round(gun.damage * (2 - falloff))
+  end
+
+  defp damage(shot, _distance), do: shot.gun.damage
 
   defp knocked(at, dx, dy, walls) do
     push = Rules.pistol().knockback
