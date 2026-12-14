@@ -2,7 +2,9 @@ import { layer, type Lighting } from "./office";
 import { festive } from "./festive";
 import type { Player, World } from "./protocol";
 
-const c = layer(96, 96);
+const CEL_SCALE = 4;
+const c = layer(96 * CEL_SCALE, 96 * CEL_SCALE);
+c.scale(CEL_SCALE, CEL_SCALE);
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const animals = ["flamingo", "penguin", "axolotl", "cat", "frog", "bunny", "duck", "dog", "bear", "pig"];
 type Pose = { x: number; y: number; time: number; angle: number };
@@ -222,8 +224,8 @@ export function drawCharacter(
     }
   }
   c.save();
-  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  c.translate(c.canvas.width / 2, c.canvas.height / 2);
+  c.clearRect(0, 0, 96, 96);
+  c.translate(48, 48);
   c.lineJoin = "round";
   c.lineCap = "round";
   c.rotate(angle - Math.PI / 2);
@@ -636,13 +638,12 @@ export function drawCharacter(
   p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);
   p(cream, "M-1.5 25L-.7 25 -.7 34 -1.5 34Z", 0);
   c.restore();
-  const width = c.canvas.width;
   c.save();
   c.globalCompositeOperation = "source-atop";
   c.fillStyle = `rgba(24,28,78,${0.11 * (1 - light.level)})`;
-  c.fillRect(0, 0, width, width);
+  c.fillRect(0, 0, 96, 96);
   c.globalAlpha = 0.74;
-  c.drawImage(lighting.spill, x - width / 2, y - width / 2, width, width, 0, 0, width, width);
+  c.drawImage(lighting.spill, x - 48, y - 48, 96, 96, 0, 0, 96, 96);
   c.restore();
   scene.save();
   scene.translate(x, y);

@@ -27,7 +27,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     players: Player[],
     ownAim: number,
     mouse: Position,
-    camera: Position,
+    camera: Position & World["view"],
+    view: World["view"],
     tracers: Tracer[],
     hud: Hud,
     effects: Effects,
@@ -46,7 +47,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     const drawPlayer = (player: Player) => {
       const x = player.x - camera.x,
         y = player.y - camera.y;
-      if (x < -48 || y < -48 || x > ctx.canvas.width + 48 || y > ctx.canvas.height + 48) return;
+      if (x < -48 || y < -48 || x > camera.width + 48 || y > camera.height + 48) return;
       const own = player.id === world.you;
       const angle = own && player.alive ? ownAim : player.aim;
       if (impact?.id === player.id) {
@@ -110,6 +111,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       motion.time = time;
     };
     ctx.save();
+    ctx.scale(width / camera.width, height / camera.height);
     ctx.translate(-camera.x, -camera.y);
     ctx.drawImage(room.floor, 0, 0);
     cover.drawShadows(ctx);
@@ -123,7 +125,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     }
     if (target) {
       const palette = death ? "death" : players.find((p) => p.id === world.you)!.animal;
-      drawImpactFrame(ctx, target.x - camera.x, target.y - camera.y, target.cel === "strike", palette);
+      drawImpactFrame(ctx, camera, target.x - camera.x, target.y - camera.y, target.cel === "strike", palette);
     }
     if (impact && !victim) {
       ctx.save();
@@ -165,7 +167,10 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       ctx.drawImage(ctx.canvas, 0, 0);
       ctx.restore();
     }
-    drawHud(hud, ownAim, mouse);
+    ctx.save();
+    ctx.scale(width / view.width, height / view.height);
+    drawHud(hud, ownAim, mouse, view);
+    ctx.restore();
     if (effects.grayscale > 0) {
       ctx.save();
       ctx.filter = `grayscale(${effects.grayscale})`;

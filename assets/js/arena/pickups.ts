@@ -14,10 +14,10 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, sprite: 
 
   ctx.save();
   ctx.translate(0, 9);
+  ctx.shadowBlur = 5 * ctx.getTransform().a;
   ctx.scale(1, 0.43);
   ctx.rotate(Math.floor(clock * 12) * Math.PI / 21);
   ctx.shadowColor = "#35fd96";
-  ctx.shadowBlur = 5;
   ctx.fillStyle = "#54ffa2";
   ctx.beginPath();
   ctx.arc(0, 0, 19, -1.65, 0);

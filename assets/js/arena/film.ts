@@ -1,4 +1,5 @@
 import type { Position } from "./rules";
+import type { World } from "./protocol";
 import { FOG_BRIGHTNESS, FOG_CONTRAST } from "./fogMask";
 
 export function createFilm(width: number, height: number) {
@@ -40,7 +41,7 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  uniform bool fogged;
  const vec3 weights=vec3(.2126,.7152,.0722);
  uniform uint tick;
- uniform vec2 camera;
+ uniform vec4 camera;
  const vec2 grain=vec2(1.2,.85);
  float noise(uvec2 cell){
    uint n=cell.x+cell.y*1024u+tick*0x9e3779b9u;
@@ -71,7 +72,7 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  col.r+=(sampleScene(uv+drift).r-centre.r)*.8;
  col.b+=(sampleScene(uv-drift).b-centre.b)*.8;
 
- vec2 lightUV=(camera+uv/px)/(2.*vec2(textureSize(lights,0)));
+ vec2 lightUV=(camera.xy+uv*camera.zw)/(2.*vec2(textureSize(lights,0)));
  float seen=fogged?texture(visibility,uv).a:1.;
  vec3 m=texture(lights,lightUV).rgb*seen;
  bool cold=m.b>m.r;
@@ -109,7 +110,7 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   return (
     c: CanvasRenderingContext2D,
     glow: HTMLCanvasElement,
-    camera: Position,
+    camera: Position & World["view"],
     time: number,
     fade: HTMLCanvasElement | null,
   ) => {
@@ -131,7 +132,7 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     }
     gl.activeTexture(gl.TEXTURE0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas);
-    gl.uniform2f(offset, camera.x, camera.y);
+    gl.uniform4f(offset, camera.x, camera.y, camera.width, camera.height);
     gl.uniform1ui(tick, reducedMotion.matches ? 0 : Math.floor(time * 24));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     c.drawImage(canvas, 0, 0);

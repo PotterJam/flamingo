@@ -1,4 +1,5 @@
 import { layer } from "./office";
+import type { World } from "./protocol";
 import type { Position } from "./rules";
 
 const SCALE = 4;
@@ -16,13 +17,15 @@ export const createFogMask = () => {
   let offset = { x: 0, y: 0 };
   let lastStrength = 1;
 
-  const capture = (ctx: CanvasRenderingContext2D, polygons: Position[][], camera: Position, strength: number) => {
-    const { width, height } = ctx.canvas;
-    const { x, y } = camera;
+  const capture = (ctx: CanvasRenderingContext2D, polygons: Position[][], camera: Position & World["view"], strength: number) => {
+    const { width, height, x, y } = camera;
 
-    if (backdrop.canvas.width !== width || backdrop.canvas.height !== height) {
-      backdrop.canvas.width = width;
-      backdrop.canvas.height = height;
+    if (backdrop.canvas.width !== ctx.canvas.width || backdrop.canvas.height !== ctx.canvas.height) {
+      backdrop.canvas.width = ctx.canvas.width;
+      backdrop.canvas.height = ctx.canvas.height;
+    }
+
+    if (sight.canvas.width !== width + PAD * 2 || sight.canvas.height !== height + PAD * 2) {
       sight.canvas.width = width + PAD * 2;
       sight.canvas.height = height + PAD * 2;
       fade.canvas.width = Math.ceil(width / SCALE);
@@ -60,9 +63,9 @@ export const createFogMask = () => {
 
   const mask = (ctx: CanvasRenderingContext2D, impact: boolean) => {
     ctx.save();
-    ctx.resetTransform();
     ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(sight.canvas, -PAD, -PAD);
+    ctx.drawImage(sight.canvas, offset.x - PAD, offset.y - PAD);
+    ctx.resetTransform();
     ctx.globalCompositeOperation = "destination-over";
     if (impact) {
       ctx.fillStyle = "#120919";

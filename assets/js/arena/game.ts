@@ -1,4 +1,4 @@
-import { createCamera, viewport } from "./camera";
+import { createCamera, renderSize, viewport } from "./camera";
 import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
@@ -70,19 +70,18 @@ const ArenaGame = {
 
     let camera = createCamera();
     let view: World["view"];
-
-    const setSize = ({ width, height }: World["view"]) => {
-      if (canvas.width === width && canvas.height === height) return;
-
-      canvas.width = width;
-      canvas.height = height;
-      input.updateMouse();
-    };
+    let pixelRatio: number;
 
     const resize = () => {
       if (!world) return;
-      view = viewport(world, canvas.clientWidth / canvas.clientHeight);
-      setSize(view);
+      const { clientWidth, clientHeight } = canvas;
+      pixelRatio = window.devicePixelRatio;
+      view = viewport(world, clientWidth / clientHeight);
+      input.updateMouse(view);
+
+      const size = renderSize(clientWidth, clientHeight, pixelRatio);
+      if (canvas.width !== size.width) canvas.width = size.width;
+      if (canvas.height !== size.height) canvas.height = size.height;
     };
 
     window.addEventListener("resize", resize);
@@ -118,7 +117,6 @@ const ArenaGame = {
         if (next.round !== frame?.round) {
           camera = createCamera();
           input.reset();
-          setSize(view);
           effects.clear();
           renderer?.reset();
           killed.clear();
@@ -187,6 +185,7 @@ const ArenaGame = {
       raf = requestAnimationFrame(render);
       const server = me();
       if (!world || !others || !frame || !server) return;
+      if (pixelRatio !== window.devicePixelRatio) resize();
       const tickMs = 1000 / world.tick_rate;
       const now = performance.now();
       clock ??= now;
@@ -254,14 +253,13 @@ const ArenaGame = {
         ? camera.roam(world, view, own, input.movement(), wheel, now)
         : { ...view, ...camera.follow(world, view, own, cursor, now, input.peeking()) };
 
-      setSize(offset);
       input.setView(own, offset);
 
       const strength = own.alive ? 1 : fx.grayscale;
       const seen = fogged && strength > 0 ? { ...fog!.view(own, drawn), strength } : null;
       const opponents = seen && !own.alive ? drawn.filter((p) => !seen.sensed.includes(p)) : seen?.visible ?? drawn;
       const players = [...opponents, own];
-      const hud = spectating ? { players: drawn, scale: canvas.width / view.width } : own.alive ? own : null;
+      const hud = spectating ? drawn : own.alive ? own : null;
 
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
       const tracers = [
@@ -274,6 +272,7 @@ const ArenaGame = {
         input.aimFrom(own),
         input.mouse,
         offset,
+        view,
         tracers,
         hud,
         fx,

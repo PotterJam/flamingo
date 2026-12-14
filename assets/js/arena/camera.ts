@@ -12,6 +12,13 @@ const LOOK_AHEAD_MS = 76;
 const HIT_OFFSET = 6;
 const PAN_MS = 1000;
 
+const MAX_PIXELS = 3840 * 2160;
+
+export const renderSize = (width: number, height: number, pixelRatio: number) => {
+  const scale = Math.min(pixelRatio, Math.sqrt(MAX_PIXELS / (width * height)));
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+};
+
 export const viewport = (world: Bounds, aspect: number) => {
   const area = world.view.width * world.view.height;
   const height = Math.min(Math.sqrt(area / aspect), world.height, world.width / aspect);

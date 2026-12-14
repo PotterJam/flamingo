@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createCamera, viewport } from "./camera";
+import { createCamera, renderSize, viewport } from "./camera";
 
 const view = { width: 960, height: 540 };
 const world = { width: 1800, height: 1080, view };
@@ -22,7 +22,14 @@ test("free movement starts at the clamped death view and zoom keeps the centre",
   expect(roam(world, view, corner, still, 2000, 400)).toEqual({ width: 1800, height: 1012, x: 0, y: 0 });
 });
 
-test("the view fits the display without increasing the render budget on wide screens", () => {
+test("rendering follows display pixels up to a 4K frame without stretching ultrawide displays", () => {
+  expect(renderSize(3440, 1440, 1)).toEqual({ width: 3440, height: 1440 });
+  expect(renderSize(1440, 900, 2)).toEqual({ width: 2880, height: 1800 });
+  expect(renderSize(3840, 2160, 2)).toEqual({ width: 3840, height: 2160 });
+  expect(renderSize(3840, 960, 2)).toEqual({ width: 5760, height: 1440 });
+});
+
+test("the view fits the display without increasing visible area on wide screens", () => {
   expect(viewport(world, 16 / 9)).toEqual(view);
 
   expect(viewport(world, 1)).toEqual({ width: 720, height: 720 });

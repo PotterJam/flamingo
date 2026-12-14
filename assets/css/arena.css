@@ -46,9 +46,10 @@
 }
 
 .arena-strip {
+  --portrait: min(50%, 94vh);
   position: absolute;
   width: 106%;
-  height: 44cqw;
+  height: min(44cqw, 80vh);
   rotate: -3deg;
   overflow: hidden;
 }
@@ -56,7 +57,7 @@
 .arena-strip img {
   position: absolute;
   right: 0;
-  width: 55%;
+  width: var(--portrait);
   height: 100%;
   object-fit: cover;
   object-position: center top;
@@ -64,32 +65,30 @@
 
 .arena-plate {
   position: relative;
-  width: 59%;
+  width: calc(100% - var(--portrait));
   height: 100%;
   display: flex;
   align-items: center;
 }
 
-.arena-plate::before, .arena-plate::after {
+.arena-plate::before, .arena-final-plate::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 -20%;
+  transform: skewX(-6deg);
+  transform-origin: bottom;
+  background: var(--arena-ink);
+  box-shadow: .5em 0 var(--arena-ink), 1.8em 0 var(--accent), 2.4em 0 var(--arena-ink), 2.9em 0 var(--accent);
 }
 
 .arena-plate::before {
-  background: var(--arena-ink);
+  font-size: min(.55cqw, 1vh);
   border-block: .37cqw solid var(--arena-amber);
-  clip-path: polygon(0 0,90% 0,78% 100%,0 100%);
-}
-
-.arena-plate::after {
-  background: var(--accent);
-  clip-path: polygon(90.55% 0,91.85% 0,79.85% 100%,78.55% 100%,90.55% 0,92.5% 0,93% 0,81% 100%,80.5% 100%,92.5% 0);
 }
 
 .arena-caption {
   position: relative;
-  margin-left: 8.48cqw;
+  margin-left: max(8.48cqw, (100% - 39cqw) / 2);
   width: 39cqw;
   display: flex;
   flex-direction: column;

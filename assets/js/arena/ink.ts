@@ -1,5 +1,5 @@
 import type { Effects } from "./effects";
-import type { Shot } from "./protocol";
+import type { Shot, World } from "./protocol";
 
 type Brush = CanvasRenderingContext2D;
 export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit"> & { age: number };
@@ -131,8 +131,7 @@ const washes: Record<string, [string, string]> = {
   death: ["#efefef", "#555555"],
 };
 
-export const drawImpactFrame = (c: Brush, x: number, y: number, strike: boolean, palette: string) => {
-  const { width, height } = c.canvas;
+export const drawImpactFrame = (c: Brush, { width, height }: World["view"], x: number, y: number, strike: boolean, palette: string) => {
   c.save();
   c.resetTransform();
   if (strike) {
@@ -141,6 +140,7 @@ export const drawImpactFrame = (c: Brush, x: number, y: number, strike: boolean,
     c.filter = "none";
     c.globalCompositeOperation = "multiply";
   }
+  c.scale(c.canvas.width / width, c.canvas.height / height);
   const wash = c.createRadialGradient(x, y, 40, x, y, width * 0.7);
   const [core, edge] = washes[palette];
   wash.addColorStop(0, core);
@@ -182,6 +182,7 @@ const remnants = new Path2D(`
 `);
 
 export const drawImpact = (c: Brush, { angle, cel }: NonNullable<Effects["impact"]>) => {
+  const scale = c.getTransform().a;
   c.save();
   c.rotate(angle);
   if (cel === "release") {
@@ -191,7 +192,7 @@ export const drawImpact = (c: Brush, { angle, cel }: NonNullable<Effects["impact
     c.fillStyle = INK;
     c.fill(sweep);
     c.shadowColor = "#ff9856";
-    c.shadowBlur = 7;
+    c.shadowBlur = 7 * scale;
     c.fillStyle = PAPER;
     c.fill(slash);
     c.translate(-9, 0);

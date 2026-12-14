@@ -1,4 +1,5 @@
 import type { Position } from "./rules";
+import type { World } from "./protocol";
 
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
@@ -47,10 +48,13 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     else held.delete(event.code);
   };
 
-  const updateMouse = () => {
+  let view: World["view"] = canvas;
+
+  const updateMouse = (size = view) => {
+    view = size;
     const box = canvas.getBoundingClientRect();
-    mouse.x = pointer ? ((pointer.clientX - box.left) / box.width) * canvas.width : canvas.width / 2;
-    mouse.y = pointer ? ((pointer.clientY - box.top) / box.height) * canvas.height : canvas.height / 2;
+    mouse.x = pointer ? ((pointer.clientX - box.left) / box.width) * view.width : view.width / 2;
+    mouse.y = pointer ? ((pointer.clientY - box.top) / box.height) * view.height : view.height / 2;
   };
 
   const onPointer = (event: PointerEvent) => {

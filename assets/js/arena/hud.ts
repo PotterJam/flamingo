@@ -4,6 +4,7 @@ import type { Player, World } from "./protocol";
 import type { Position } from "./rules";
 
 const MARGIN = 16;
+const HUD_SCALE = 4;
 const CROSSHAIR = 13;
 const CROSSHAIR_GAP = 6;
 const MAGAZINE_HEIGHT = 58;
@@ -40,11 +41,8 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   const accent = loading || own.ammo <= 2 ? style.warning : style.amber;
 
   ctx.save();
-  ctx.translate(MARGIN + 5, ctx.canvas.height - MARGIN);
+  ctx.translate(MARGIN + 5, -MARGIN);
   ctx.transform(1, 0, -0.2, 1, 0, 0);
-  ctx.shadowColor = style.ink;
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetY = 2;
 
   ctx.save();
   ctx.textAlign = "center";
@@ -68,11 +66,12 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.restore();
 };
 
-const createCrosshair = (canvas: HTMLCanvasElement, style: Style) => {
+const createCrosshair = (style: Style) => {
   const cursor = document.querySelector<HTMLCanvasElement>("#arena-crosshair")!;
   const centre = CROSSHAIR + 3;
-  cursor.width = cursor.height = centre * 2;
+  cursor.width = cursor.height = centre * 2 * HUD_SCALE;
   const ctx = cursor.getContext("2d")!;
+  ctx.scale(HUD_SCALE, HUD_SCALE);
   ctx.translate(centre, centre);
   ctx.beginPath();
   for (const [dx, dy] of [
@@ -93,45 +92,52 @@ const createCrosshair = (canvas: HTMLCanvasElement, style: Style) => {
   ctx.strokeStyle = style.cursor;
   ctx.stroke();
 
-  return (mouse: Position, spectating: boolean) => {
+  return (mouse: Position, spectating: boolean, view: World["view"]) => {
     cursor.toggleAttribute("hidden", spectating);
     if (spectating) return;
 
-    const x = 100 / canvas.width;
-    const y = 100 / canvas.height;
-    cursor.style.width = `${cursor.width * x}vw`;
-    cursor.style.height = `${cursor.height * y}vh`;
+    const x = 100 / view.width;
+    const y = 100 / view.height;
+    cursor.style.width = `${centre * 2 * x}vw`;
+    cursor.style.height = `${centre * 2 * y}vh`;
     cursor.style.translate = `${(mouse.x - centre) * x}vw ${(mouse.y - centre) * y}vh`;
   };
 };
 
-export type Hud = Player | { players: Player[]; scale: number } | null;
+export type Hud = Player | Player[] | null;
 
 export const createHud = (ctx: CanvasRenderingContext2D, world: World, grenade: HTMLImageElement) => {
   const style = readStyle(ctx);
-  const crosshair = createCrosshair(ctx.canvas, style);
+  const crosshair = createCrosshair(style);
   const pistol = new Image();
   pistol.src = "/assets/arena/pistol.webp";
 
   const scale = 120 / world.width;
-  const map = layer(world.width * scale, world.height * scale);
+  const width = world.width * scale;
+  const height = world.height * scale;
+  const map = layer(width * HUD_SCALE, height * HUD_SCALE);
   map.fillStyle = style.wall;
-  map.scale(scale, scale);
+  map.scale(scale * HUD_SCALE, scale * HUD_SCALE);
   let mapped: World["pieces"];
 
-  return (hud: Hud, aim: number, mouse: Position) => {
-    const spectator = !!hud && "players" in hud;
-    crosshair(mouse, spectator);
+  return (hud: Hud, aim: number, mouse: Position, view: World["view"]) => {
+    const spectator = Array.isArray(hud);
+    crosshair(mouse, spectator, view);
 
     if (hud) {
-      if (!spectator) drawMagazine(ctx, world, hud, pistol, style);
+      const density = ctx.getTransform().a;
+      ctx.translate(0, view.height);
+      ctx.shadowColor = style.ink;
 
-      if (!spectator && hud.grenades && grenade.naturalWidth) {
+      if (!spectator) {
         ctx.save();
-        ctx.shadowColor = style.ink;
-        ctx.shadowBlur = 4;
-        ctx.shadowOffsetY = 2;
-        ctx.drawImage(grenade, MARGIN + 189, ctx.canvas.height - MARGIN - 55, 45, 54);
+        ctx.shadowBlur = 4 * density;
+        ctx.shadowOffsetY = 2 * density;
+        drawMagazine(ctx, world, hud, pistol, style);
+
+        if (hud.grenades && grenade.naturalWidth) {
+          ctx.drawImage(grenade, MARGIN + 189, -MARGIN - 55, 45, 54);
+        }
         ctx.restore();
       }
 
@@ -148,17 +154,14 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, grenade: 
       }
 
       ctx.save();
-      ctx.translate(ctx.canvas.width, ctx.canvas.height);
-      if (spectator) ctx.scale(hud.scale, hud.scale);
-      ctx.translate(-MARGIN - map.canvas.width, -MARGIN - map.canvas.height);
-      ctx.shadowColor = style.ink;
-      ctx.shadowBlur = 3;
-      ctx.drawImage(map.canvas, 0, 0);
+      ctx.translate(view.width - MARGIN - width, -MARGIN - height);
+      ctx.shadowBlur = 3 * density;
+      ctx.drawImage(map.canvas, 0, 0, width, height);
       ctx.strokeStyle = style.ink;
       ctx.lineWidth = 2;
 
       if (spectator) {
-        for (const player of hud.players) {
+        for (const player of hud) {
           if (!player.alive) continue;
           ctx.fillStyle = characterAccent(player.animal);
           ctx.beginPath();

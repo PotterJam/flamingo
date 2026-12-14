@@ -78,6 +78,7 @@
 #arena-roster [data-dead] span::after { content: "" / " (dead)"; }
 
 #arena-final {
+  --portrait: min(56%, 100vh);
   position: absolute;
   inset: 0;
   background: var(--arena-ink);
@@ -89,10 +90,10 @@
 #arena-final > img {
   position: absolute;
   right: 0;
-  width: 56%;
+  width: var(--portrait);
   height: 100%;
   object-fit: cover;
-  object-position: left 30%;
+  object-position: left top;
 }
 
 .arena-final-plate {
@@ -100,21 +101,20 @@
   display: flex;
   align-items: center;
   min-height: 100%;
-  width: 60%;
-  background: var(--arena-ink);
-  clip-path: polygon(0 0,96% 0,74% 100%,0 100%);
+  width: calc(100% - var(--portrait));
 }
 
-#arena-final::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0 40% 0 0;
-  background: var(--arena-amber);
-  clip-path: polygon(96.6% 0,98% 0,76% 100%,74.6% 100%,96.6% 0,99% 0,99.5% 0,77.5% 100%,77% 100%,99% 0);
+.arena-final-plate::before {
+  --accent: var(--arena-amber);
+  font-size: 1vh;
 }
 
-.arena-board { width: 37vw; margin-left: 6vw; padding-block: 1em; }
+.arena-board {
+  position: relative;
+  width: 37vw;
+  margin-left: max(6vw, (100% - 37vw) / 2);
+  padding-block: 1em;
+}
 .arena-board :is(h1, p) { font-size: .8em; letter-spacing: .24em; }
 .arena-board h1 {
   color: var(--arena-amber);
@@ -141,12 +141,12 @@
 @media (max-aspect-ratio: 4/5) {
   #arena-final { font-size: min(4vw, 2.4vh); }
   #arena-final > img { width: 100%; height: 35%; }
-  #arena-final::after { display: none; }
+  .arena-final-plate::before { display: none; }
   .arena-final-plate {
     margin-top: 32vh;
     width: 100%;
     min-height: 68vh;
-    clip-path: none;
+    background: var(--arena-ink);
     border-top: .25em solid var(--arena-amber);
   }
   .arena-board { width: 88vw; }

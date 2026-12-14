@@ -78,13 +78,14 @@ test("resizing remaps the resting cursor and a distant click stays on its world 
   pointer("pointermove", 640, 578);
 
   box.width = box.height = 1188;
-  Object.assign(canvas, viewport(world, box.width / box.height));
-  input.updateMouse();
+  canvas.width = canvas.height = 2376;
+  const view = viewport(world, box.width / box.height);
+  input.updateMouse(view);
 
   expect(input.mouse).toEqual({ x: 420, y: 372 });
 
   const { follow } = createCamera();
-  const offset = follow(world, canvas, player, input.mouse, 0, false);
+  const offset = follow(world, view, player, input.mouse, 0, false);
   input.setView(player, offset);
 
   pointer("pointerdown", 640, 578);
@@ -93,7 +94,7 @@ test("resizing remaps the resting cursor and a distant click stays on its world 
   const { shotAim } = input.sample(player);
 
   expect(shotAim!({ x: 908, y: 540 })).toBeCloseTo(Math.atan2(-24, 16), 8);
-  expect(follow(world, canvas, player, input.mouse, 32, false)).toEqual(offset);
+  expect(follow(world, view, player, input.mouse, 32, false)).toEqual(offset);
 
   input.stop();
 });
