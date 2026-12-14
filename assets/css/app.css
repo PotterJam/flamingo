@@ -130,44 +130,68 @@
   position: relative;
 }
 
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::before,
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::after,
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(5n+3):not(:nth-child(3n+2))::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
+:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden, .overflow-y-auto, input) {
+  &::after {
+    position: absolute;
+    pointer-events: none;
+    background-size: 100% 100%;
+  }
 
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::before,
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::after {
-  z-index: 1;
-}
+  &:nth-child(3n+2)::after {
+    content: "";
+    top: -17px;
+    left: -4px;
+    width: min(88%, 100px);
+    height: 28px;
+    background-image: url("/images/snow-cap.svg");
+  }
 
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::before {
-  inset: -2px;
-  border-radius: inherit;
-  background: linear-gradient(#fff 0 5px, #d4e6f6 5px 6px, #0000 6px);
-}
+  &:nth-child(6n+5)::after {
+    left: auto;
+    right: -4px;
+    scale: -1 1;
+    width: min(76%, 90px);
+  }
 
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(3n+2)::after {
-  bottom: 100%;
-  left: 5px;
-  right: 5px;
-  height: 12px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='12' viewBox='0 0 96 12' preserveAspectRatio='none'%3E%3Cpath d='M0.5 12C1 7 5 5 10 5C14 5 16 7 17 8C19 3 25 1 31 2C36 3 39 6 40 8C43 6 47 5 51 6C54 7 55 8 56 9C59 4 66 2 73 3C80 4 84 7 86 8C89 7 93 8 95.5 12Z' fill='%23fff'/%3E%3Cpath d='M0.5 12C1 7 5 5 10 5C14 5 16 7 17 8C19 3 25 1 31 2C36 3 39 6 40 8C43 6 47 5 51 6C54 7 55 8 56 9C59 4 66 2 73 3C80 4 84 7 86 8C89 7 93 8 95.5 12' fill='none' stroke='%23cfe2f4' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 100% / 96px 12px round no-repeat;
-}
+  #mode-vote-panel &::after {
+    content: none;
+  }
 
-:is(.shadow-rounded, .rounded-full, .rounded-2xl, [class*="rounded-["]):nth-child(3n+2)::after {
-  left: 12px;
-  right: 12px;
-}
+  @media (width < 35rem) {
+    &[role="radio"]:nth-child(6n+5)::after {
+      content: none;
+    }
+  }
 
-:where(.shadow-shadow, .shadow-rounded, .shadow-destructive):not(.overflow-hidden):nth-child(5n+3):not(:nth-child(3n+2))::after {
-  top: calc(100% + 5px);
-  right: 22%;
-  width: 46px;
-  height: 16px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='16' viewBox='0 0 46 16'%3E%3Cpath d='M1 0.5H45C45 2 44 2.5 43 3L40 9.5L37 3.5L31 4L28 15.5L25 4L18 3.5L15.5 8L13 3.5L8 3.5L5.5 11.5L3 3C1.5 2.5 1 2 1 0.5Z' fill='%23dcefff' stroke='%2393c3ea' stroke-width='1' stroke-linejoin='round'/%3E%3Cpath d='M27 5L28 11M5 4.5L5.6 8' stroke='%23fff' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat;
+  &:is(#create-room-button, #start-game-button)::after {
+    content: "";
+    top: -2px;
+    left: -7px;
+    translate: 0 -50%;
+    width: min(90%, 196px);
+    height: auto;
+    aspect-ratio: 216 / 38;
+    background-image: url("/images/snow-drift.svg");
+  }
+
+  &#start-game-button::after {
+    width: min(75%, 164px);
+  }
+
+  &:nth-child(5n+3):not(:nth-child(3n+2), [role="radio"]) {
+    &::after {
+      content: "";
+      top: calc(100% + 5px);
+      right: 22%;
+      width: min(40%, 36px);
+      aspect-ratio: 44 / 16;
+      background-image: url("/images/icicles.svg");
+    }
+
+    &:enabled:active::after {
+      top: calc(100% + 1px);
+    }
+  }
 }
 
 .flamingo-logo-image {
@@ -844,21 +868,23 @@ body:has(#arena-game-canvas) .snowfall {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  background: #fff;
+  background: url("/images/snowflake.svg") center / contain no-repeat;
   opacity: var(--opacity);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.18);
   animation: snow-sway var(--sway) ease-in-out var(--delay) infinite alternate;
 }
 
 @keyframes snow-fall {
-  from { transform: translate3d(0, -1rem, 0); }
+  from { transform: translate3d(0, -150%, 0); }
   to { transform: translate3d(0, calc(100vh + 1rem), 0); }
 }
 
 @keyframes snow-sway {
-  from { transform: translateX(calc(var(--drift) * -1)); }
-  to { transform: translateX(var(--drift)); }
+  from { transform: translateX(calc(var(--drift) * -1)) rotate(-35deg); }
+  to { transform: translateX(var(--drift)) rotate(35deg); }
+}
+
+@media (width < 640px) {
+  .snowflake:nth-child(even) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

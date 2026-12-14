@@ -523,12 +523,12 @@ defmodule FlamingoWeb.HomeLive do
               disabled={String.trim(@name) == "" || String.trim(@room_code) != ""}
               id="create-room-button"
               phx-update="ignore"
-              class="group relative flex min-h-64 cursor-pointer flex-col justify-end overflow-hidden rounded-base border-2 border-border bg-pink-300 p-5 text-left shadow-shadow transition-colors enabled:hover:bg-pink-400 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+              class="group relative flex min-h-64 cursor-pointer flex-col justify-end rounded-base border-2 border-border bg-pink-300 p-5 text-left shadow-shadow transition-colors enabled:hover:bg-pink-400 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
             >
               <img
                 src={~p"/images/home/mode-classic.png"}
                 alt=""
-                class="absolute -top-2 right-0 w-40 group-disabled:opacity-60"
+                class="absolute -top-2 right-0 w-40 [clip-path:inset(0.5rem_0_0)] group-disabled:opacity-60"
               />
               <span class="relative text-3xl font-black group-disabled:opacity-50">
                 Create room
