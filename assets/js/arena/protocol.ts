@@ -20,12 +20,15 @@ export type Level = {
   decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
   pieces: Piece[];
 };
+type Weapon = { magazine: number; cooldown: number; damage: number; range: number; spread: number[] };
+
 export type World = Level & {
   view: { width: number; height: number };
   radius: number;
   speed: number;
   tick_rate: number;
-  pistol: { magazine: number; cooldown: number; reload: number; damage: number; knockback: number };
+  pistol: Weapon & { reload: number; knockback: number };
+  shotgun: Weapon;
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
   you: string;
@@ -42,7 +45,7 @@ export type Player = {
   grenades: number;
   health: number;
 } & Gun;
-export type Gun = { ammo: number; cooldown: number; reloading: number };
+export type Gun = { weapon: "pistol" | "shotgun"; ammo: number; cooldown: number; reloading: number };
 export type Shot = {
   shooter: string;
   hit: string | null;

@@ -170,14 +170,15 @@ const ArenaGame = {
         next.aim = shotAim(from);
         const targets = others.snapshot(next.view_tick).players
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
-        const { hit, to, impacts } = shoot(from, next.aim, targets, world);
-        fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, age: 0, at: performance.now() });
+        const rays = shoot(from, next.aim, targets, world, server.weapon);
+        const at = performance.now();
         sounds.shot();
-        if (impacts.length) updateCover(destruction.predict(next.seq, impacts, next.aim));
-        if (hit) {
-          effects.hit(to, next.aim);
-          sounds.hit();
+        for (const { aim, hit, to, impacts } of rays) {
+          fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, age: 0, at });
+          if (impacts.length) updateCover(destruction.predict(next.seq, impacts, aim));
+          if (hit) effects.hit(to, aim);
         }
+        if (rays.some((ray) => ray.hit)) sounds.hit();
         if (prediction.gun()!.reloading > 0) sounds.reload();
       }
       if (event === "reloading") sounds.reload();

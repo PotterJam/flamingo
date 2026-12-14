@@ -93,7 +93,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
           const image = characterLayer();
           image.translate(48 - player.x, 48 - player.y);
           const pose = { x: player.x, y: player.y, angle, time: 0 };
-          drawCharacter(image, player, angle, 0, world, room.lighting, pose, 0, model, scene.held());
+          drawCharacter(image, player, angle, 0, world, room.lighting, pose, 0, model, scene.held[player.weapon]());
           body = { player, canvas: image.canvas, revision: room.lighting.revision, posed };
           bodies.set(player.id, body);
         }
@@ -121,7 +121,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.stroke();
       }
       if (target) ctx.filter = "brightness(0)";
-      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, scene.held());
+      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, scene.held[player.weapon]());
       if (target) ctx.filter = "none";
       motion.time = time;
     };

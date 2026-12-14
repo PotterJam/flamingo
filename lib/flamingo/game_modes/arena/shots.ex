@@ -5,7 +5,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   @history_ticks 12
   @jitter_ticks 2
 
-  def loaded, do: %{ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
+  def loaded, do: %{weapon: :pistol, ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
 
   def nearly_ready?(player), do: max(player.cooldown, player.reloading) in 1..@jitter_ticks
 
@@ -20,7 +20,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   end
 
   def trigger(id, player, input, fired) do
-    pistol = Rules.pistol()
+    gun = if player.weapon == :shotgun, do: Rules.shotgun(), else: Rules.pistol()
 
     cond do
       player.reloading > 0 ->
@@ -29,6 +29,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
       input.fire and player.cooldown == 0 and player.ammo > 0 ->
         shot = %{
           shooter: id,
+          gun: gun,
           x: player.x,
           y: player.y,
           aim: input.aim,
@@ -36,11 +37,11 @@ defmodule Flamingo.GameModes.Arena.Shots do
         }
 
         ammo = player.ammo - 1
-        reloading = if ammo == 0, do: pistol.reload, else: 0
-        {%{player | ammo: ammo, cooldown: pistol.cooldown, reloading: reloading}, [shot | fired]}
+        reloading = if ammo == 0 and player.weapon == :pistol, do: gun.reload, else: 0
+        {%{player | ammo: ammo, cooldown: gun.cooldown, reloading: reloading}, [shot | fired]}
 
-      input.reload and player.ammo < pistol.magazine ->
-        {%{player | reloading: pistol.reload}, fired}
+      input.reload and player.weapon == :pistol and player.ammo < gun.magazine ->
+        {%{player | reloading: gun.reload}, fired}
 
       true ->
         {player, fired}
@@ -57,10 +58,15 @@ defmodule Flamingo.GameModes.Arena.Shots do
   def resolve(shot, tick, history, players, walls) do
     at = shot.view_tick |> max(tick - @rewind_ticks) |> min(tick)
     seen = positions_at(history, at)
-    dx = :math.cos(shot.aim)
-    dy = :math.sin(shot.aim)
 
-    {wall, pieces} = Rules.trace(shot, dx, dy, walls)
+    for offset <- shot.gun.spread, do: ray(shot, shot.aim + offset, seen, players, walls)
+  end
+
+  defp ray(shot, aim, seen, players, walls) do
+    dx = :math.cos(aim)
+    dy = :math.sin(aim)
+
+    {wall, pieces} = Rules.trace(shot, dx, dy, walls, shot.gun.range)
 
     hit =
       for {id, %{alive: true} = p} <- players,
@@ -74,7 +80,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
     result = %{
       shooter: shot.shooter,
       hit: target,
-      damage: if(target, do: Rules.pistol().damage, else: 0),
+      damage: if(target, do: shot.gun.damage, else: 0),
       body: target && knocked(Map.get(seen, target, players[target]), dx, dy, walls),
       x1: shot.x,
       y1: shot.y,
@@ -82,7 +88,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
       y2: shot.y + dy * length
     }
 
-    direction = round(shot.aim * 180 / :math.pi())
+    direction = round(aim * 180 / :math.pi())
     {result, for({id, distance} <- pieces, distance <= length, do: {id, direction})}
   end
 

@@ -64,22 +64,28 @@ export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event
   const done = gun.reloading === 1;
   const ammo = done ? pistol.magazine : gun.ammo;
   const reloading = Math.max(gun.reloading - 1, 0);
-  const held = { ammo, cooldown, reloading };
+  const { weapon } = gun;
+  const held = { weapon, ammo, cooldown, reloading };
   if (reloading > 0) return { gun: held, event: input.fire ? "dry" : null };
   if (input.fire && cooldown === 0 && ammo > 0) {
     const left = ammo - 1;
-    const gun = { ammo: left, cooldown: pistol.cooldown, reloading: left === 0 ? pistol.reload : 0 };
-    return { gun, event: "fired" };
+    const reload = weapon === "pistol" && left === 0 ? pistol.reload : 0;
+    return { gun: { weapon, ammo: left, cooldown: world[weapon].cooldown, reloading: reload }, event: "fired" };
   }
-  if (input.reload && ammo < pistol.magazine)
+  if (input.reload && weapon === "pistol" && ammo < pistol.magazine)
     return { gun: { ...held, reloading: pistol.reload }, event: "reloading" };
   return { gun: held, event: null };
 };
 
-export const shoot = (from: Position, aim: number, targets: Player[], world: World) => {
+export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Gun["weapon"]) => {
+  const { spread, range } = world[weapon];
+  return spread.map((offset) => ray(from, aim + offset, targets, world, range));
+};
+
+const ray = (from: Position, aim: number, targets: Player[], world: World, range: number) => {
   const dx = Math.cos(aim);
   const dy = Math.sin(aim);
-  let wall = FAR;
+  let wall = range;
   let solid: Piece | null = null;
   const panes: { piece: Piece; t: number }[] = [];
   for (const piece of world.pieces) {
@@ -103,5 +109,5 @@ export const shoot = (from: Position, aim: number, targets: Player[], world: Wor
   const length = nearest?.t ?? wall;
   const impacts = panes.filter(({ t }) => t <= length).map(({ piece }) => piece);
   if (!nearest && solid?.hits) impacts.push(solid);
-  return { hit: nearest?.target ?? null, to: { x: from.x + dx * length, y: from.y + dy * length }, impacts };
+  return { aim, hit: nearest?.target ?? null, to: { x: from.x + dx * length, y: from.y + dy * length }, impacts };
 };

@@ -21,7 +21,8 @@ const world: World = {
   max_health: 100,
   speed: 240,
   tick_rate: 30,
-  pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10 },
+  pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10, range: 1e9, spread: [0] },
+  shotgun: { magazine: 4, cooldown: 21, damage: 18, range: 180, spread: [-0.3, 0, 0.3] },
 };
 
 const cat = {
@@ -34,11 +35,20 @@ const cat = {
   alive: true,
   death: null,
   health: 100,
+  weapon: "pistol" as const,
   ammo: 8,
   grenades: 1,
   cooldown: 0,
   reloading: 0,
 };
+
+test("a spread can hit a player beside cover while the centre stops at the wall", () => {
+  const rays = shoot({ x: 60, y: 100 }, 0, [{ ...cat, y: 57 }], world, "shotgun");
+  expect(rays.map(({ hit }) => hit?.id)).toEqual([cat.id, undefined, undefined]);
+  expect(rays[1].to).toEqual({ x: 120, y: 100 });
+  const misses = shoot({ x: 0, y: 0 }, 0, [{ ...cat, y: 0 }], world, "shotgun");
+  expect(misses[1]).toMatchObject({ hit: null, to: { x: 180, y: 0 } });
+});
 
 test("a refreshed player keeps a six-tick cadence with three ticks of input lag", () => {
   const prediction = predict(world, () => world);
@@ -120,7 +130,7 @@ test("prediction sees and shoots through a pane but only crosses it once broken"
   const cover = createDestruction(room);
   const frame = { broken: [], damage: {}, round: 1, blasts: [] };
   cover.receive(frame, 0);
-  const shot = shoot(observer, 0, [target], room);
+  const [shot] = shoot(observer, 0, [target], room, "pistol");
   expect(shot.hit).toEqual(target);
   expect(settle({ x: 123, y: 75 }, room).x).toBe(118);
   expect(cover.predict(3, shot.impacts, 0)?.shattered).toEqual([pane]);

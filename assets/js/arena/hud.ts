@@ -36,8 +36,8 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 
 type Style = ReturnType<typeof readStyle>;
 
-const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, pistol: HTMLImageElement | HTMLCanvasElement, style: Style) => {
-  const { magazine, reload } = world.pistol;
+const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, icon: HTMLImageElement | HTMLCanvasElement, style: Style) => {
+  const { magazine } = world[own.weapon];
   const loading = own.reloading > 0;
   const accent = loading || own.ammo <= 2 ? style.warning : style.amber;
 
@@ -54,11 +54,11 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.fillText(String(own.ammo).padStart(2, "0"), 35, 0, 76);
   ctx.restore();
 
-  if (pistol.width) ctx.drawImage(pistol, 83, -MAGAZINE_HEIGHT, 76, MAGAZINE_HEIGHT - 16);
+  if (icon.width) ctx.drawImage(icon, 83, -MAGAZINE_HEIGHT, 76, MAGAZINE_HEIGHT - 16);
 
   ctx.translate(83, 0);
   ctx.scale(8 / magazine, 1);
-  const filled = loading ? Math.floor((1 - own.reloading / reload) * magazine) : own.ammo;
+  const filled = loading ? Math.floor((1 - own.reloading / world.pistol.reload) * magazine) : own.ammo;
   for (let i = 0; i < magazine; i++) {
     ctx.fillStyle = i < filled ? accent : style.empty;
     ctx.fill(bullet);
@@ -157,7 +157,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         ctx.shadowBlur = 4 * density;
         ctx.shadowOffsetY = 2 * density;
         ctx.imageSmoothingQuality = "high";
-        drawMagazine(ctx, world, hud, scene.pistol()?.icon ?? pistol, style);
+        drawMagazine(ctx, world, hud, scene[hud.weapon]()?.icon ?? pistol, style);
 
         const grenade = scene.grenade()?.icon ?? scene.fallbackGrenade;
         if (hud.grenades && grenade.width) {

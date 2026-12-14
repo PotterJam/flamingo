@@ -11,10 +11,12 @@ defmodule FlamingoWeb.ArenaController do
     {:ok, token, _} = Rooms.join(room_id, "Tester", %{Avatar.default() | "head" => head})
     {:ok, _} = Rooms.connect(room_id, token)
     {:ok, settings} = Arena.parse_settings(Map.put_new(params, "bots", "1"))
+    practice = params["practice"] == "shotgun"
 
     :ok =
       Rooms.start_game(room_id, Arena.id(), Arena.engine(), %{
-        map: params["map"],
+        map: if(practice, do: "twilight_tower", else: params["map"]),
+        practice: practice,
         bots: settings.bots,
         fog: params["fog"] != "off",
         bots_fire: params["fire"] == "on"

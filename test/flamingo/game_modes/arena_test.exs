@@ -92,6 +92,29 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
+  test "one shell spreads across nearby players and stops at the range limit" do
+    state = game({10, 3}, {11, 3})
+    state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})
+    state = put_in(state.level.walls, [])
+
+    for {distance, health} <- [{30, 0}, {60, 10}, {120, 46}, {179, 82}, {180, 100}] do
+      next = state |> put_in([:players, :b, :x], state.players.a.x + distance) |> fire()
+      assert %{a: %{ammo: 3, cooldown: 21}, b: %{health: ^health}} = next.players
+      assert length(next.shots) == 9
+      assert Enum.count(next.shots, & &1.lethal) == next.players.a.kills
+    end
+  end
+
+  test "a single shell can break multiple wood panels without passing through them" do
+    state = game({10, 7}, {14, 7})
+    state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})
+    next = fire(state)
+
+    assert next.players.b.health == 100
+    assert length(next.level.broken) > 1
+    assert Enum.all?(next.shots, &(&1.x2 <= 369.01))
+  end
+
   test "batched clicks cannot shorten the interval and idle ticks count toward it" do
     state = game({10, 3}, {14, 3})
     input = %{move: {0, 0}, aim: 0, fire: true, reload: false, view_tick: 0}

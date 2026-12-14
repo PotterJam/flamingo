@@ -82,7 +82,7 @@ defmodule Flamingo.GameModes.Arena do
             level: level,
             pickups: Pickups.fresh(level.layout.pickups),
             bots: Map.new(hunters),
-            settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
+            settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire, :practice]))
         }
 
         state =
@@ -95,7 +95,7 @@ defmodule Flamingo.GameModes.Arena do
             add_player(state, id, "Bot " <> number, bot_animal(state))
           end)
 
-        ok(state, [{:start_ticking, Rules.tick_rate()}])
+        ok(practice(state), [{:start_ticking, Rules.tick_rate()}])
     end
   end
 
@@ -207,6 +207,12 @@ defmodule Flamingo.GameModes.Arena do
     {players, {fired, grenades}, pending, paths} =
       Enum.reduce(state.players, initial, fn {id, player}, {players, actions, pending, paths} ->
         player = Shots.tick(player)
+
+        player =
+          if state.settings[:practice] && player.ammo == 0 && player.cooldown == 0,
+            do: %{player | ammo: Rules.shotgun().magazine},
+            else: player
+
         batch = Enum.reverse(Map.get(inputs, id, []))
 
         {ready, waiting} =
@@ -235,7 +241,7 @@ defmodule Flamingo.GameModes.Arena do
 
     {shots, impacts} =
       fired
-      |> Enum.map(&Shots.resolve(&1, state.tick, state.history, players, state.level.walls))
+      |> Enum.flat_map(&Shots.resolve(&1, state.tick, state.history, players, state.level.walls))
       |> Enum.unzip()
 
     tick = state.tick + 1
@@ -302,6 +308,7 @@ defmodule Flamingo.GameModes.Arena do
             death: p.death,
             health: p.health,
             grenades: p.grenades,
+            weapon: p.weapon,
             ammo: p.ammo,
             cooldown: p.cooldown,
             reloading: p.reloading
@@ -398,8 +405,23 @@ defmodule Flamingo.GameModes.Arena do
         blasts: [],
         shots: []
     }
+    |> practice()
     |> countdown()
   end
+
+  defp practice(%{settings: %{practice: true}, player_order: [host | bots]} = state) do
+    points = Enum.map([{33, 41}, {35, 41}, {32, 45}, {27, 40}], &Level.centre/1)
+    starts = points ++ Enum.take(state.level.layout.spawns, 4)
+
+    players =
+      Enum.zip([host | bots], starts)
+      |> Map.new(fn {id, point} -> {id, Map.merge(state.players[id], point)} end)
+      |> Map.update!(host, &%{&1 | weapon: :shotgun, ammo: Rules.shotgun().magazine})
+
+    %{state | players: players}
+  end
+
+  defp practice(state), do: state
 
   defp bot_animal(state) do
     animals = Flamingo.Avatar.animals()

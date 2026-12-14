@@ -43,8 +43,9 @@ export const predict = (world: World, before: (seq: number) => World) => {
           }
         : corrected;
     position = corrected;
-    const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world.pistol.cooldown - server.seq);
+    const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world[server.weapon].cooldown - server.seq);
     gun = replay.reduce((at, input) => trigger(at, input, world).gun, {
+      weapon: server.weapon,
       ammo: server.ammo,
       cooldown,
       reloading: server.reloading,

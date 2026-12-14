@@ -74,7 +74,7 @@ export function drawCharacter(
   const id = Math.max(0, animals.indexOf(player.animal));
   const light = lighting.at(x, y);
   const { speed } = world;
-  const kick = player.cooldown / world.pistol.cooldown;
+  const kick = player.cooldown / world[player.weapon].cooldown;
   const hurt = player.health < world.max_health;
   const critical = player.health <= world.max_health / 3;
   const droop = critical ? 1 : hurt ? 0.45 : 0;
@@ -679,9 +679,10 @@ export function drawCharacter(
   function finish() {
     c.restore();
     c.translate(0, 4 - kick * 3);
-    const pistol = held?.lit(c, light);
-    if (pistol) {
-      c.drawImage(pistol, -4.75, 13, 9.5, 23);
+    const sprite = held?.lit(c, light);
+    if (sprite) {
+      if (player.weapon === "shotgun") c.drawImage(sprite, -7, 10, 14, 32);
+      else c.drawImage(sprite, -4.75, 13, 9.5, 23);
     } else {
       p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);
       p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);

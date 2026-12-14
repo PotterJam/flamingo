@@ -8,11 +8,27 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @max_health 100
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
-  @pistol %{magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10}
+  @pistol %{
+    magazine: 8,
+    cooldown: 6,
+    reload: 36,
+    damage: 34,
+    knockback: 10,
+    range: @far,
+    spread: [0]
+  }
+  @shotgun %{
+    magazine: 4,
+    cooldown: 21,
+    damage: 18,
+    range: 180,
+    spread: for(i <- -4..4, do: i * :math.pi() / 36)
+  }
 
   def tick_rate, do: @tick_rate
   def radius, do: @radius
   def pistol, do: @pistol
+  def shotgun, do: @shotgun
   def max_health, do: @max_health
 
   def world(map) do
@@ -27,6 +43,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       speed: @speed,
       tick_rate: @tick_rate,
       pistol: @pistol,
+      shotgun: @shotgun,
       max_health: @max_health,
       vision: @vision,
       floors: layout.floors,
@@ -89,9 +106,9 @@ defmodule Flamingo.GameModes.Arena.Rules do
     end)
   end
 
-  def trace(from, dx, dy, walls) do
+  def trace(from, dx, dy, walls, range \\ @far) do
     {limit, hit, glass} =
-      Enum.reduce(walls, {@far, nil, []}, fn {p, id}, {limit, hit, glass} = acc ->
+      Enum.reduce(walls, {range, nil, []}, fn {p, id}, {limit, hit, glass} = acc ->
         distance = Geometry.distance(from, dx, dy, p)
 
         cond do
