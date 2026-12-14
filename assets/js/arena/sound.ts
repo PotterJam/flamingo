@@ -1,7 +1,8 @@
-import { cues, environment, spatial } from "./acoustics";
+import { cues, environment, footstep, spatial } from "./acoustics";
 import type { Piece, World } from "./protocol";
 import type { Position } from "./rules";
 import type { Textures } from "./textures";
+import type { Contact } from "./stride";
 
 const clipsToLoad = [...(Object.keys(cues) as (keyof typeof cues)[]), "reload", "slam", "hit", "kill", "death"] as const;
 type Clip = (typeof clipsToLoad)[number];
@@ -114,6 +115,10 @@ export const createSounds = (preloaded?: ReturnType<typeof preloadSounds>) => {
     },
     nearby(world: World, listener: Position, source: Position, clip: keyof typeof cues) {
       const mix = spatial(world, listener, source, clip);
+      if (mix) play(mix.clip, mix);
+    },
+    footstep(world: World, listener: Position, source: Position, contact: Contact, viewer: Position) {
+      const mix = footstep(world, listener, source, contact, viewer);
       if (mix) play(mix.clip, mix);
     },
     reload: () => play("reload", { gain: 0.8 }),

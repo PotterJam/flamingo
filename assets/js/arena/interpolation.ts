@@ -29,7 +29,7 @@ export const interpolate = (world: World) => {
 
   const snapshot = (at = renderTick()) => {
     const next = frames.findIndex((frame) => frame.tick > at);
-    if (next === -1) return frames.at(-1) ?? { players: [], pickups: [] };
+    if (next === -1) return frames.at(-1) ?? { players: [], pickups: [], phase: undefined };
     if (next === 0) return frames[0];
     const a = frames[next - 1];
     const b = frames[next];
@@ -45,7 +45,7 @@ export const interpolate = (world: World) => {
         aim: lerpAngle(from.aim, player.aim, t),
       };
     });
-    return { players, pickups: a.pickups };
+    return { players, pickups: a.pickups, phase: a.phase };
   };
 
   const shots = (at = renderTick()) => {

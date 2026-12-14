@@ -9,7 +9,7 @@ export const compareModels = (ctx: CanvasRenderingContext2D, world: World, light
   pair.scale(3, 3);
 
   return {
-    capture(player: Player, angle: number, time: number, model: DrawModel) {
+    capture(player: Player, angle: number, time: number, step: number, model: DrawModel) {
       const transform = ctx.getTransform();
       const { x, y } = transform.transformPoint({ x: player.x - 48, y: player.y - 48 });
       pair.clearRect(0, 0, 192, 96);
@@ -25,7 +25,7 @@ export const compareModels = (ctx: CanvasRenderingContext2D, world: World, light
         pair.drawImage(ctx.canvas, x, y, 96 * transform.a, 96 * transform.d, left, 0, 96, 96);
         pair.translate(left + 48 - player.x, 48 - player.y);
         if (marked) pair.globalAlpha = 0.52;
-        drawCharacter(pair, player, angle, time, world, lighting, motion, left ? model : undefined);
+        drawCharacter(pair, player, angle, time, world, lighting, motion, step, left ? model : undefined);
         motion.time = time;
         if (marked) markBody(pair, player, true);
         pair.restore();

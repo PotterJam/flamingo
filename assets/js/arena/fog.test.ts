@@ -191,8 +191,10 @@ test("a pickup stays visible until the remote player reaches the collection tick
     shots: [], broken: [], damage: {}, pickups: [{ kind: "grenade", x: 234, y: 108 }], grenades: [], blasts: [],
   };
   remote.push(frame);
-  remote.push({ ...frame, tick: 11, players: [{ ...cat, x: 208 }], pickups: [] });
+  remote.push({ ...frame, tick: 11, phase: "impact", players: [{ ...cat, x: 208 }], pickups: [] });
   expect(remote.snapshot(10.5).players[0].x).toBe(204);
+  expect(remote.snapshot(10.5).phase).toBe("playing");
+  expect(remote.snapshot(11).phase).toBe("impact");
   expect(remote.snapshot(10.5).pickups).toEqual(frame.pickups);
   expect(remote.snapshot(11).pickups).toEqual([]);
   remote.push({ ...frame, round: 2, tick: 12 });

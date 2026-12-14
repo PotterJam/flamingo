@@ -3,7 +3,7 @@ import { sight } from "./rules";
 
 export const inset = 5;
 
-const surface = (floors: World["floors"], x: number, y: number) => {
+export const surface = (floors: World["floors"], x: number, y: number) => {
   for (let i = floors.length - 1; i >= 0; i--) {
     const { points, texture } = floors[i];
     let inside = false;

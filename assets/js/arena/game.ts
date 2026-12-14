@@ -267,6 +267,14 @@ const ArenaGame = {
 
       const viewer = subject ?? own;
       const othersInView = subject ? [...drawn.filter((p) => p !== subject), own] : drawn;
+
+      for (const player of [...drawn, own]) {
+        const contact = renderer?.advance(player, now / 1000);
+        if (!contact) continue;
+        const phase = player === own ? frame.phase : snapshot.phase;
+        if (phase === "playing") sounds.footstep(destruction.displayed, listener, player, contact, viewer);
+      }
+
       const strength = viewer.alive ? 1 : fx.grayscale;
       const seen = fogged && strength > 0 ? { ...fog!.view(viewer, othersInView), strength } : null;
       const opponents = seen && !viewer.alive ? drawn.filter((p) => !seen.sensed.includes(p)) : seen?.visible ?? othersInView;

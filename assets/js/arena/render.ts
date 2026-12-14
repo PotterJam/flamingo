@@ -11,6 +11,7 @@ import { createFogMask } from "./fogMask";
 import type { Scene } from "./scene";
 import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 import { drawPickup } from "./pickups";
+import { createStrides } from "./stride";
 
 const YOU = "#f472b6";
 
@@ -22,6 +23,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   const models = prepareModels(scene.art, world.level);
   const compare = study === "#compare" ? compareModels(ctx, world, room.lighting) : null;
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
+  const strides = createStrides(world.speed);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
   let heldSize: World["view"] | null = null;
@@ -66,8 +68,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.restore();
       }
       const model = models(player.animal);
+      const step = strides.step(player.id);
       if (compare && own && model && !impact) {
-        compare.capture(player, angle, player.alive ? time : 0, model);
+        compare.capture(player, angle, player.alive ? time : 0, step, model);
         showPair = true;
       }
 
@@ -87,7 +90,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
           const image = characterLayer();
           image.translate(48 - player.x, 48 - player.y);
           const pose = { x: player.x, y: player.y, angle, time: 0 };
-          drawCharacter(image, player, angle, 0, world, room.lighting, pose, model, scene.held());
+          drawCharacter(image, player, angle, 0, world, room.lighting, pose, 0, model, scene.held());
           body = { player, canvas: image.canvas, revision: room.lighting.revision, posed };
           bodies.set(player.id, body);
         }
@@ -115,7 +118,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.stroke();
       }
       if (target) ctx.filter = "brightness(0)";
-      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, model, scene.held());
+      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, scene.held());
       if (target) ctx.filter = "none";
       motion.time = time;
     };
@@ -192,10 +195,12 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
 
   return {
     draw,
+    advance: strides.advance,
     cover: cover.update,
     reset(players: Player[]) {
       for (const player of players) models(player.animal);
       heldSize = null;
+      strides.reset();
       motions.clear();
       bodies.clear();
     },

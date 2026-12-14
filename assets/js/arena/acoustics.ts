@@ -1,5 +1,7 @@
 import type { Piece, World } from "./protocol";
 import { distance, type Position } from "./rules";
+import { surface } from "./fixtures";
+import type { Contact } from "./stride";
 
 const NEAR = 90;
 const PAN = 0.6;
@@ -44,33 +46,41 @@ const profiles: Record<Piece["material"], Profile> = {
   plant: { break: ["pot"] },
 };
 
+const step = { gain: 0.48, range: 560 };
+
 export const cues = {
-  knock: { gain: 0.38, range: 240 },
-  porcelain: { gain: 0.54, range: 310 },
-  dishes: { gain: 0.32, range: 230 },
-  clack: { gain: 0.3, range: 210 },
-  glass: { gain: 0.5, range: 360 },
-  pot: { gain: 0.44, range: 270 },
-  chip: { gain: 0.32, range: 240 },
-  wood: { gain: 0.5, range: 360 },
-  plastic: { gain: 0.36, range: 240 },
-  snap: { gain: 0.48, range: 300 },
-  rattle: { gain: 0.21, range: 210 },
-  paper: { gain: 0.24, range: 180 },
-  tap: { gain: 0.32, range: 270 },
-  metal: { gain: 0.5, range: 360 },
-  soft: { gain: 0.26, range: 180 },
-  tear: { gain: 0.43, range: 270 },
-  pistol: { gain: 0.45, range: 720 },
-  toss: { gain: 0.35, range: 270 },
-  bounce: { gain: 0.65, range: 590 },
-  blast: { gain: 1.05, range: 1750 },
+  "step-carpet0": step, "step-carpet1": step,
+  "step-hard0": step, "step-hard1": step,
+  "step-boards0": step, "step-boards1": step,
+  "step-frost0": step, "step-frost1": step,
+  paper: { gain: 0.32, range: 300 },
+  soft: { gain: 0.22, range: 300 },
+  rattle: { gain: 0.32, range: 360 },
+  clack: { gain: 0.3, range: 360 },
+  chip: { gain: 0.24, range: 420 },
+  plastic: { gain: 0.4, range: 420 },
+  knock: { gain: 0.34, range: 480 },
+  tap: { gain: 0.5, range: 480 },
+  tear: { gain: 0.36, range: 480 },
+
+  snap: { gain: 0.64, range: 600 },
+  dishes: { gain: 0.36, range: 600 },
+  pot: { gain: 0.6, range: 660 },
+  wood: { gain: 0.4, range: 780 },
+  metal: { gain: 0.8, range: 780 },
+  porcelain: { gain: 0.5, range: 840 },
+  glass: { gain: 0.95, range: 1200 },
+
+  toss: { gain: 0.35, range: 360 },
+  bounce: { gain: 0.36, range: 780 },
+  pistol: { gain: 0.6, range: 1800 },
+  blast: { gain: 1.05, range: 3600 },
 };
 
 const barriers: Partial<Record<Piece["material"], { gain: number; cutoff: number }>> = {
-  concrete: { gain: 0.18, cutoff: 750 },
-  wood: { gain: 0.38, cutoff: 1450 },
-  glass: { gain: 0.68, cutoff: 3800 },
+  concrete: { gain: 0.42, cutoff: 2200 },
+  wood: { gain: 0.62, cutoff: 3500 },
+  glass: { gain: 0.82, cutoff: 6000 },
 };
 
 export const spatial = (world: Pick<World, "pieces">, listener: Position, source: Position, clip: Cue) => {
@@ -91,8 +101,27 @@ export const spatial = (world: Pick<World, "pieces">, listener: Position, source
     cutoff = barrier.cutoff;
   }
 
-  const falloff = ((range - reach) / (range - NEAR)) ** 2;
+  const remaining = (range - reach) / (range - NEAR);
+  const falloff = cues[clip] === step ? remaining ** 2 : remaining;
   return { clip, gain: gain * transmission * falloff, pan: PAN * dx / reach, cutoff };
+};
+
+export const footstep = (
+  world: Pick<World, "pieces" | "floors">,
+  listener: Position,
+  source: Position,
+  { foot, pace }: Contact,
+  viewer = listener,
+) => {
+  const floor = surface(world.floors, source.x, source.y);
+  const carpet = floor === "carpet" || floor === "lagoon" || floor === "oat";
+  const boards = floor === "oak" || floor === "barn" || floor === "cedar";
+  const tread = carpet ? "carpet" : boards ? "boards" : floor === "steel" ? "frost" : "hard";
+  const mix = spatial(world, listener, source, `step-${tread}${foot}`);
+  if (!mix) return;
+
+  mix.gain *= (viewer === source ? 0.5 : 1) * (carpet ? 0.8 : 1) * (0.3 + 0.7 * pace);
+  return mix;
 };
 
 export const environment = (world: Pick<World, "pieces">, listener: Position, struck: Piece[], shattered: Piece[]) => {

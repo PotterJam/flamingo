@@ -3,6 +3,7 @@ import { festive } from "./festive";
 import type { DrawModel } from "./blender";
 import type { Equipment } from "./equipment";
 import type { Player, World } from "./protocol";
+import { animals } from "./stride";
 
 export const characterLayer = () => {
   const scale = 4;
@@ -13,14 +14,12 @@ export const characterLayer = () => {
 
 const c = characterLayer();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const animals = ["flamingo", "penguin", "axolotl", "cat", "frog", "bunny", "duck", "dog", "bear", "pig"];
 type Pose = { x: number; y: number; time: number; angle: number };
 type Link = { dx: number; dy: number; dz: number; vx: number; vy: number; vz: number };
 export type Motion = Pose & {
   links?: Link[];
   ears?: Record<number, { angle: number; v: number; bend: number; w: number }>;
   gait?: Pose & {
-    cycle: number;
     dx: number;
     dy: number;
     carryX: number;
@@ -67,6 +66,7 @@ export function drawCharacter(
   world: World,
   lighting: Lighting,
   trail: Motion,
+  step: number,
   drawModel?: DrawModel,
   held?: Equipment,
 ) {
@@ -265,7 +265,6 @@ export function drawCharacter(
     y,
     time,
     angle,
-    cycle: id * 2,
     dx: 0,
     dy: 0,
     carryX: 0,
@@ -292,7 +291,6 @@ export function drawCharacter(
       gait.pivot = Math.sign(gait.turn) * Math.min(1, (Math.abs(gait.turn) - 0.17) / 0.35);
       gait.release = time;
     }
-    gait.cycle += (dt * 12 * Math.hypot(dx, dy)) / speed;
     Object.assign(gait, { x, y, time, angle });
   }
   const forward = (gait.dx * Math.cos(angle) + gait.dy * Math.sin(angle)) / speed;
@@ -301,7 +299,6 @@ export function drawCharacter(
   const drift = (gait.carryX * Math.sin(angle) - gait.carryY * Math.cos(angle)) / speed;
   const brake = carry - forward;
   const bank = across * 2.6 + (drift - across) * 4 + gait.turn * 5;
-  const step = Math.floor(gait.cycle + 0.00001) % 8;
   const pace = Math.hypot(forward, across);
   const support =
     [0.4, 0.85, 1, 0.64, -0.4, -0.85, -1, -0.64][step] *
