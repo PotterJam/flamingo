@@ -5,19 +5,31 @@ export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit"> & { age: numb
 const PAPER = "#fffbdc";
 const PEACH = "#ff995e";
 const burst = new Path2D(`
-  M-4 -2 Q5 -4 -2 -26 L10 -10 9 -16 Q17 -7 38 -12 L24 -5 65 0
-  Q28 2 19 6 L26 8 13 8 24 18 Q11 10 7 11 L3 16 3 6 -4 3Z
-  M18 -12 L36 -23 24 -13Z M35 7 L55 13 41 7Z
+  M-4 -3 Q6 -5 -6 -31 Q5 -16 12 -13 L8 -22 Q17 -10 23 -12
+  Q20 -9 16 -10 Q23 -5 52 -16 L32 -6 Q44 -3 79 0 L34 3 47 6
+  Q24 4 20 8 Q22 13 37 19 Q21 16 13 10 L16 16 Q9 13 4 26 Q6 6 -4 3Z
+  M21 -15 Q31 -18 38 -26 L31 -16Z M46 9 L68 14 54 9Z
 `);
 const core = new Path2D(`
-  M-4 -1 L6 -4 3 -14 12 -5 24 -7 18 -3 53 0 13 4 18 8 9 5 5 12 5 3 -4 2Z
+  M-4 -2 Q7 -3 0 -18 L10 -8 10 -12 Q14 -3 35 -9 L23 -4 64 0
+  Q32 0 16 5 L23 12 11 6 6 15 Q7 4 -4 2Z
 `);
 const echo = new Path2D(`
-  M-2 1 L5 -6 11 -4 25 -6 17 -2 39 0 11 3 16 8Z
-  M9 -13 L4 -27 13 -16Z M28 -10 L51 -15 36 -10Z M22 13 L39 23 30 15Z
+  M-2 -2 Q8 -1 4 -13 L13 -6 34 -9 22 -4 49 0 14 4 22 10 9 6 6 11 5 3Z
+  M1 -19 Q3 -26 -6 -36 L6 -27Z M14 15 Q17 24 12 30 L13 22Z
+  M37 12 Q52 14 63 23 L51 17Z M45 -15 L63 -24 54 -16Z
 `);
-const streak = new Path2D("M0 0 L76 -3 64 -1 96 -5 Q104 0 96 4 L43 1 53 3Z");
-const spark = new Path2D("M-3 0L4 -4 1 -14 10 -5 21 -8 16 -3 42 0 13 3 18 8 8 5 4 13 4 4Z");
+const embers = new Path2D(`
+  M6 -29 L1 -41 8 -35Z M20 25 L19 34 23 29Z
+  M58 20 L74 28 69 23Z M61 -23 L75 -30 68 -24Z M24 -9 L39 -12 31 -8Z
+`);
+const streak = new Path2D(`
+  M0 0 L69 -3 58 -1 92 -6 Q98 -6 100 0 L95 4 77 4 85 2Z
+  M24 -4 L51 -5 42 -3Z M48 4 L75 6 69 4Z M82 -7 L89 -10 87 -7Z
+`);
+const filament = new Path2D("M22 0 L93 -3 Q97 -3 99 0 L94 2Z");
+const spark = new Path2D("M0 0 Q7 -3 16 -2 L12 -1 32 0 9 2Z M20 3 L27 5 25 3Z");
+const spray = [[-1.35, 26], [-0.92, 14], [-0.38, 36], [0.67, 21], [1.2, 40]];
 
 export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number, reduced: boolean) => {
   if (ms >= 130) return;
@@ -29,6 +41,8 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
   const span = length - start;
   const travel = reduced ? 0 : Math.min(56, 20 + span / 8);
   const head = ms >= travel ? span : span * (0.44 + 0.56 * ms / travel);
+  const fade = Math.max(0, ms - travel) / (130 - travel);
+  const wake = reduced ? 0 : head * fade;
 
   c.save();
   c.translate(shot.x1, shot.y1);
@@ -36,25 +50,37 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
   c.translate(start, 0);
   c.globalAlpha = 1 - ms / 130;
   c.fillStyle = PAPER;
-  c.fillRect(0, -0.8, head, 1.6);
+  c.fillRect(wake, -0.8, head - wake, 1.6);
 
-  const fade = Math.max(0, ms - travel) / (130 - travel);
   if (!reduced && head > 16) {
     c.save();
-    const tail = Math.min(head, 156) * (1 - fade);
+    const tail = Math.min(head, 188) * (1 - fade);
     c.translate(head - tail, 0);
-    c.scale(tail / 100, 1 - fade);
+    c.scale(tail / 100, Math.min(1, tail / 90));
     c.fillStyle = "#ff7744";
     c.fill(streak);
-    c.scale(0.98, 0.54);
     c.fillStyle = PAPER;
-    c.fill(streak);
+    c.fill(filament);
     c.restore();
   }
 
-  if (!reduced && ms < 70 && span > 0) {
+  if (!reduced && ms < 104 && span > 0) {
     c.save();
-    c.scale(Math.min(1, span / 66), Math.min(1, span / 38));
+    c.scale(Math.min(1, span / 80), Math.min(1, span / 48));
+
+    if (ms < 70) {
+      const light = c.createRadialGradient(12, 0, 3, 12, 0, 68);
+      light.addColorStop(0, "#fff6c2");
+      light.addColorStop(0.4, "#ff963d88");
+      light.addColorStop(1, "#ff521100");
+      c.save();
+      c.globalCompositeOperation = "screen";
+      c.globalAlpha = 1 - ms / 70;
+      c.fillStyle = light;
+      c.fillRect(-56, -68, 136, 136);
+      c.restore();
+    }
+
     if (ms < 36) {
       c.strokeStyle = "#ed543d";
       c.lineJoin = "round";
@@ -64,9 +90,15 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
       c.fill(burst);
       c.fillStyle = PAPER;
       c.fill(core);
-    } else {
+    } else if (ms < 70) {
       c.fillStyle = PEACH;
       c.fill(echo);
+      c.scale(0.54, 0.38);
+      c.fillStyle = PAPER;
+      c.fill(core);
+    } else {
+      c.fillStyle = "#ffb159";
+      c.fill(embers);
     }
     c.restore();
   }
@@ -75,11 +107,11 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
     c.translate(span, 0);
     c.globalAlpha = 1 - fade;
     c.fillStyle = shot.hit ? PAPER : PEACH;
-    for (const a of [-1.35, -0.92, -0.38, 0.67, 1.2]) {
+    for (const [angle, reach] of spray) {
       c.save();
-      c.rotate(a + Math.PI);
-      c.translate((shot.hit ? 16 : 2) + fade * (32 + a * 9), 0);
-      c.scale((1 - fade) * 0.62, (1 - fade) * 0.24);
+      c.rotate(angle + Math.PI);
+      c.translate((shot.hit ? 16 : 2) + fade * reach, 0);
+      c.scale((1 - fade) * reach / 32, 1 - fade);
       c.fill(spark);
       c.restore();
     }
