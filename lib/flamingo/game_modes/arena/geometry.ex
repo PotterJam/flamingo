@@ -99,6 +99,8 @@ defmodule Flamingo.GameModes.Arena.Geometry do
     end
   end
 
+  def distance(a, b), do: :math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2)
+
   def distance(from, dx, dy, p, padding \\ 0) do
     {x, y} = local(from, p)
     {a, b} = slab(x, dx * p.c + dy * p.s, p.w / 2 + padding)

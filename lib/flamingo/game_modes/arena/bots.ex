@@ -1,117 +1,127 @@
 defmodule Flamingo.GameModes.Arena.Bots do
-  alias Flamingo.GameModes.Arena.{Grenades, Level, Navigation, Pickups, Rules}
+  alias Flamingo.GameModes.Arena.{BotMovement, Grenades, Rules}
+  import Flamingo.GameModes.Arena.Geometry, only: [distance: 2]
 
-  @range 160
-  @reaction_ticks 8
-  @wobble 0.12
-
-  def hunter, do: %{target: nil, since: 0}
-
-  def inputs(state) when map_size(state.bots) == 0, do: {%{}, %{}}
+  def hunter, do: %{target: nil, ready: 0, scan: 0, danger: nil, route: nil}
 
   def inputs(state) do
-    humans =
-      for {id, p} <- Map.drop(state.players, Map.keys(state.bots)),
-          p.alive,
-          do: {id, p}
-
-    fields =
-      Map.new(humans, fn {id, p} -> {id, Navigation.field(Level.cell_of(p), state.level.grid)} end)
-
-    decisions =
-      Map.new(state.bots, fn {id, brain} ->
-        {id, decide(state, Map.put(state.players[id], :id, id), brain, humans, fields)}
-      end)
-
-    {Map.new(decisions, fn {id, {input, _}} -> {id, [input]} end),
-     Map.new(decisions, fn {id, {_, brain}} -> {id, brain} end)}
-  end
-
-  defp decide(state, %{alive: true} = me, brain, humans, fields) do
-    danger = Enum.min_by(state.grenades, &distance(me, &1), fn -> nil end)
-
-    if danger && distance(me, danger) < Grenades.radius() + 25 do
-      {x, y} = toward(danger, me)
-      move = if {x, y} == {0, 0}, do: {1, 0}, else: {x, y}
-      {input(state, me, move, me.aim, false), %{brain | target: nil}}
-    else
-      hunt(state, me, brain, humans, fields)
+    for {id, brain} <- state.bots, me = state.players[id], me.alive, reduce: {%{}, state.bots} do
+      {inputs, bots} ->
+        {input, brain} = decide(state, id, me, brain)
+        {Map.put(inputs, id, [input]), Map.put(bots, id, brain)}
     end
   end
 
-  defp decide(state, me, brain, _humans, _fields), do: idle(state, me, brain)
+  defp decide(state, id, me, brain) do
+    {danger, escape} = danger(state, me, brain.danger)
+    brain = %{brain | danger: danger}
 
-  defp hunt(state, me, brain, humans, fields) do
-    case nearest(me, humans) do
+    if escape do
+      move = {me.x - escape.x, me.y - escape.y}
+      move = if move == {0, 0}, do: {1, 0}, else: move
+      {input(state, me, move, me.aim), %{brain | target: nil, route: nil}}
+    else
+      {brain, lane} = look(state, id, me, brain)
+      target = state.players[brain.target]
+      plan = if target && state.tick < brain.ready, do: :waiting, else: lane
+      {move, route} = BotMovement.choose(state, me, target, plan, brain.route)
+      action = action(state, me, move, target, brain.ready, plan)
+      {action, %{brain | route: route}}
+    end
+  end
+
+  defp danger(state, me, previous) do
+    nearby =
+      for g <- state.grenades,
+          distance(me, g) < Grenades.radius() + 25,
+          not state.settings.fog or Rules.clear?(me, g, state.level.walls, :sight),
+          do: g
+
+    case Enum.min_by(nearby, &distance(me, &1), fn -> nil end) do
       nil ->
-        idle(state, me, brain)
+        {nil, nil}
 
-      {target_id, target} ->
-        seen = Rules.sees?(me, target, state.level.walls)
-        open = Rules.clear?(me, target, state.level.walls, :movement)
-        range = distance(me, target)
-        brain = watch(brain, target_id, seen, state.tick)
+      %{shooter: id, seq: seq} = grenade ->
+        case previous do
+          {^id, ^seq, at} -> {previous, if(state.tick >= at, do: grenade)}
+          _ -> {{id, seq, state.tick + Enum.random(14..25)}, nil}
+        end
+    end
+  end
 
-        pickup =
-          Enum.find(state.pickups.active, fn item ->
-            distance(me, item) <= @range and Pickups.collect(item.kind, me) != nil and
-              Rules.clear?(me, item, state.level.walls, :movement)
+  defp look(state, id, me, brain) do
+    current = state.players[brain.target]
+    seen = current != nil and current.alive and visible?(state, me, current)
+
+    cond do
+      seen and Rules.clear?(me, current, state.level.walls, :fire) ->
+        {brain, :open}
+
+      state.tick < brain.scan and (brain.target == nil or seen) ->
+        {brain, :blocked}
+
+      true ->
+        {target, lane} =
+          state.players
+          |> Enum.filter(fn {other, p} -> other != id and p.alive end)
+          |> Enum.sort_by(fn {_, p} -> distance(me, p) end)
+          |> Enum.reduce_while({nil, :blocked}, fn {other, p}, {fallback, _} = acc ->
+            cond do
+              not visible?(state, me, p) -> {:cont, acc}
+              Rules.clear?(me, p, state.level.walls, :fire) -> {:halt, {other, :open}}
+              true -> {:cont, {fallback || other, :blocked}}
+            end
           end)
 
-        move =
-          cond do
-            pickup -> toward(me, pickup)
-            open and range <= @range -> {0, 0}
-            open -> toward(me, target)
-            true -> step(me, fields[target_id])
-          end
+        brain = %{brain | scan: state.tick + Enum.random(4..6)}
 
-        aim =
-          case {seen, move} do
-            {true, _} -> aim_at(state, me, target)
-            {false, {0, 0}} -> me.aim
-            {false, {x, y}} -> :math.atan2(y, x)
-          end
-
-        fire = fire?(state, brain, seen)
-        toss = fire and open and me.grenades > 0 and range >= 300 and range <= 410
-        action = input(state, me, move, aim, fire and not toss)
-        {Map.put(action, :throw, toss), brain}
+        if target && target != brain.target do
+          {%{brain | target: target, ready: state.tick + Enum.random(9..15)}, lane}
+        else
+          {%{brain | target: target}, lane}
+        end
     end
   end
 
-  defp idle(state, me, brain),
-    do: {input(state, me, {0, 0}, me.aim, false), %{brain | target: nil}}
-
-  defp input(state, me, move, aim, fire),
-    do: %{seq: me.seq + 1, move: move, aim: aim, fire: fire, reload: false, view_tick: state.tick}
-
-  defp watch(brain, target, true, _tick) when brain.target == target, do: brain
-  defp watch(brain, target, true, tick), do: %{brain | target: target, since: tick}
-  defp watch(brain, _target, false, _tick), do: %{brain | target: nil}
-
-  defp fire?(state, brain, seen),
-    do: state.settings.bots_fire and seen and state.tick - brain.since >= @reaction_ticks
-
-  defp aim_at(state, me, target),
-    do:
-      :math.atan2(target.y - me.y, target.x - me.x) +
-        @wobble * :math.sin(state.tick * 0.3 + :erlang.phash2(me.id))
-
-  defp nearest(me, candidates),
-    do: Enum.min_by(candidates, fn {_, p} -> distance(me, p) end, fn -> nil end)
-
-  defp distance(a, b), do: :math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2)
-
-  defp toward(me, point) do
-    d = distance(me, point)
-    if d < 1, do: {0, 0}, else: {(point.x - me.x) / d, (point.y - me.y) / d}
+  defp visible?(state, me, p) do
+    Rules.in_view?(me, p, state.level.layout) and
+      (not state.settings.fog or Rules.sees?(me, p, state.level.walls))
   end
 
-  defp step(me, field) do
-    case Navigation.step(Level.cell_of(me), field) do
-      nil -> {0, 0}
-      next -> toward(me, Level.centre(next))
-    end
+  defp action(state, me, {x, y} = move, nil, _, _) do
+    aim = if move == {0, 0}, do: me.aim, else: :math.atan2(y, x)
+    %{input(state, me, move, aim) | reload: me.ammo <= 3}
   end
+
+  defp action(state, me, move, target, ready, plan) do
+    range = distance(me, target)
+    elapsed = state.tick - ready
+
+    aim =
+      if elapsed >= -5 and rem(elapsed, 5) == 0 do
+        error = (2 * :rand.uniform() - 1) * (0.09 + 16 / max(range, 40))
+        :math.atan2(target.y - me.y, target.x - me.x) + error
+      else
+        me.aim
+      end
+
+    fire = state.settings.bots_fire and plan == :open and me.reloading == 0
+
+    toss =
+      fire and me.grenades > 0 and range >= 300 and range <= 410 and
+        Rules.clear?(me, target, state.level.walls, :movement)
+
+    %{input(state, me, move, aim) | fire: fire and not toss, throw: toss}
+  end
+
+  defp input(state, me, move, aim),
+    do: %{
+      seq: me.seq + 1,
+      move: move,
+      aim: aim,
+      fire: false,
+      throw: false,
+      reload: false,
+      view_tick: state.tick
+    }
 end

@@ -46,6 +46,13 @@ defmodule Flamingo.GameModes.Arena.Rules do
     Enum.reduce(walls, point, fn {p, _}, at -> Geometry.push(at, p, @radius) end)
   end
 
+  def in_view?(from, to, layout) do
+    left = max(0, min(from.x - @view.width / 2, layout.width - @view.width))
+    top = max(0, min(from.y - @view.height / 2, layout.height - @view.height))
+
+    to.x >= left and to.x <= left + @view.width and to.y >= top and to.y <= top + @view.height
+  end
+
   def sees?(from, to, walls) do
     dx = to.x - from.x
     dy = to.y - from.y
@@ -76,7 +83,9 @@ defmodule Flamingo.GameModes.Arena.Rules do
     dy = to.y - from.y
 
     Enum.all?(walls, fn {p, _} ->
-      (mode == :sight and not p.blocks_view) or Geometry.distance(from, dx, dy, p) >= 1
+      (mode == :sight and not p.blocks_view) or
+        (mode == :fire and (p.material == "glass" or p.hits != nil)) or
+        Geometry.distance(from, dx, dy, p) >= 1
     end)
   end
 

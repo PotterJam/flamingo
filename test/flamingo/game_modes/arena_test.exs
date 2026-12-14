@@ -205,18 +205,121 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert state.players.b.grenades == 1
     assert Arena.frame(state).pickups == []
 
-    {:continue, state} = Arena.tick(put_in(state.settings.bots_fire, true))
+    state = put_in(state.settings.bots_fire, true)
+    state = put_in(state.players.a.x, state.players.b.x + 360)
+    {:continue, state} = Arena.tick(%{state | tick: 16})
     assert [%{shooter: :b}] = state.grenades
     assert state.players.b.grenades == 0
   end
 
-  test "a hunter retreats from an incoming grenade even in firing range" do
-    state = game({5, 3}, {9, 3}, %{bots_fire: true})
+  test "bots need time to escape a grenade and can die before reacting" do
+    state = game({10, 11}, {19, 11})
     state = %{state | bots: %{b: Bots.hunter()}}
-    {%{b: [%{move: {0, 0}}]}, _} = Bots.inputs(state)
 
-    {%{b: [%{move: {x, y}, fire: false}]}, _} = Bots.inputs(toss(state, {0, 0}))
-    assert x > 0 and y == 0
+    outcomes =
+      for seed <- 1..10 do
+        :rand.seed(:exsss, {1, 2, seed})
+
+        ticks =
+          Stream.iterate(toss(state, {0, 0}), fn s -> elem(Arena.tick(s), 1) end) |> Enum.take(34)
+
+        assert Enum.at(ticks, 10).players.b.x == state.players.b.x
+        blast = Enum.find(ticks, &(&1.blasts != []))
+        blast.players.b.alive
+      end
+
+    assert Enum.sort(Enum.uniq(outcomes)) == [false, true]
+  end
+
+  test "bots react to each other, miss shots and can kill each other" do
+    :rand.seed(:exsss, {1, 2, 3})
+    state = game({10, 11}, {18, 11}, %{bots_fire: true})
+    state = put_in(state.players[:c], %{state.players.a | x: 1695})
+    state = %{state | bots: %{a: Bots.hunter(), b: Bots.hunter()}}
+    ticks = Stream.iterate(state, fn state -> elem(Arena.tick(state), 1) end) |> Enum.take(120)
+
+    assert Enum.all?(Enum.take(ticks, 10), &(&1.shots == []))
+    shots = Enum.flat_map(ticks, & &1.shots)
+    assert Enum.any?(shots, &is_nil(&1.hit))
+    assert Enum.any?(shots, &(&1.lethal and &1.hit in [:a, :b]))
+  end
+
+  test "bots back away from a close opponent and stop firing when sight is lost" do
+    state = game({10, 11}, {14, 11}, %{bots_fire: true})
+    state = %{state | bots: %{b: Bots.hunter()}}
+    {%{b: [%{move: {0, 0}, fire: false}]}, bots} = Bots.inputs(state)
+    {%{b: [%{move: {0, 0}, fire: false}]}, _} = Bots.inputs(%{state | bots: bots, tick: 8})
+
+    state = %{state | bots: bots, tick: 16}
+    {%{b: [%{move: {x, _}, fire: true}]}, _} = Bots.inputs(state)
+    assert x > 0
+
+    wall = %{
+      x: 375,
+      y: 345,
+      w: 20,
+      h: 200,
+      c: 1,
+      s: 0,
+      blocks_view: true,
+      material: "concrete",
+      hits: nil
+    }
+
+    hidden = put_in(state.level.walls, [{wall, 0}])
+    {%{b: [%{fire: false}]}, _} = Bots.inputs(hidden)
+    {%{b: [%{fire: false}]}, _} = Bots.inputs(put_in(state.players.a.x, 1500))
+
+    blocked = put_in(hidden.settings.fog, false)
+    blocked = put_in(blocked.players[:c], %{state.players.a | x: 675})
+
+    first =
+      Stream.iterate(blocked, fn s -> elem(Arena.tick(s), 1) end)
+      |> Stream.take(17)
+      |> Enum.find(&(&1.shots != []))
+
+    assert %{shots: [%{shooter: :b, x1: from, x2: to}]} = first
+    assert to > from
+  end
+
+  test "a bot rounds the Twilight Tower counter before opening fire" do
+    state = game({54, 42}, {46, 42}, %{bots_fire: true})
+    state = put_in(state.players.a.x, 1645)
+    state = %{state | bots: %{b: Bots.hunter()}}
+    assert Rules.sees?(state.players.b, state.players.a, state.level.walls)
+
+    first =
+      Stream.iterate(state, fn s -> elem(Arena.tick(s), 1) end)
+      |> Stream.take(120)
+      |> Enum.find(&(&1.shots != []))
+
+    assert first
+    assert first.players.b.x > 1575
+    assert Rules.clear?(first.players.b, first.players.a, first.level.walls, :fire)
+  end
+
+  test "a bot moves behind a corner while reloading" do
+    state = game({10, 11}, {18, 11})
+
+    wall = %{
+      x: 480,
+      y: 430,
+      w: 20,
+      h: 100,
+      c: 1,
+      s: 0,
+      blocks_view: true,
+      material: "concrete",
+      hits: nil
+    }
+
+    state = put_in(state.level.walls, [{wall, 0}])
+    state = put_in(state.players.b.reloading, 30)
+    state = %{state | bots: %{b: Bots.hunter()}}
+    assert Rules.sees?(state.players.a, state.players.b, state.level.walls)
+
+    result = Enum.reduce(1..27, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    refute Rules.sees?(result.players.a, result.players.b, result.level.walls)
   end
 
   test "a throw bounces off glass, rests, then breaks cover and credits the round winner" do
@@ -455,13 +558,17 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
-  test "hunters can navigate from every other start toward the first player" do
+  test "bots roam from every other start regardless of the hidden player's position" do
     for {_, map} <- Level.options(),
         [target | starts] = Level.layout(map).spawns,
         start <- starts do
       state = game(Level.cell_of(target), Level.cell_of(start), %{map: map})
-      {%{b: [input]}, _} = Bots.inputs(%{state | bots: %{b: Bots.hunter()}})
+      state = %{state | bots: %{b: Bots.hunter()}}
+      :rand.seed(:exsss, {1, 2, 3})
+      {%{b: [input]}, _} = Bots.inputs(state)
       refute input.move == {0, 0}, "Hunter stranded at #{inspect(start)}"
+      :rand.seed(:exsss, {1, 2, 3})
+      assert {%{b: [^input]}, _} = Bots.inputs(put_in(state.players.a.alive, false))
     end
   end
 

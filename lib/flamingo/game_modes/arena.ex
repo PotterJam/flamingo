@@ -367,6 +367,7 @@ defmodule Flamingo.GameModes.Arena do
         winner: nil,
         resume_at: nil,
         players: spawn_players(state),
+        bots: Map.new(state.bots, fn {id, _} -> {id, Bots.hunter()} end),
         inputs: %{},
         pickups: Pickups.fresh(state.level.layout.pickups),
         level: Level.fresh(state.level.layout.id),
