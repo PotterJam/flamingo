@@ -116,11 +116,13 @@ defmodule Flamingo.GameModes.ArenaTest do
     state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})
     state = put_in(state.level.walls, [])
 
-    for {distance, health} <- [{30, 0}, {60, 10}, {120, 46}, {179, 82}, {180, 100}] do
+    for {distance, health} <- [{30, 0}, {60, 0}, {120, 40}, {180, 80}, {209, 80}, {210, 100}] do
       next = state |> put_in([:players, :b, :x], state.players.a.x + distance) |> fire()
       assert %{a: %{ammo: 3, cooldown: 21}, b: %{health: ^health}} = next.players
       assert length(next.shots) == 9
-      assert Enum.count(next.shots, & &1.lethal) == next.players.a.kills
+      kills = if health == 0, do: 1, else: 0
+      assert Enum.count(next.shots, & &1.lethal) == kills
+      assert next.players.a.kills == kills
     end
   end
 

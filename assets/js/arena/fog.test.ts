@@ -22,7 +22,7 @@ const world: World = {
   speed: 240,
   tick_rate: 30,
   pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10, range: 1e9, spread: [0] },
-  shotgun: { magazine: 4, cooldown: 21, damage: 18, range: 180, spread: [-0.3, 0, 0.3] },
+  shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 210, spread: [-0.3, 0, 0.3] },
 };
 
 const cat = {
@@ -46,8 +46,11 @@ test("a spread can hit a player beside cover while the centre stops at the wall"
   const rays = shoot({ x: 60, y: 100 }, 0, [{ ...cat, y: 57 }], world, "shotgun");
   expect(rays.map(({ hit }) => hit?.id)).toEqual([cat.id, undefined, undefined]);
   expect(rays[1].to).toEqual({ x: 120, y: 100 });
-  const misses = shoot({ x: 0, y: 0 }, 0, [{ ...cat, y: 0 }], world, "shotgun");
-  expect(misses[1]).toMatchObject({ hit: null, to: { x: 180, y: 0 } });
+  const target = { ...cat, y: 0 };
+  const extended = shoot({ x: 0, y: 0 }, 0, [target], world, "shotgun");
+  expect(extended[1]).toMatchObject({ hit: target, expired: false });
+  const misses = shoot({ x: 0, y: 0 }, 0, [{ ...target, x: 211 }], world, "shotgun");
+  expect(misses[1]).toMatchObject({ hit: null, expired: true, to: { x: 210, y: 0 } });
 });
 
 test("a refreshed player keeps a six-tick cadence with three ticks of input lag", () => {
