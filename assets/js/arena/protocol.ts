@@ -36,6 +36,7 @@ export type Player = {
   aim: number;
   seq: number;
   alive: boolean;
+  death: "shot" | "blast" | null;
   grenades: number;
   health: number;
 } & Gun;

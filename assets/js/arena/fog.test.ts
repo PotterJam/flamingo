@@ -32,6 +32,7 @@ const cat = {
   aim: Math.PI / 2,
   seq: 0,
   alive: true,
+  death: null,
   health: 100,
   ammo: 8,
   grenades: 1,

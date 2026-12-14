@@ -3,24 +3,27 @@ import { createHud, type Hud } from "./hud";
 import type { Effects } from "./effects";
 import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tracer } from "./ink";
 import type { Position } from "./rules";
-import { drawCharacter, type Motion } from "./characters";
-import { layer } from "./office";
+import { characterLayer, drawCharacter, markBody, type Motion } from "./characters";
+import { prepareModels } from "./blender";
+import { compareModels } from "./compareModels";
 import { createFilm } from "./film";
 import { createFogMask } from "./fogMask";
 import type { Scene } from "./scene";
 import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 import { drawPickup } from "./pickups";
 
-const INK = "#111827";
 const YOU = "#f472b6";
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
   const { room, cover } = scene;
   const fog = createFogMask();
   const drawHud = createHud(ctx, world, scene.grenade);
+  const study = document.querySelector("#arena-respawn") && location.hash;
+  const models = prepareModels(scene.art, world.level);
+  const compare = study === "#compare" ? compareModels(ctx, world, room.lighting) : null;
   const film = createFilm(ctx.canvas.width, ctx.canvas.height);
   const motions = new Map<string, Motion>();
-  const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number }>();
+  const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
   let heldSize: World["view"] | null = null;
   const draw = (
     time: number,
@@ -44,6 +47,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     const { width, height } = ctx.canvas;
     if (hold && heldSize?.width === width && heldSize.height === height) return;
     heldSize = hold ? { width, height } : null;
+    let showPair = false;
     const drawPlayer = (player: Player) => {
       const x = player.x - camera.x,
         y = player.y - camera.y;
@@ -56,40 +60,39 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         drawImpact(ctx, impact);
         ctx.restore();
       }
+      const model = models(player.animal);
+      if (compare && own && model && !impact) {
+        compare.capture(player, angle, player.alive ? time : 0, model);
+        showPair = true;
+      }
+
       if (!player.alive) {
+        const posed = !!model && !!player.death;
         let body = bodies.get(player.id);
         if (
           !body ||
+          body.posed !== posed ||
+          body.player.death !== player.death ||
           body.revision !== room.lighting.revision ||
           body.player.x !== player.x ||
           body.player.y !== player.y ||
           body.player.aim !== angle ||
           body.player.cooldown !== player.cooldown
         ) {
-          const image = layer(96, 96);
+          const image = characterLayer();
           image.translate(48 - player.x, 48 - player.y);
-          drawCharacter(image, player, angle, 0, world, room.lighting, { x: player.x, y: player.y, angle, time: 0 });
-          body = { player, canvas: image.canvas, revision: room.lighting.revision };
+          drawCharacter(image, player, angle, 0, world, room.lighting, { x: player.x, y: player.y, angle, time: 0 }, model);
+          body = { player, canvas: image.canvas, revision: room.lighting.revision, posed };
           bodies.set(player.id, body);
         }
+
+        const silhouette = player.id === target?.id;
+        const marked = !posed && !silhouette;
         ctx.save();
-        if (player.id === target?.id) {
-          ctx.filter = "brightness(0)";
-          ctx.drawImage(body.canvas, player.x - 48, player.y - 48);
-          ctx.restore();
-          return;
-        }
-        ctx.globalAlpha = 0.52;
-        ctx.drawImage(body.canvas, player.x - 48, player.y - 48);
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = own ? YOU : INK;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        for (const offset of [-6, 6]) {
-          ctx.moveTo(player.x - 6, player.y - offset);
-          ctx.lineTo(player.x + 6, player.y + offset);
-        }
-        ctx.stroke();
+        if (silhouette) ctx.filter = "brightness(0)";
+        if (marked) ctx.globalAlpha = 0.52;
+        ctx.drawImage(body.canvas, player.x - 48, player.y - 48, 96, 96);
+        if (marked) markBody(ctx, player, own);
         ctx.restore();
         return;
       }
@@ -106,7 +109,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.stroke();
       }
       if (target) ctx.filter = "brightness(0)";
-      drawCharacter(ctx, player, angle, time, world, room.lighting, motion);
+      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, model);
       if (target) ctx.filter = "none";
       motion.time = time;
     };
@@ -177,11 +180,14 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       ctx.drawImage(ctx.canvas, 0, 0);
       ctx.restore();
     }
+    if (showPair) compare?.show();
   };
+
   return {
     draw,
     cover: cover.update,
-    reset() {
+    reset(players: Player[]) {
+      for (const player of players) models(player.animal);
       heldSize = null;
       motions.clear();
       bodies.clear();

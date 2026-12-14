@@ -1,12 +1,14 @@
 defmodule FlamingoWeb.ArenaController do
   use FlamingoWeb, :controller
 
-  alias Flamingo.Rooms
+  alias Flamingo.{Avatar, Rooms}
   alias FlamingoWeb.GameModes.Arena
 
   def play(conn, params) do
+    head = Map.get(Map.new(Avatar.animals()), params["animal"], 0)
+
     {:ok, room_id} = Rooms.create_room()
-    {:ok, token, _} = Rooms.join(room_id, "Tester")
+    {:ok, token, _} = Rooms.join(room_id, "Tester", %{Avatar.default() | "head" => head})
     {:ok, _} = Rooms.connect(room_id, token)
     {:ok, settings} = Arena.parse_settings(Map.put_new(params, "bots", "1"))
 

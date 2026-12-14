@@ -234,6 +234,7 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     state = finish_impact(state)
     assert %{phase: :round_over, winner: :a, blasts: []} = Arena.frame(state)
+    assert Enum.any?(Arena.frame(state).players, &match?(%{id: :b, death: :blast}, &1))
     result = Arena.view(state, :a, roster).result
     assert %{id: :a, kills: 1, marks: [2000], elapsed: 0} = result
     assert ^result = Arena.view(state, :b, roster).result
@@ -247,6 +248,7 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:continue, reset} = Arena.tick(%{state | tick: state.resume_at - 1})
     assert reset.players.a.grenades == 1
+    assert Enum.all?(Arena.frame(reset).players, &is_nil(&1.death))
     assert %{grenades: [], blasts: [], broken: []} = Arena.frame(reset)
   end
 
@@ -299,6 +301,7 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:continue, state} = Arena.tick(before_reveal)
     assert %{winner: :a, phase: :round_over} = Arena.frame(state)
+    assert Enum.any?(Arena.frame(state).players, &match?(%{id: :b, death: :shot}, &1))
     result = Arena.view(state, :a, roster).result
     assert %{name: "a", animal: "flamingo", kills: 1, match: false, elapsed: 0} = result
     assert ^result = Arena.view(state, :b, roster).result

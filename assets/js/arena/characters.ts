@@ -1,10 +1,16 @@
 import { layer, type Lighting } from "./office";
 import { festive } from "./festive";
+import type { DrawModel } from "./blender";
 import type { Player, World } from "./protocol";
 
-const CEL_SCALE = 4;
-const c = layer(96 * CEL_SCALE, 96 * CEL_SCALE);
-c.scale(CEL_SCALE, CEL_SCALE);
+export const characterLayer = () => {
+  const scale = 4;
+  const image = layer(96 * scale, 96 * scale);
+  image.scale(scale, scale);
+  return image;
+};
+
+const c = characterLayer();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const animals = ["flamingo", "penguin", "axolotl", "cat", "frog", "bunny", "duck", "dog", "bear", "pig"];
 type Pose = { x: number; y: number; time: number; angle: number };
@@ -44,6 +50,14 @@ export const characterAccent = (animal: string) => {
   return animal === "penguin" || animal === "cat" ? highlight : base;
 };
 
+export function markBody(ctx: CanvasRenderingContext2D, player: Player, own: boolean) {
+  ctx.globalAlpha = 1;
+  ctx.translate(player.x, player.y);
+  ctx.strokeStyle = own ? "#f472b6" : "#111827";
+  ctx.lineWidth = 3;
+  ctx.stroke(new Path2D("M-6 -6L6 6M-6 6L6 -6"));
+}
+
 export function drawCharacter(
   scene: CanvasRenderingContext2D,
   player: Player,
@@ -52,6 +66,7 @@ export function drawCharacter(
   world: World,
   lighting: Lighting,
   trail: Motion,
+  drawModel?: DrawModel,
 ) {
   const { x, y } = player;
   const id = Math.max(0, animals.indexOf(player.animal));
@@ -74,7 +89,8 @@ export function drawCharacter(
     pig = id === 9;
   const stocky = penguin || bear || pig;
   function drawTrail(footfall: number) {
-    const length = cat ? 2.65 : flamingo ? 4.3 : dog ? 2.9 : 3.7;
+    const wrapped = flamingo && !!drawModel;
+    const length = wrapped ? 3.9 : cat ? 2.65 : flamingo ? 4.3 : dog ? 2.9 : 3.7;
     const gravity = (cat ? 72 : flamingo ? 235 : 165) + droop * 290;
     const stiffness = cat ? 58 : flamingo ? 165 : 265;
     const coupling = (i: number) => (cat ? 760 - 34 * i : (flamingo ? 140 : 220) * (1 - i * 0.08));
@@ -154,25 +170,32 @@ export function drawCharacter(
       }
     }
     Object.assign(trail, { x, y, time, angle });
-    const points = [{ x: flamingo ? -2 : 0, y: -8, z: 0, a: 0 }];
+
+    const knot = wrapped ? -8 : flamingo ? -2 : 0;
+    const points = [{ x: knot, y: -8, z: 0, a: 0 }];
     for (const { dx, dy, dz } of trail.links) {
       const prev = points.at(-1)!;
-      const a = Math.atan2(dx, -dy);
+      const tuck = wrapped ? Math.max(0, (5 - points.length) / 4) : 0;
+      const across = dx * (1 - tuck) - 0.48 * tuck;
+      const back = dy * (1 - tuck) - 0.9 * tuck;
+      const a = Math.atan2(across, -back);
       prev.a = (prev.a + a) / 2;
       points.push({
-        x: prev.x + dx * length,
-        y: prev.y + dy * length,
+        x: prev.x + across * length,
+        y: prev.y + back * length,
         z: prev.z + dz * length,
         a,
       });
     }
-    const widths = flamingo
-      ? [4, 4, 3.7, 3.25, 3.3, 3.8, 4.1, 4.3]
-      : cat
-        ? [2.25, 2.2, 2.2, 2.1, 2, 2, 2, 2, 2, 2, 1.95, 1.8, 0.8]
-        : dog
-          ? [3, 3, 3.3, 3.8, 3.4, 2.7, 1.6, 0]
-          : [5, 5, 4.7, 4.2, 3.6, 2.8, 1.65, 0];
+    const widths = wrapped
+      ? [3, 2.8, 2.6, 2.8, 3.2, 3.6, 4, 4.4]
+      : flamingo
+        ? [4, 4, 3.7, 3.25, 3.3, 3.8, 4.1, 4.3]
+        : cat
+          ? [2.25, 2.2, 2.2, 2.1, 2, 2, 2, 2, 2, 2, 1.95, 1.8, 0.8]
+          : dog
+            ? [3, 3, 3.3, 3.8, 3.4, 2.7, 1.6, 0]
+            : [5, 5, 4.7, 4.2, 3.6, 2.8, 1.65, 0];
     function edge(amount: number) {
       return points.map(({ x, y, z, a }, i) => [
         x + Math.cos(a) * widths[i] * amount * (1 + z / 130),
@@ -229,6 +252,12 @@ export function drawCharacter(
   c.lineJoin = "round";
   c.lineCap = "round";
   c.rotate(angle - Math.PI / 2);
+
+  if (drawModel && player.death) {
+    drawModel(c, light, player.death === "blast" ? 37 : 36, player.id, time);
+    return composite(true);
+  }
+
   const gait = (trail.gait ??= {
     x,
     y,
@@ -366,7 +395,7 @@ export function drawCharacter(
     }
   });
   c.restore();
-  if (flamingo || id === 2 || cat || dog) drawTrail(support);
+  if ((flamingo && !drawModel) || id === 2 || cat || dog) drawTrail(support);
   if (bunny) cel("M-4 -13Q-5 -19 0 -19Q5 -19 4 -13L0 -10Z", hair, low, [[0, -15, 5, 5]]);
   if (pig) {
     p(null, "M0 -11Q6 -19 0 -19C-5 -19 -4 -14 -1 -16Q1 -18 -2 -19", 2.6);
@@ -380,6 +409,21 @@ export function drawCharacter(
   c.rotate(support * 0.09 + bank / 19);
   c.scale(1 - sink * 0.026 + Math.abs(brake) * 0.055, 1 + sink * 0.042 - kick * 0.08 - brake * 0.155);
   c.translate(0, -19);
+
+  if (drawModel) {
+    if (flamingo) drawTrail(support);
+    const row = critical ? 2 : hurt ? 1 : 0;
+    let pose = 0;
+    if (!reducedMotion.matches) {
+      if (brace > 0.45) pose = pivot < 0 ? 9 : 10;
+      else if (Math.hypot(carry, drift) - pace > 0.2) pose = 11;
+      else if (pace > 0.25) pose = step + 1;
+    }
+
+    drawModel(c, light, row * 12 + pose, player.id, time);
+    return finish();
+  }
+
   function cel(d: string, lit: string, dark: string, volumes: number[][], belowHead = false) {
     const shape = new Path2D(d);
     const m = c.getTransform(),
@@ -631,28 +675,55 @@ export function drawCharacter(
   }
 
   if (world.level === "santas_grotto") festive(player.animal, p);
+  finish();
 
-  c.restore();
-  c.translate(0, 4 - kick * 3);
-  p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);
-  p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);
-  p(cream, "M-1.5 25L-.7 25 -.7 34 -1.5 34Z", 0);
-  c.restore();
-  c.save();
-  c.globalCompositeOperation = "source-atop";
-  c.fillStyle = `rgba(24,28,78,${0.11 * (1 - light.level)})`;
-  c.fillRect(0, 0, 96, 96);
-  c.globalAlpha = 0.74;
-  c.drawImage(lighting.spill, x - 48, y - 48, 96, 96, 0, 0, 96, 96);
-  c.restore();
-  scene.save();
-  scene.translate(x, y);
-  const reach = 2.7 / light.elevation;
-  const scale = scene.getTransform().a;
-  scene.shadowColor = `rgba(17,12,39,${0.48 + light.level * 0.35})`;
-  scene.shadowOffsetX = -light.x * reach * scale;
-  scene.shadowOffsetY = -light.y * reach * scale;
-  scene.shadowBlur = scale * 0.62;
-  scene.drawImage(c.canvas, -48, -48, 96, 96);
-  scene.restore();
+  function finish() {
+    c.restore();
+    c.translate(0, 4 - kick * 3);
+    p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);
+    p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);
+    p(cream, "M-1.5 25L-.7 25 -.7 34 -1.5 34Z", 0);
+    composite(false);
+  }
+
+  function composite(fallen: boolean) {
+    c.restore();
+
+    c.save();
+    c.globalCompositeOperation = "source-atop";
+    c.fillStyle = `rgba(24,28,78,${0.11 * (1 - light.level)})`;
+    c.fillRect(0, 0, 96, 96);
+    c.globalAlpha = 0.74;
+    c.drawImage(lighting.spill, x - 48, y - 48, 96, 96, 0, 0, 96, 96);
+    c.restore();
+
+    scene.save();
+    scene.translate(x, y);
+    if (fallen) {
+      scene.save();
+      scene.rotate(angle - Math.PI / 2);
+      scene.fillStyle = "#811e39";
+      if (player.death === "blast") {
+        scene.fill(new Path2D(`
+          M-16 -4 C-24 -11 -12 -10 -11 -12 Q-17 -21 -9 -16 C-1 -11 -6 -25 1 -21
+          Q3 -20 2 -14 C12 -20 9 -8 19 -13 Q28 -17 21 -10 Q13 -4 21 -5 C32 -8 28 1 18 2
+          Q12 4 19 8 C27 16 12 9 14 15 Q16 24 9 17 C4 12 1 23 -5 15 Q-8 13 -14 19
+          C-20 23 -13 12 -19 13 Q-29 15 -18 5 C-12 0 -31 7 -29 -1 Q-29 -5 -16 -4Z
+          M-13 -9Q-35 -28 -32 -19T-13 -9 M18 12Q35 15 29 20Z M-1 17Q6 35 1 31Z
+          M27 -10q13 -10 8 -3Z M-21 18q-8 6 -3 6Z M14 -20q-1 -7 -4 -2Z M-32 4q-7 4 -2 4Z
+        `));
+      } else {
+        scene.fill(new Path2D("M-4 1Q-2 -7 11 -5C24 -6 20 9 6 8ZM18 -5q3 -4 3 1Z"));
+      }
+      scene.restore();
+    }
+    const reach = (fallen ? 1 : 2.7) / light.elevation;
+    const scale = scene.getTransform().a;
+    scene.shadowColor = `rgba(17,12,39,${0.48 + light.level * 0.35})`;
+    scene.shadowOffsetX = -light.x * reach * scale;
+    scene.shadowOffsetY = -light.y * reach * scale;
+    scene.shadowBlur = scale * 0.62;
+    scene.drawImage(c.canvas, -48, -48, 96, 96);
+    scene.restore();
+  }
 }

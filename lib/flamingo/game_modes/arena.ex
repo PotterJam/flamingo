@@ -235,13 +235,13 @@ defmodule Flamingo.GameModes.Arena do
 
     tick = state.tick + 1
 
-    {shots, players} = Enum.map_reduce(shots, players, &damage/2)
+    {shots, players} = Enum.map_reduce(shots, players, &damage(&1, &2, :shot))
     {grenades, bursts} = Grenades.step(grenades, state.level.walls)
 
     {blasts, {players, impacts}} =
       Enum.map_reduce(bursts, {players, impacts}, fn g, {players, impacts} ->
         {hits, pieces} = Grenades.explode(g, players, state.level.walls)
-        {hits, players} = Enum.map_reduce(hits, players, &damage/2)
+        {hits, players} = Enum.map_reduce(hits, players, &damage(&1, &2, :blast))
         blast = %{x: g.x, y: g.y, hits: hits, pieces: Enum.uniq(Enum.map(pieces, &elem(&1, 0)))}
         {blast, {players, [pieces | impacts]}}
       end)
@@ -285,6 +285,7 @@ defmodule Flamingo.GameModes.Arena do
             aim: p.aim,
             seq: p.seq,
             alive: p.alive,
+            death: p.death,
             health: p.health,
             grenades: p.grenades,
             ammo: p.ammo,
@@ -402,15 +403,16 @@ defmodule Flamingo.GameModes.Arena do
       grenades: 1,
       health: Rules.max_health(),
       alive: true,
+      death: nil,
       name: name,
       animal: animal,
       kills: 0
     })
   end
 
-  defp damage(%{hit: nil} = shot, players), do: {Map.put(shot, :lethal, false), players}
+  defp damage(%{hit: nil} = shot, players, _cause), do: {Map.put(shot, :lethal, false), players}
 
-  defp damage(shot, players) do
+  defp damage(shot, players, cause) do
     player = players[shot.hit]
 
     cond do
@@ -422,8 +424,8 @@ defmodule Flamingo.GameModes.Arena do
         {Map.put(shot, :lethal, false), Map.put(players, shot.hit, injured)}
 
       true ->
-        players =
-          Map.put(players, shot.hit, Map.merge(%{player | health: 0, alive: false}, shot.body))
+        fallen = %{player | health: 0, alive: false, death: cause}
+        players = Map.put(players, shot.hit, Map.merge(fallen, shot.body))
 
         players =
           if shot.shooter != shot.hit and Map.has_key?(players, shot.shooter),

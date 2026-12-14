@@ -6,7 +6,7 @@ import { createFog } from "./fog";
 import { connect } from "./net";
 import { createDestruction } from "./destruction";
 import { predict } from "./prediction";
-import type { Frame, World } from "./protocol";
+import type { Frame, Player, World } from "./protocol";
 import type { Position } from "./rules";
 import { createRenderer } from "./render";
 import { startScene, takeScene } from "./scene";
@@ -64,7 +64,7 @@ const ArenaGame = {
     let sent = 0;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const effects = createEffects(reducedMotion);
-    const killed = new Map<string, { from: Position; to: Position; at: number }>();
+    const killed = new Map<string, { from: Position; to: Player; at: number }>();
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
@@ -118,7 +118,7 @@ const ArenaGame = {
           camera = createCamera();
           input.reset();
           effects.clear();
-          renderer?.reset();
+          renderer?.reset(next.players);
           killed.clear();
           thrown = 0;
           previousGrenades = [];
@@ -209,7 +209,7 @@ const ArenaGame = {
         const t = 1 - (1 - Math.min((now - kill.at) / KNOCK_MS, 1)) ** 2;
         const x = kill.from.x + (kill.to.x - kill.from.x) * t;
         const y = kill.from.y + (kill.to.y - kill.from.y) * t;
-        return [{ ...player, x, y, alive: false }];
+        return [{ ...kill.to, x, y }];
       });
       const { due: frames, tracers: remote } = others.shots();
       const listener = camera.listener() ?? own;
