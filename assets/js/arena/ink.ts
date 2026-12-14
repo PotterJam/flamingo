@@ -1,14 +1,11 @@
 import type { Effects } from "./effects";
-import type { Shot, World } from "./protocol";
+import type { World } from "./protocol";
 
 type Brush = CanvasRenderingContext2D;
-export type Tracer = Pick<Shot, "x1" | "x2" | "y1" | "y2" | "hit"> & { age: number };
 
 const INK = "#1d142e";
 const PAPER = "#fff8d8";
-const PEACH = "#ff995e";
 const RED = "#f32b49";
-const flare = new Path2D("M-3 0L4 -4 1 -14 10 -5 21 -8 16 -3 42 0 13 3 18 8 8 5 4 13 4 4Z");
 const slash = new Path2D(`
   M-284 4 Q-114 1 -48 -5 L-68 -1 Q-17 -9 6 -15 L-9 -9
   Q27 -17 54 -28 L32 -16 84 -26 Q50 -12 30 -8 L46 -9 12 1
@@ -59,62 +56,6 @@ export const drawSpray = (c: Brush, drops: Effects["specks"], silhouette: boolea
     }
     c.restore();
   }
-};
-
-export const drawTracer = (c: Brush, shot: Tracer, ms: number, reduced: boolean) => {
-  if (ms >= 130) return;
-  const dx = shot.x2 - shot.x1;
-  const dy = shot.y2 - shot.y1;
-  const length = Math.hypot(dx, dy);
-  const start = Math.min(34, length);
-  const travel = reduced ? 0 : Math.min(56, 20 + (length - start) / 8);
-  const head = ms >= travel ? length : start + (length - start) * (0.44 + 0.56 * ms / travel);
-  c.save();
-  c.translate(shot.x1, shot.y1);
-  c.rotate(Math.atan2(dy, dx));
-  c.globalAlpha = 1 - ms / 130;
-  c.fillStyle = PAPER;
-  c.fillRect(start, -0.8, head - start, 1.6);
-  if (!reduced) {
-    if (ms < travel && head - start > 16) {
-      c.fillStyle = PEACH;
-      c.beginPath();
-      c.moveTo(Math.max(start, head - 128), 0);
-      c.lineTo(head - 5, -3.5);
-      c.lineTo(head, 0);
-      c.lineTo(head - 5, 3.5);
-      c.fill();
-      c.fillStyle = PAPER;
-      c.fillRect(head - 16, -1.5, 15, 3);
-    }
-    if (ms < 57 && length > 34) {
-      c.save();
-      c.translate(start, 0);
-      const scale = ms < 30 ? 1 : 0.55;
-      c.scale(Math.min(scale, (length - start) / 42), scale);
-      c.fillStyle = PEACH;
-      c.fill(flare);
-      c.scale(0.78, 0.65);
-      c.fillStyle = PAPER;
-      c.fill(flare);
-      c.restore();
-    }
-    if (ms >= travel) {
-      const t = (ms - travel) / (130 - travel);
-      c.translate(length, 0);
-      c.globalAlpha = 1 - t;
-      for (const a of [-1.35, -0.92, -0.38, 0.67, 1.2]) {
-        c.save();
-        c.rotate(a + Math.PI);
-        c.translate((shot.hit ? 16 : 2) + t * (32 + a * 9), 0);
-        c.scale((1 - t) * 0.62, (1 - t) * 0.24);
-        c.fillStyle = shot.hit ? PAPER : PEACH;
-        c.fill(flare);
-        c.restore();
-      }
-    }
-  }
-  c.restore();
 };
 
 const washes: Record<string, [string, string]> = {

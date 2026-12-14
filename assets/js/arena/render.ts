@@ -1,7 +1,8 @@
 import type { Grenade, Pickup, Player, World } from "./protocol";
 import { createHud, type Hud } from "./hud";
 import type { Effects } from "./effects";
-import { drawImpact, drawImpactFrame, drawSpray, drawStains, drawTracer, type Tracer } from "./ink";
+import { drawImpact, drawImpactFrame, drawSpray, drawStains } from "./ink";
+import { drawTracer, type Tracer } from "./tracer";
 import type { Position } from "./rules";
 import { characterLayer, drawCharacter, markBody, type Motion } from "./characters";
 import { prepareModels } from "./blender";

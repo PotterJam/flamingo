@@ -10,7 +10,7 @@ import type { Frame, Player, World } from "./protocol";
 import type { Position } from "./rules";
 import { createRenderer } from "./render";
 import { startScene, takeScene } from "./scene";
-import type { Tracer } from "./ink";
+import type { Tracer } from "./tracer";
 import { shoot } from "./rules";
 import { createSounds } from "./sound";
 import { showWinner } from "./winner";
