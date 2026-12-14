@@ -43,6 +43,43 @@ test("opening the menu clears held inputs and leaves arrow keys to the volume sl
   input.stop();
 });
 
+test("only fresh movement breaks follow, release stays free and Space resumes following", () => {
+  const { input } = mount();
+  const key = (type: string, code: string, repeat = false) =>
+    window.dispatchEvent(Object.assign(new Event(type), { code, repeat }));
+
+  key("keydown", "KeyW");
+  expect(input.spectator(true).move).toBeNull();
+  key("keydown", "KeyW", true);
+  expect(input.spectator(true).move).toBeNull();
+  key("keyup", "KeyW");
+
+  key("keydown", "KeyD");
+  expect(input.spectator(true).move).toEqual({ x: 1, y: 0 });
+  key("keyup", "KeyD");
+  expect(input.spectator(true).move).toEqual({ x: 0, y: 0 });
+  key("keydown", "Space");
+  expect(input.spectator(true).move).toBeNull();
+
+  key("keydown", "ArrowLeft");
+  expect(input.spectator(true).move).toEqual({ x: -1, y: 0 });
+  input.spectator(false);
+  expect(input.spectator(true).move).toBeNull();
+  input.stop();
+});
+
+test("blur preserves free camera but a round reset follows even without a living frame", () => {
+  const { input } = mount();
+  input.spectator(true);
+  window.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyD" }));
+  window.dispatchEvent(new Event("blur"));
+  expect(input.spectator(true).move).toEqual({ x: 0, y: 0 });
+
+  input.reset();
+  expect(input.spectator(true).move).toBeNull();
+  input.stop();
+});
+
 test("F throws once per press even when held", () => {
   const { input } = mount();
   const press = (repeat: boolean) => window.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyF", repeat }));

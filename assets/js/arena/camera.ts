@@ -1,7 +1,8 @@
-import type { World } from "./protocol";
+import type { Player, World } from "./protocol";
 import type { Position } from "./rules";
 
 type Bounds = Pick<World, "width" | "height" | "view">;
+type Subject = Pick<Player, "id" | "alive" | "x" | "y">;
 
 const DEAD_ZONE = 0.16;
 const FULL_PULL = 0.74;
@@ -66,6 +67,7 @@ export const createCamera = () => {
   const vertical = axis();
 
   let centre: Position | null = null;
+  let target: string | undefined;
   let scale = 1;
   let last: number | null = null;
   let impact = { x: 0, y: 0, at: 0 };
@@ -105,25 +107,48 @@ export const createCamera = () => {
     };
   };
 
-  const roam = (world: Bounds, view: World["view"], player: Position, move: Position, wheel: number, now: number) => {
+  const watch = (id: string) => {
+    target = id;
+  };
+
+  const spectate = <T extends Subject>(
+    world: Bounds,
+    view: World["view"],
+    player: Position,
+    others: T[],
+    controls: { move: Position | null; wheel: number; selected?: string },
+    now: number,
+  ) => {
     const dt = centre && last !== null ? Math.min(100, now - last) : 0;
     last = now;
+
+    let subject: T | undefined;
+    if (!controls.move) {
+      subject = others.find((p) => p.id === (controls.selected ?? target) && p.alive) ?? others.find((p) => p.alive);
+      if (subject) {
+        target = subject.id;
+        centre = { x: subject.x, y: subject.y };
+      }
+    }
+
     centre ??= {
       x: Math.max(view.width / 2, Math.min(player.x, world.width - view.width / 2)),
       y: Math.max(view.height / 2, Math.min(player.y, world.height - view.height / 2)),
     };
 
     const limit = Math.min(world.width / view.width, world.height / view.height);
-    scale = Math.max(0.5, Math.min(limit, scale * Math.exp(wheel / 600)));
+    scale = Math.max(0.5, Math.min(limit, scale * Math.exp(controls.wheel / 600)));
     const width = 2 * Math.round(view.width * scale / 2);
     const height = 2 * Math.round(view.height * scale / 2);
 
+    const move = controls.move ?? { x: 0, y: 0 };
     const step = (dt * Math.min(width, height)) / (PAN_MS * Math.max(1, Math.hypot(move.x, move.y)));
     centre.x = Math.max(width / 2, Math.min(centre.x + move.x * step, world.width - width / 2));
     centre.y = Math.max(height / 2, Math.min(centre.y + move.y * step, world.height - height / 2));
 
-    return { width, height, x: Math.round(centre.x - width / 2), y: Math.round(centre.y - height / 2) };
+    const offset = { width, height, x: Math.round(centre.x - width / 2), y: Math.round(centre.y - height / 2) };
+    return { offset, subject };
   };
 
-  return { follow, hit, roam, listener: () => centre };
+  return { follow, hit, watch, spectate, listener: () => centre };
 };

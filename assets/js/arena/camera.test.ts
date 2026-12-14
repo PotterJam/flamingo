@@ -6,20 +6,62 @@ const world = { width: 1800, height: 1080, view };
 const player = { x: 900, y: 540 };
 const centre = { x: 480, y: 270 };
 
+test("spectating tracks the killer, keeps zoom when roaming and returns to a survivor", () => {
+  const { watch, spectate, listener } = createCamera();
+  const other = { id: "other", alive: true, x: 600, y: 400 };
+  const killer = { id: "killer", alive: true, x: 1100, y: 700 };
+  const players = [other, killer];
+  const follow = { move: null, wheel: 0 };
+
+  watch(killer.id);
+  expect(spectate(world, view, player, players, follow, 0)).toEqual({
+    offset: { ...view, x: 620, y: 430 }, subject: killer,
+  });
+  killer.x += 80;
+  spectate(world, view, player, players, { move: null, wheel: -2000 }, 100);
+  expect(listener()).toEqual({ x: 1180, y: 700 });
+
+  killer.x += 40;
+  const free = spectate(world, view, player, players, { move: { x: -1, y: 0 }, wheel: 0 }, 200);
+  expect(free.subject).toBeUndefined();
+  expect(listener()).toEqual({ x: 1153, y: 700 });
+  expect(spectate(world, view, player, players, follow, 300).offset).toEqual({ width: 480, height: 270, x: 980, y: 565 });
+
+  spectate(world, view, player, players, { ...follow, selected: other.id }, 320);
+  expect(spectate(world, view, player, players, follow, 340).subject).toBe(other);
+  expect(spectate(world, view, player, players, { ...follow, selected: killer.id }, 360).subject).toBe(killer);
+
+  killer.alive = false;
+  spectate(world, view, player, players, follow, 400);
+  expect(listener()).toEqual({ x: 600, y: 400 });
+  spectate(world, view, player, [], follow, 500);
+  expect(listener()).toEqual({ x: 600, y: 400 });
+});
+
+test("a self kill or missing killer selects a living opponent", () => {
+  const { watch, spectate } = createCamera();
+  watch("me");
+  const others = [{ ...player, id: "dead", alive: false }, { ...centre, id: "other", alive: true }];
+
+  expect(spectate(world, view, player, others, { move: null, wheel: 0 }, 0).subject).toBe(others[1]);
+});
+
 test("free movement starts at the clamped death view and zoom keeps the centre", () => {
-  const { roam, listener } = createCamera();
+  const { spectate, listener } = createCamera();
   const right = { x: 1, y: 0 };
   const still = { x: 0, y: 0 };
   const corner = { x: 30, y: 40 };
+  const roam = (move: typeof still, wheel: number, now: number) =>
+    spectate(world, view, corner, [], { move, wheel }, now).offset;
 
   expect(listener()).toBeNull();
-  expect(roam(world, view, corner, right, 0, 0)).toEqual({ ...view, x: 0, y: 0 });
+  expect(roam(right, 0, 0)).toEqual({ ...view, x: 0, y: 0 });
   expect(listener()).toEqual(centre);
-  expect(roam(world, view, corner, right, 0, 100).x).toBe(54);
-  expect(roam(world, view, corner, still, -2000, 200)).toEqual({ width: 480, height: 270, x: 294, y: 135 });
+  expect(roam(right, 0, 100).x).toBe(54);
+  expect(roam(still, -2000, 200)).toEqual({ width: 480, height: 270, x: 294, y: 135 });
   expect(listener()).toEqual({ x: 534, y: 270 });
-  expect(roam(world, view, corner, right, 0, 300).x).toBe(321);
-  expect(roam(world, view, corner, still, 2000, 400)).toEqual({ width: 1800, height: 1012, x: 0, y: 0 });
+  expect(roam(right, 0, 300).x).toBe(321);
+  expect(roam(still, 2000, 400)).toEqual({ width: 1800, height: 1012, x: 0, y: 0 });
 });
 
 test("rendering follows display pixels up to a 4K frame without stretching ultrawide displays", () => {

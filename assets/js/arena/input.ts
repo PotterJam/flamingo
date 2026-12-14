@@ -24,6 +24,17 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   let throwing = false;
   let shift = false;
   let wheel = 0;
+  let mode: "playing" | "following" | "free" = "playing";
+  let selected: string | undefined;
+
+  const onClick = (event: MouseEvent) => {
+    if (mode === "playing" || !(event.target instanceof HTMLButtonElement)) return;
+    if (event.target.disabled || !event.target.dataset.watch) return;
+
+    selected = event.target.dataset.watch;
+    if (event.detail) event.target.blur();
+    mode = "following";
+  };
 
   const onWheel = (event: WheelEvent) => {
     if (menu.open || event.ctrlKey) return;
@@ -40,6 +51,14 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     }
 
     shift = event.shiftKey;
+    if (mode !== "playing" && event.type === "keydown" && !event.repeat) {
+      if (event.code in KEYS) mode = "free";
+      if (event.code === "Space" && (event.target === window || event.target === document.body)) {
+        event.preventDefault();
+        mode = "following";
+      }
+    }
+
     if (event.code === "KeyF" && event.type === "keydown" && !event.repeat) throwing = true;
     if (event.code === "KeyR" && event.type === "keydown") reloading = true;
     if (!(event.code in KEYS)) return;
@@ -81,8 +100,15 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     reloading = false;
   };
 
+  const reset = () => {
+    onBlur();
+    mode = "playing";
+    selected = undefined;
+  };
+
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
+  window.addEventListener("click", onClick);
   menu.addEventListener("focusin", onBlur);
   window.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("pointermove", onPointer);
@@ -107,10 +133,14 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     return { x: Math.sign(x), y: Math.sign(y) };
   };
 
-  const scroll = () => {
-    const delta = wheel;
+  const spectator = (active: boolean) => {
+    if (!active) mode = "playing";
+    else if (mode === "playing") mode = "following";
+
+    const controls = { wheel, selected, move: mode === "free" ? movement() : null };
     wheel = 0;
-    return delta;
+    selected = undefined;
+    return controls;
   };
 
   const sample = (player: Position) => {
@@ -124,6 +154,7 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   const stop = () => {
     window.removeEventListener("keydown", onKey);
     window.removeEventListener("keyup", onKey);
+    window.removeEventListener("click", onClick);
     menu.removeEventListener("focusin", onBlur);
     window.removeEventListener("wheel", onWheel);
     canvas.removeEventListener("pointermove", onPointer);
@@ -131,5 +162,5 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     window.removeEventListener("blur", onBlur);
   };
 
-  return { mouse, setView, aimFrom, sample, movement, scroll, updateMouse, peeking: () => shift, reset: onBlur, stop };
+  return { mouse, setView, aimFrom, sample, spectator, updateMouse, peeking: () => shift, reset, stop };
 };

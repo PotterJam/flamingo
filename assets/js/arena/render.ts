@@ -28,6 +28,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   const draw = (
     time: number,
     players: Player[],
+    ownAnimal: string,
     ownAim: number,
     mouse: Position,
     camera: Position & World["view"],
@@ -128,7 +129,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       for (const item of pickups) drawPickup(ctx, item, scene, reduced ? 0 : time);
     }
     if (target) {
-      const palette = death ? "death" : players.find((p) => p.id === world.you)!.animal;
+      const palette = death ? "death" : ownAnimal;
       drawImpactFrame(ctx, camera, target.x - camera.x, target.y - camera.y, target.cel === "strike", palette);
     }
     if (impact && !victim) {
@@ -173,7 +174,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     }
     ctx.save();
     ctx.scale(width / view.width, height / view.height);
-    drawHud(hud, ownAim, mouse, view);
+    drawHud(hud, ownAim, mouse, view, camera);
     ctx.restore();
     if (effects.grayscale > 0) {
       ctx.save();

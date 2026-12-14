@@ -52,7 +52,7 @@ defmodule FlamingoWeb.ArenaLive do
           class="size-full cursor-none"
         />
         <div :if={!@result} id="arena-roster">
-          <.scores scores={@streams.scores} viewer={@viewer_id} />
+          <.scores scores={@streams.scores} viewer={@viewer_id} roster={true} />
         </div>
         <canvas
           id="arena-crosshair"
@@ -67,7 +67,7 @@ defmodule FlamingoWeb.ArenaLive do
             <div class="arena-board" style={"--letters: #{String.length(@result.name)}"}>
               <h1>Match winner</h1>
               <strong>{@result.name}</strong>
-              <.scores scores={@streams.scores} viewer={@viewer_id} />
+              <.scores scores={@streams.scores} viewer={@viewer_id} roster={false} />
               <button
                 :if={@viewer_id == @host_id}
                 id="arena-return"
@@ -131,6 +131,14 @@ defmodule FlamingoWeb.ArenaLive do
         data-dead={!player.alive}
       >
         <img src={"/images/arena/winners/#{player.animal}.webp"} alt="" />
+        <button
+          :if={@roster}
+          id={"watch-#{player.id}"}
+          type="button"
+          aria-label={"Watch #{player.name}"}
+          data-watch={player.id}
+          disabled
+        />
         <span>{player.name}</span>
         <b>{player.wins}</b>
       </li>

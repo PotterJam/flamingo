@@ -25,6 +25,7 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
   return {
     ink: token("ink"),
     amber: token("amber"),
+    name: `900 12px ${token("face")}`,
     warning: token("warning"),
     empty: token("empty"),
     wall: token("wall"),
@@ -105,7 +106,7 @@ const createCrosshair = (style: Style) => {
   };
 };
 
-export type Hud = Player | Player[] | null;
+export type Hud = Player | { roster: Player[]; visible: Player[] } | null;
 
 export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
   const style = readStyle(ctx);
@@ -121,9 +122,34 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
   map.scale(scale * HUD_SCALE, scale * HUD_SCALE);
   let mapped: World["pieces"];
 
-  return (hud: Hud, aim: number, mouse: Position, view: World["view"]) => {
-    const spectator = Array.isArray(hud);
+  return (hud: Hud, aim: number, mouse: Position, view: World["view"], camera: Position & World["view"]) => {
+    const spectator = hud !== null && "roster" in hud;
     crosshair(mouse, spectator, view);
+
+    if (spectator) {
+      ctx.save();
+      ctx.font = style.name;
+      ctx.textAlign = "center";
+      ctx.strokeStyle = style.ink;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+
+      for (const player of hud.visible) {
+        if (!player.alive) continue;
+        const x = (player.x - camera.x) * view.width / camera.width;
+        const y = (player.y - camera.y) * view.height / camera.height;
+        if (x < 0 || y < 0 || x > view.width || y > view.height) continue;
+
+        const name = document.getElementById(`scores-${player.id}`)?.querySelector("span")?.textContent;
+        if (!name) continue;
+
+        const top = y - (world.radius + 10) * view.height / camera.height - 4;
+        ctx.fillStyle = characterAccent(player.animal);
+        ctx.strokeText(name, x, top, 120);
+        ctx.fillText(name, x, top, 120);
+      }
+      ctx.restore();
+    }
 
     if (hud) {
       const density = ctx.getTransform().a;
@@ -164,7 +190,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
       ctx.lineWidth = 2;
 
       if (spectator) {
-        for (const player of hud) {
+        for (const player of hud.roster) {
           if (!player.alive) continue;
           ctx.fillStyle = characterAccent(player.animal);
           ctx.beginPath();

@@ -108,12 +108,6 @@ const ArenaGame = {
         preload = undefined;
       },
       onFrame: (next) => {
-        if (next.phase === "playing" || next.phase === "impact") {
-          for (const { id, alive } of next.players) {
-            document.getElementById(`scores-${id}`)?.toggleAttribute("data-dead", !alive);
-          }
-        }
-
         if (next.round !== frame?.round) {
           camera = createCamera();
           input.reset();
@@ -136,7 +130,11 @@ const ArenaGame = {
         others?.push(next);
         hits.forEach((shot) => {
           if (!shot.hit) return;
-          if (shot.hit === world?.you) camera.hit(Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1), performance.now());
+          if (shot.hit === world?.you) {
+            camera.hit(Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1), performance.now());
+            if (shot.lethal) camera.watch(shot.shooter);
+          }
+
           if (shot.lethal && shot.shooter === world?.you && !reducedMotion.matches) {
             const from = { x: shot.x2, y: shot.y2 };
             const victim = next.players.find((player) => player.id === shot.hit)!;
@@ -248,18 +246,32 @@ const ArenaGame = {
       if (respawn) respawn.hidden = !spectating;
 
       const cursor = own.alive && !fx.reduced ? input.mouse : null;
-      const wheel = input.scroll();
-      const offset = spectating
-        ? camera.roam(world, view, own, input.movement(), wheel, now)
-        : { ...view, ...camera.follow(world, view, own, cursor, now, input.peeking()) };
+      const controls = input.spectator(spectating);
+      const { offset, subject } = spectating
+        ? camera.spectate(world, view, own, drawn, controls, now)
+        : { offset: { ...view, ...camera.follow(world, view, own, cursor, now, input.peeking()) }, subject: undefined };
 
       input.setView(own, offset);
+      canvas.toggleAttribute("data-spectating", spectating);
+      if (frame.phase === "playing" || frame.phase === "impact") {
+        for (const { id, alive } of frame.players) {
+          const button = document.getElementById(`watch-${id}`) as HTMLButtonElement | null;
+          if (!button) continue;
+          button.parentElement!.toggleAttribute("data-dead", !alive);
+          const disabled = !spectating || !alive;
+          if (button.disabled !== disabled) button.disabled = disabled;
+          const pressed = String(id === subject?.id);
+          if (button.ariaPressed !== pressed) button.ariaPressed = pressed;
+        }
+      }
 
-      const strength = own.alive ? 1 : fx.grayscale;
-      const seen = fogged && strength > 0 ? { ...fog!.view(own, drawn), strength } : null;
-      const opponents = seen && !own.alive ? drawn.filter((p) => !seen.sensed.includes(p)) : seen?.visible ?? drawn;
-      const players = [...opponents, own];
-      const hud = spectating ? drawn : own.alive ? own : null;
+      const viewer = subject ?? own;
+      const othersInView = subject ? [...drawn.filter((p) => p !== subject), own] : drawn;
+      const strength = viewer.alive ? 1 : fx.grayscale;
+      const seen = fogged && strength > 0 ? { ...fog!.view(viewer, othersInView), strength } : null;
+      const opponents = seen && !viewer.alive ? drawn.filter((p) => !seen.sensed.includes(p)) : seen?.visible ?? othersInView;
+      const players = [...opponents, viewer];
+      const hud = spectating ? { roster: drawn, visible: seen ? players.concat(seen.sensed) : players } : own.alive ? own : null;
 
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
       const tracers = [
@@ -269,6 +281,7 @@ const ArenaGame = {
       renderer?.draw(
         now / 1000,
         players,
+        own.animal,
         input.aimFrom(own),
         input.mouse,
         offset,

@@ -66,11 +66,32 @@
 
 #arena-roster img {
   grid-column: 1 / -1;
+  grid-row: 1;
   width: 100%;
   height: auto;
   aspect-ratio: 1;
   clip-path: none;
 }
+
+#arena-roster button {
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: stretch;
+  z-index: 1;
+}
+
+#arena-roster button:enabled {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#arena-roster button:enabled:is(:hover, :focus-visible, [aria-pressed=true]) {
+  outline: 2px solid var(--arena-ivory);
+  outline-offset: -2px;
+}
+
+#arena-roster button:enabled[aria-pressed=true] { outline-color: var(--arena-amber); }
+
+#arena-game-canvas[data-spectating] { cursor: default; }
 
 #arena-roster [aria-current] span { color: var(--arena-amber); }
 #arena-roster [data-dead] img { filter: grayscale(1) brightness(.55); }
