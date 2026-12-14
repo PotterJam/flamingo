@@ -4,7 +4,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   @rewind_ticks 10
   @history_ticks 12
   @jitter_ticks 2
-  @close_range 60
+  @close_range 130
 
   def loaded, do: %{weapon: :pistol, ammo: Rules.pistol().magazine, cooldown: 0, reloading: 0}
 
@@ -103,7 +103,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   end
 
   defp damage(%{weapon: :shotgun, gun: gun}, distance) do
-    falloff = ((distance - @close_range) / @close_range) |> max(0) |> min(1)
+    falloff = max(distance - @close_range, 0) / (gun.range - @close_range)
     round(gun.damage * (2 - falloff))
   end
 
