@@ -38,7 +38,6 @@ import {ArenaPreload} from "./arena/scene"
 import SpriteScrubber from "./hooks/sprite_scrubber"
 import MapEditor, {MapArtUpload} from "./hooks/map_editor"
 import {SpellCards} from "./hooks/spell_cards"
-import Chameleon from "./hooks/chameleon"
 
 const clampStoredSoundVolume = (value) => {
   const volume = Number.parseInt(value, 10)
@@ -56,7 +55,7 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {AvatarCustomizer, Chameleon, ...colocatedHooks, CountdownTimer, DrawingCanvas, FinalDrawingShowcase, SharedDrawing, SleighTimer, SoundManager, SpellArena, ArenaGame, ArenaPreload, SpellCards, ArenaTour, SpriteScrubber, MapEditor, MapArtUpload},
+  hooks: {AvatarCustomizer, ...colocatedHooks, CountdownTimer, DrawingCanvas, FinalDrawingShowcase, SharedDrawing, SleighTimer, SoundManager, SpellArena, ArenaGame, ArenaPreload, SpellCards, ArenaTour, SpriteScrubber, MapEditor, MapArtUpload},
 })
 
 // Show progress bar on live navigation and form submits
