@@ -30,6 +30,29 @@ defmodule FlamingoWeb.Layouts do
     """
   end
 
+  @fairy_lights (
+                  :rand.seed(:exsss, {12, 24, 2026})
+
+                  colors = ~w(#ef4444 #22c55e #facc15 #38bdf8 #ec4899)
+
+                  for i <- 0..59 do
+                    "--bulb: #{Enum.at(colors, rem(i, 5))}; " <>
+                      "--tilt: #{if rem(i, 2) == 0, do: "", else: "-"}#{Float.round(4 + :rand.uniform() * 8, 1)}deg; " <>
+                      "--twinkle: #{Float.round(1.6 + :rand.uniform() * 2.4, 2)}s; " <>
+                      "--delay: #{Float.round(-:rand.uniform() * 4, 2)}s"
+                  end
+                )
+
+  def fairy_lights(assigns) do
+    assigns = assign(assigns, :bulbs, @fairy_lights)
+
+    ~H"""
+    <div id="fairy-lights" class="fairy-lights" aria-hidden="true">
+      <span :for={bulb <- @bulbs} class="fairy-light" style={bulb}></span>
+    </div>
+    """
+  end
+
   attr :current_scope, :map, required: true
 
   def account_menu(assigns) do

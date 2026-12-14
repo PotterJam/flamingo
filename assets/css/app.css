@@ -864,3 +864,62 @@ body:has(#arena-game-canvas) .snowfall {
 @media (prefers-reduced-motion: reduce) {
   .snowfall { display: none; }
 }
+
+.fairy-lights {
+  display: none;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 3rem;
+  overflow: hidden;
+  pointer-events: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 64px;
+  justify-items: center;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='20'%3E%3Cpath d='M0 3Q32 23 64 3' fill='none' stroke='%23111' stroke-width='2.5'/%3E%3C/svg%3E") 0 0 / 64px 20px repeat-x;
+}
+
+body:has(.grid-background) .fairy-lights {
+  display: grid;
+}
+
+.fairy-light {
+  position: relative;
+  width: 12px;
+  height: 17px;
+  margin-top: 17px;
+  border: 2px solid #111;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.85) 0 1.5px, transparent 2px), var(--bulb);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--bulb) 70%, transparent);
+  transform: rotate(var(--tilt));
+  transform-origin: 50% -6px;
+  animation: fairy-twinkle var(--twinkle) ease-in-out var(--delay) infinite;
+}
+
+.fairy-light::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 8px;
+  height: 7px;
+  translate: -50% 0;
+  border-radius: 2px 2px 1px 1px;
+  background: #111;
+}
+
+@keyframes fairy-twinkle {
+  0%, 50%, 100% {
+    background-color: var(--bulb);
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--bulb) 70%, transparent);
+  }
+  75% {
+    background-color: color-mix(in srgb, var(--bulb) 45%, #1f2937);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fairy-light { animation: none; }
+}
