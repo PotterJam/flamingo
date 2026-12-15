@@ -94,7 +94,10 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   test "practice targets stay put and an empty shotgun stays empty until reload" do
     state = start(%{practice: true, bots: 6})
-    {:continue, countdown} = state |> Arena.input(:a, :ready) |> Arena.input(:b, :ready) |> Arena.tick()
+
+    {:continue, countdown} =
+      state |> Arena.input(:a, :ready) |> Arena.input(:b, :ready) |> Arena.tick()
+
     {:continue, state} = Arena.tick(%{countdown | tick: countdown.resume_at - 1})
     assert %{weapon: :shotgun, ammo: 4} = state.players.b
     targets = Map.take(state.players, Map.keys(state.bots))
