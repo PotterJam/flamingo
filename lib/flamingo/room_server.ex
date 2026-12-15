@@ -3,8 +3,7 @@ defmodule Flamingo.RoomServer do
   use GenServer, restart: :transient
 
   alias Flamingo.GameHistory
-  alias Flamingo.GameModes.Arena.Timing
-  alias Flamingo.Room.Members
+  alias Flamingo.Room.{Members, Timing}
 
   @disconnect_grace_ms 60_000
   @idle_shutdown_ms 5 * 60_000
