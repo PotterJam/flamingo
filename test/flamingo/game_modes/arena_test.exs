@@ -116,7 +116,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Map.take(ready.players, Map.keys(ready.bots)) == targets
   end
 
-  test "a tossed shotgun interrupts controls for 27 ticks without damage or disarming" do
+  test "a tossed shotgun interrupts controls for one second without damage or disarming" do
     state = game({10, 3}, {13, 3})
     state = put_in(state.level.walls, [])
     {:continue, state} = Arena.tick(%{state | pickups: pickup(:shotgun, Level.centre({10, 3}))})
@@ -129,19 +129,19 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:continue, hit} = Arena.tick(flying)
 
-    assert %{stun: 27, health: 100, weapon: :pistol, x: x} = hit.players.b
+    assert %{stun: 30, health: 100, weapon: :pistol, x: x} = hit.players.b
     assert [%{ammo: 4}] = Arena.frame(hit).pickups
 
     move = %{move: {1, 0}, aim: 0, fire: true, reload: false, throw: true, view_tick: 0}
 
     recovered =
-      Enum.reduce(1..27, hit, fn seq, s ->
+      Enum.reduce(1..30, hit, fn seq, s ->
         {:continue, next} = s |> Arena.input(:b, Map.put(move, :seq, seq)) |> Arena.tick()
         assert %{x: ^x, weapon: :pistol, ammo: 8, grenades: 1} = next.players.b
         next
       end)
 
-    {:continue, free} = recovered |> Arena.input(:b, Map.put(move, :seq, 28)) |> Arena.tick()
+    {:continue, free} = recovered |> Arena.input(:b, Map.put(move, :seq, 31)) |> Arena.tick()
     assert free.players.b.x == x + 8
     assert %{ammo: 7, grenades: 0} = free.players.b
   end

@@ -14,7 +14,7 @@ export const characterLayer = () => {
 
 const c = characterLayer();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const breakfall = [2, 2, 2, 2, 9, 2, 2, 2, 2, 2].flatMap((ticks, pose) => Array<number>(ticks).fill(pose));
+const breakfall = [2, 2, 2, 2, 12, 2, 2, 2, 2, 2].flatMap((ticks, pose) => Array<number>(ticks).fill(pose));
 const grip = [0.32, 0.71, 1, 0.96, 1, 0.945, 0.8, 0.56, 0.3, 0.06];
 
 type Pose = { x: number; y: number; time: number; angle: number };
