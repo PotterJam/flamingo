@@ -1,0 +1,339 @@
+import { animator } from "./animate";
+import { trackInput } from "./input";
+import { interpolate } from "./interpolation";
+import { connect } from "./net";
+import { predict } from "./prediction";
+import { color, draw, factory, piece } from "./draw";
+import type { Card, Frame, Platform, Player, World } from "./protocol";
+
+interface HorseGameHook {
+  el: HTMLElement;
+  stop: () => void;
+}
+
+const names = {
+  beam: "Steel beam",
+  belt: "Conveyor",
+  spring: "Spring",
+  vent: "Updraft",
+  ice: "Ice",
+  pulse: "Pulse gate",
+  spikes: "Spikes",
+  saw: "Buzzsaw",
+  glue: "Glue",
+  remove: "Dismantle",
+  charge: "Charge",
+};
+const jitter = (k: number) => (((Math.sin(k) * 43758.5453) % 1) + 1) % 1;
+
+function claim(box: HTMLElement, f: Frame, me: Player) {
+  box.querySelectorAll<HTMLButtonElement>("button").forEach((part) => {
+    const owner = f.players.findIndex((p) => p.card?.slot === Number(part.dataset.slot));
+    part.disabled = owner >= 0 || !!me.card;
+    if (owner < 0) return;
+    part.dataset.owner = f.players[owner].id === me.id ? "you" : "other";
+    part.style.setProperty("--claim", color(owner));
+    part.querySelector("span")!.textContent = f.players[owner].name;
+  });
+}
+
+function crate(f: Frame, pick: (card: Card) => void) {
+  const cards = [...f.cards, ...f.players.flatMap((p) => (p.card ? [p.card] : []))].sort((a, b) => a.slot - b.slot);
+  const cols = cards.length <= 6 ? 3 : 4;
+  const rows = Math.ceil(cards.length / cols);
+  const box = document.createElement("div");
+  box.dataset.round = String(f.round);
+  cards.forEach((card, i) => {
+    const seed = card.slot * 7.31 + f.round * 13.7;
+    const part = document.createElement("button");
+    part.id = `horse-card-${card.slot}`;
+    part.dataset.kind = card.kind;
+    part.dataset.slot = String(card.slot);
+    part.style.left = `${((i % cols) + 0.5 + (jitter(seed) - 0.5) * 0.35) * (100 / cols)}%`;
+    part.style.top = `${(Math.floor(i / cols) + 0.5 + (jitter(seed + 1) - 0.5) * 0.3) * (100 / rows)}%`;
+    part.style.setProperty("--tilt", `${(jitter(seed + 2) - 0.5) * 26}deg`);
+    const icon = document.createElement("canvas");
+    icon.width = 280;
+    icon.height = 140;
+    const h = card.kind === "charge" ? card.w : 32;
+    const pen = icon.getContext("2d")!;
+    const scale = Math.min(250 / card.w, 120 / h, 3);
+    pen.setTransform(scale, 0, 0, scale, 140 - (card.w * scale) / 2, 70 - (h * scale) / 2);
+    piece(pen, { ...card, x: 0, y: 0, h }, -1);
+    const name = document.createElement("span");
+    name.textContent = names[card.kind];
+    part.append(icon, name);
+    part.onclick = () => pick(card);
+    box.append(part);
+  });
+  return box;
+}
+const verdicts = { easy: "Too easy", wipeout: "Wipeout", solo: "Solo clear", split: "Course cleared" };
+
+function scoreboard(f: Frame) {
+  const sheet = document.createElement("article");
+  const title = document.createElement("h2");
+  const ranking = [...f.players].sort((a, b) => b.score - a.score);
+  const winners = ranking.filter((p) => p.score === ranking[0].score);
+  title.textContent =
+    f.phase === "ended" ? (winners.length === 1 ? `${winners[0].name} wins` : "Final tie") : verdicts[f.verdict!];
+  sheet.append(title);
+  for (const p of ranking) {
+    const row = document.createElement("p");
+    const name = document.createElement("b");
+    name.style.borderColor = color(f.players.indexOf(p));
+    name.textContent = p.name;
+    const detail = document.createElement("small");
+    detail.textContent = [p.status === "gone" ? "left" : (p.cause ?? p.status), p.coin && "coin", p.kills && `${p.kills} trapped`]
+      .filter(Boolean)
+      .join(" · ");
+    const gain = document.createElement("span");
+    gain.textContent = `+${p.gain}`;
+    const score = document.createElement("strong");
+    score.textContent = String(p.score);
+    row.append(name, detail, gain, score);
+    sheet.append(row);
+  }
+  return sheet;
+}
+
+const HorseGame = {
+  mounted(this: HorseGameHook) {
+    const stage = this.el;
+    const canvas = stage.querySelector("canvas")!;
+    const ctx = canvas.getContext("2d")!;
+    const phase = stage.querySelector("#horse-phase")!;
+    const round = stage.querySelector("#horse-round")!;
+    const clock = stage.querySelector("#horse-clock")!;
+    const hint = stage.querySelector("#horse-hint")!;
+    const actions = stage.querySelector("#horse-actions")!;
+    const results = stage.querySelector<HTMLElement>("#horse-results")!;
+    const picker = stage.querySelector<HTMLElement>("#horse-pick")!;
+    const anim = animator();
+    let frameAt = 0;
+    const input = trackInput();
+    let world: World;
+    let bg: HTMLCanvasElement;
+    let frame: Frame | null = null;
+    let prediction: ReturnType<typeof predict> | null = null;
+    let others: ReturnType<typeof interpolate>;
+    let origin = 0,
+      sent = 0,
+      freeze = 0;
+    let vertical = false;
+    let pointer: { x: number; y: number } | null = null;
+    let hud = "";
+    const death = new Audio("/sounds/arena/hit.mp3");
+    const clear = new Audio("/sounds/correct-tone.wav");
+    const events = new AbortController();
+    const { signal } = events;
+
+    function controls(f: Frame, me: Player) {
+      stage.dataset.phase = f.phase;
+      phase.textContent = {
+        pick: "Pick",
+        build: me.card ? "Place" : "Build",
+        ready: "Get ready",
+        run: "Run",
+        score: "Scores",
+        ended: "Final scores",
+      }[f.phase];
+      round.textContent = `Round ${f.round} / ${f.rounds}`;
+      results.hidden = f.phase !== "score" && f.phase !== "ended";
+      picker.hidden = f.phase !== "pick" || me.status === "waiting";
+      if (f.phase === "run" && actions.querySelector("[data-move]") && me.status === "running") return;
+      actions.replaceChildren();
+      canvas.style.cursor = "default";
+      if (!results.hidden) {
+        results.replaceChildren(scoreboard(f));
+        hint.textContent =
+          f.phase === "ended"
+            ? "Match complete"
+            : f.verdict === "easy"
+              ? "Everyone finished. No points."
+              : f.verdict === "wipeout"
+                ? "Nobody finished. No points."
+                : "Finish +2 · Solo +1 · Coin +1 · Each trap kill +1";
+      } else if (me.status === "waiting") {
+        hint.textContent = "Joining next round";
+      } else if (f.phase === "pick") {
+        hint.textContent = me.card ? `Got the ${names[me.card.kind].toLowerCase()} · Waiting for the others` : "Grab one part from the crate";
+        if (picker.firstElementChild?.getAttribute("data-round") !== String(f.round))
+          picker.replaceChildren(crate(f, (card) => net.pick(f.round, card.slot)));
+        claim(picker.firstElementChild as HTMLElement, f, me);
+      } else if (f.phase === "build" && me.card && me.status === "building") {
+        canvas.style.cursor = "crosshair";
+        hint.textContent =
+          me.card.kind === "remove"
+            ? "Select a placed part to dismantle it."
+            : `Place ${names[me.card.kind].toLowerCase()} on the grid`;
+        if (me.card.kind === "beam") {
+          const button = document.createElement("button");
+          button.textContent = "Rotate (R)";
+          button.onclick = rotate;
+          actions.append(button);
+        }
+      } else if (f.phase === "build") {
+        hint.textContent = me.card ? "Placed · Waiting for the other builders" : "No part this round · Waiting for the builders";
+      } else {
+        hint.textContent =
+          me.status === "gone"
+            ? "Disconnected · Back next round"
+            : me.status === "out"
+            ? "Out · Watching the remaining runners"
+            : me.status === "clear"
+              ? "Finished · Waiting for the remaining runners"
+              : "Reach the flag · A / D or arrows to move · Hold Space to jump higher";
+        if (navigator.maxTouchPoints && me.status === "running") {
+          for (const [text, code] of [
+            ["←", "ArrowLeft"],
+            ["→", "ArrowRight"],
+            ["Jump", "Space"],
+          ]) {
+            const button = document.createElement("button");
+            button.dataset.move = code;
+            button.textContent = text;
+            button.onpointerdown = (e) => {
+              button.setPointerCapture(e.pointerId);
+              input.press(code);
+            };
+            button.onlostpointercapture = () => input.release(code);
+            actions.append(button);
+          }
+        } else {
+          const roster = document.createElement("div");
+          roster.id = "horse-roster";
+          f.players.forEach((p, i) => {
+            const entry = document.createElement("span");
+            entry.style.borderColor = color(i);
+            entry.textContent = `${p.name}${p.id === me.id ? " (you)" : ""} · ${p.score}`;
+            roster.append(entry);
+          });
+          actions.append(roster);
+        }
+      }
+    }
+
+    function receive(next: Frame) {
+      const me = next.players.find((p) => p.id === world.you);
+      if (!me) return;
+      const old = frame?.players.find((p) => p.id === world.you);
+      if (next.phase !== frame?.phase) {
+        vertical = false;
+        pointer = null;
+        prediction = null;
+        if (next.phase === "run") {
+          prediction = predict([
+            ...world.bases,
+            ...next.pieces.filter((p) => p.kind !== "pulse" && p.kind !== "spikes"),
+          ]);
+          origin = performance.now();
+          sent = 0;
+        }
+      }
+      if (old?.status === "running" && (me.status === "out" || me.status === "clear")) {
+        const sound = me.status === "out" ? death : clear;
+        sound.volume = (window.__soundVolume ?? 100) / 100;
+        void sound.play().catch(() => {});
+        if (me.status === "out") freeze = performance.now() + 80;
+      }
+      if (me.status === "running") prediction?.reconcile(me);
+      else prediction = null;
+      frame = next;
+      frameAt = performance.now();
+      others.push(next);
+      const key = [next.phase, next.round, me.status, next.cards.length, next.players.length, me.card?.slot].join(":");
+      if (hud !== key) {
+        hud = key;
+        controls(next, me);
+      }
+      const time = next.phase === "ended" ? "" : `${Math.ceil(next.remaining / world.tick_rate)}s`;
+      if (clock.textContent !== time) clock.textContent = time;
+    }
+
+    const net = connect(stage.dataset.room!, stage.dataset.token!, {
+      onJoin: (joined) => {
+        world = joined;
+        bg = factory(joined);
+        frame = null;
+        hud = "";
+        others = interpolate(world);
+        if (joined.final) receive(joined.final);
+      },
+      onFrame: receive,
+    });
+
+    function rotate() {
+      vertical = !vertical;
+    }
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "KeyR" && !e.repeat) rotate();
+      },
+      { signal },
+    );
+    function aim(e: PointerEvent) {
+      const rect = canvas.getBoundingClientRect();
+      pointer = { x: ((e.clientX - rect.left) * 960) / rect.width, y: ((e.clientY - rect.top) * 448) / rect.height };
+    }
+    function preview(): Platform | null {
+      const me = frame?.players.find((p) => p.id === world.you);
+      if (!pointer || !me?.card || me.status !== "building") return null;
+      const { kind, w: size } = me.card;
+      const turn = vertical && kind === "beam";
+      const w = turn ? 32 : size,
+        h = turn || kind === "charge" ? size : 32;
+      return { kind, w, h, x: Math.round((pointer.x - w / 2) / 32) * 32, y: Math.round((pointer.y - h / 2) / 32) * 32 };
+    }
+    canvas.addEventListener("pointermove", aim, { signal });
+    canvas.addEventListener("pointerleave", () => (pointer = null), { signal });
+    canvas.addEventListener(
+      "pointerup",
+      (e) => {
+        aim(e);
+        const p = preview();
+        if (p && frame) net.place(frame.round, p.x, p.y, vertical);
+      },
+      { signal },
+    );
+
+    const render = (now: number) => {
+      raf = requestAnimationFrame(render);
+      if (!frame || now < freeze) return;
+      const players = frame.phase === "run" ? others.snapshot() : frame.players;
+      const elapsed =
+        frame.phase === "run" ? 600 - frame.remaining + Math.min(1, ((now - frameAt) * world.tick_rate) / 1000) : 0;
+      if (prediction) {
+        const tick = ((now - origin) * world.tick_rate) / 1000;
+        const due = Math.floor(tick);
+        sent = Math.max(sent, due - 3);
+        while (sent < due) {
+          sent++;
+          net.send(prediction.apply(input.sample()));
+        }
+        const own = prediction.drawn(tick - sent);
+        const index = players.findIndex((p) => p.id === world.you);
+        if (own && index >= 0) {
+          const drawn = [...players];
+          drawn[index] = { ...players[index], ...own };
+          draw(ctx, bg, frame, drawn, world.you, null, elapsed, anim);
+          return;
+        }
+      } else if (frame.phase !== "ready") input.sample();
+      draw(ctx, bg, frame, players, world.you, preview(), elapsed, anim);
+    };
+    let raf = requestAnimationFrame(render);
+    this.stop = () => {
+      cancelAnimationFrame(raf);
+      events.abort();
+      input.stop();
+      net.stop();
+    };
+  },
+  destroyed(this: HorseGameHook) {
+    this.stop();
+  },
+};
+
+export default HorseGame;

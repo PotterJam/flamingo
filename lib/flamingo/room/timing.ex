@@ -1,4 +1,4 @@
-defmodule Flamingo.GameModes.Arena.Timing do
+defmodule Flamingo.Room.Timing do
   require Logger
 
   def new(now), do: %{since: now, ticks: 0, late: 0, max_lag: 0, max_work: 0}
@@ -17,12 +17,9 @@ defmodule Flamingo.GameModes.Arena.Timing do
     }
 
     if elapsed >= 10_000 or room.game.phase == :ended do
-      game = room.game
-
       Logger.info(fn ->
-        "Arena room=#{room.room_id} map=#{game.level.layout.id} round=#{game.round} " <>
-          "clients=#{map_size(room.channels)} bots=#{map_size(game.bots)} " <>
-          "ticks=#{stats.ticks} elapsed_ms=#{elapsed} late_ticks=#{stats.late} " <>
+        room.game_module.tick_report(room.game, room.room_id, map_size(room.channels)) <>
+          " ticks=#{stats.ticks} elapsed_ms=#{elapsed} late_ticks=#{stats.late} " <>
           "max_lag_ms=#{stats.max_lag} max_work_ms=#{stats.max_work}"
       end)
 

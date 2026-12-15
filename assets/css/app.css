@@ -2,6 +2,7 @@
 @import "tailwindcss" source(none);
 @import "./arena.css";
 @import "./arena-scores.css";
+@import "./horse.css";
 @source "../css";
 @source "../js";
 @source "../../lib/flamingo_web";

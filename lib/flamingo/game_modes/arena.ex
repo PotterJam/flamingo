@@ -263,6 +263,11 @@ defmodule Flamingo.GameModes.Arena do
     }
   end
 
+  def tick_report(state, room_id, clients),
+    do:
+      "Arena room=#{room_id} map=#{state.level.layout.id} round=#{state.round} " <>
+        "clients=#{clients} bots=#{map_size(state.bots)}"
+
   def frame(state) do
     %{
       tick: state.tick,

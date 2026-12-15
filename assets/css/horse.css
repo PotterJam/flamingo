@@ -1,0 +1,267 @@
+body:has(#horse-game) .snowfall {
+  display: none;
+}
+#horse-game {
+  --ink: #19292b;
+  --paper: #fff7e2;
+  --yellow: #ffbf26;
+  --width: min(96vw, max(600px, calc((100dvh - 208px) * 2.14)), 1440px);
+  --top: max(8px, calc((100dvh - var(--width) * 0.46667 - 185px) / 2));
+  background: #eae3ce;
+  color: var(--ink);
+  font:
+    700 clamp(13px, 1.3vw, 18px)/1.15 Arial,
+    sans-serif;
+  user-select: none;
+}
+#horse-stage {
+  width: var(--width);
+  margin: var(--top) auto 0;
+}
+#horse-stage header {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  height: 50px;
+  background: var(--ink);
+  color: var(--paper);
+  text-transform: uppercase;
+}
+#horse-phase {
+  background: var(--yellow);
+  color: var(--ink);
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0 1.5em 0 1em;
+  font-size: 1.4em;
+  font-weight: 1000;
+  letter-spacing: -0.04em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+#horse-clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--yellow);
+  font-size: 1.35em;
+}
+#horse-end {
+  position: absolute;
+  top: var(--top);
+  right: calc((100% - var(--width)) / 2 + 12px);
+  height: 50px;
+  color: var(--paper);
+  font-size: 0.87em;
+  cursor: pointer;
+}
+#horse-end:hover {
+  color: var(--yellow);
+}
+#horse-game-canvas {
+  width: 100%;
+  touch-action: none;
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+#horse-stage footer {
+  text-align: center;
+}
+#horse-roster {
+  display: flex;
+  justify-content: safe center;
+  gap: 1em;
+  overflow-x: auto;
+}
+#horse-roster span {
+  border-left: 9px solid;
+  padding-left: 7px;
+  white-space: nowrap;
+}
+#horse-hint {
+  margin: 13px 0 11px;
+}
+#horse-actions {
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 0 4px;
+}
+#horse-actions button,
+#horse-actions > span {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 86px;
+  width: 144px;
+  height: 77px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px var(--ink);
+  cursor: pointer;
+  font-size: 0.88em;
+  touch-action: none;
+}
+#horse-actions button:hover,
+#horse-actions button:focus-visible,
+#horse-actions button:active {
+  background: var(--yellow);
+}
+#horse-actions > span {
+  cursor: default;
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.6;
+}
+#horse-actions canvas {
+  width: 72px;
+  height: 32px;
+}
+#horse-pick:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #19292b99;
+}
+#horse-pick > div {
+  position: relative;
+  width: 86%;
+  height: 84%;
+  border: 3px solid var(--ink);
+  box-shadow: 8px 8px var(--ink);
+  background:
+    repeating-linear-gradient(-45deg, var(--yellow) 0 18px, var(--ink) 18px 36px) top / 100% 18px no-repeat,
+    repeating-linear-gradient(0deg, #c98d4c 0 46px, #a8703a 46px 50px);
+}
+#horse-pick button {
+  position: absolute;
+  translate: -50% -50%;
+  rotate: var(--tilt);
+  display: grid;
+  justify-items: center;
+  width: 22%;
+  padding: 6px 4px 8px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 0 5px var(--ink);
+  font-size: 1em;
+  cursor: pointer;
+  transition:
+    rotate 120ms ease-out,
+    translate 120ms ease-out,
+    scale 120ms ease-out;
+}
+#horse-pick button canvas {
+  width: 100%;
+  aspect-ratio: 2;
+}
+#horse-pick button:not(:disabled):hover,
+#horse-pick button:not(:disabled):focus-visible {
+  rotate: 0deg;
+  translate: -50% -58%;
+  scale: 1.06;
+  background: var(--yellow);
+  z-index: 1;
+}
+#horse-pick button:disabled {
+  cursor: default;
+}
+#horse-pick button[data-owner] {
+  opacity: 0.45;
+  scale: 0.88;
+  border-color: var(--claim);
+}
+#horse-pick button[data-owner="you"] {
+  opacity: 1;
+  background: var(--yellow);
+}
+@media (prefers-reduced-motion: reduce) {
+  #horse-pick button {
+    transition: none;
+  }
+}
+#horse-results:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  background: #19292b80;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+}
+#horse-results article {
+  background: var(--paper);
+  width: min(530px, 95%);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px var(--ink);
+}
+#horse-results h2 {
+  background: var(--yellow);
+  padding: 0.45em 0.7em;
+  font-weight: 1000;
+  font-size: 1.6em;
+  text-transform: uppercase;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+#horse-results p {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 3em 2em;
+  align-items: center;
+  gap: 5px;
+  padding: 0.85em 1em;
+  border-top: 2px solid var(--ink);
+}
+#horse-results b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-left: 8px solid;
+  padding-left: 8px;
+}
+#horse-results small {
+  text-transform: capitalize;
+}
+#horse-results strong {
+  text-align: right;
+  font-size: 1.3em;
+}
+@media (max-width: 640px) {
+  #horse-stage header {
+    gap: 6px;
+  }
+  #horse-phase {
+    font-size: 1em;
+    padding-left: 6px;
+  }
+  #horse-actions {
+    flex-wrap: wrap;
+  }
+  #horse-actions button,
+  #horse-actions > span {
+    width: 28%;
+    height: 62px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #horse-game {
+    --width: min(96vw, (100dvh - 120px) * 2.14);
+  }
+  #horse-stage header,
+  #horse-end {
+    height: 30px;
+  }
+  #horse-actions button,
+  #horse-actions > span {
+    height: 48px;
+    gap: 0;
+  }
+  #horse-actions canvas {
+    width: 54px;
+    height: 24px;
+  }
+  #horse-hint {
+    margin: 4px 0;
+  }
+}
