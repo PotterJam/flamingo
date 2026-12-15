@@ -6,8 +6,8 @@ defmodule FlamingoWeb.HorseChannel do
 
   def join("horse:" <> room_id, %{"token" => token}, socket) do
     case Rooms.open_channel(room_id, token) do
-      {:ok, %{game_mode: :horse, viewer_id: id, final: final}} ->
-        {:ok, Map.merge(Rules.world(), %{you: id, final: final}),
+      {:ok, %{game_mode: :horse, viewer_id: id, final: final, level: level}} ->
+        {:ok, Map.merge(Rules.world(level), %{you: id, final: final}),
          assign(socket, :room_id, room_id)}
 
       _ ->

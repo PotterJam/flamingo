@@ -2,7 +2,14 @@ import type { Body, Input, Platform } from "./protocol";
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 
-export const step = (p: Body, control: Input | "body", solids: Platform[]) => {
+export const step = (from: Body, control: Input | "body", everything: Platform[]) => {
+  const solids = everything.filter((s) => s.kind !== "ball");
+  const knock = everything.find(
+    (s) => s.kind === "ball" && from.x < s.x + s.w && from.x + 24 > s.x && from.y < s.y + s.h && from.y + 32 > s.y,
+  );
+  const p = knock
+    ? { ...from, vx: knock.dir! * 14, vy: -12, lock: 8, grounded: false, coyote: 0, boosted: true }
+    : from;
   const body = control === "body";
   const input = body ? { x: 0, jump: true, jump_pressed: false } : control;
   const buffer = body ? 0 : input.jump_pressed ? 3 : p.buffer;

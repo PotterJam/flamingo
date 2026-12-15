@@ -2,12 +2,15 @@ body:has(#horse-game) .snowfall {
   display: none;
 }
 #horse-game {
-  --ink: #19292b;
-  --paper: #fff7e2;
-  --yellow: #ffbf26;
+  --ink: #201611;
+  --paper: #ffedc7;
+  --yellow: #ffbf38;
+  --display: Georgia, "Times New Roman", serif;
   --width: min(96vw, max(600px, calc((100dvh - 208px) * 2.14)), 1440px);
   --top: max(8px, calc((100dvh - var(--width) * 0.46667 - 185px) / 2));
-  background: #eae3ce;
+  background:
+    radial-gradient(#8b4d1422 1px, transparent 1.4px) 0 0 / 7px 7px,
+    #f3d9a8;
   color: var(--ink);
   font:
     700 clamp(13px, 1.3vw, 18px)/1.15 Arial,
@@ -25,7 +28,8 @@ body:has(#horse-game) .snowfall {
   height: 50px;
   background: var(--ink);
   color: var(--paper);
-  text-transform: uppercase;
+  font-family: var(--display);
+  box-shadow: 5px 5px 0 #20161155;
 }
 #horse-phase {
   background: var(--yellow);
@@ -35,8 +39,8 @@ body:has(#horse-game) .snowfall {
   place-items: center;
   padding: 0 1.5em 0 1em;
   font-size: 1.4em;
-  font-weight: 1000;
-  letter-spacing: -0.04em;
+  font-weight: 900;
+  font-style: italic;
   clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
 }
 #horse-clock {
@@ -61,6 +65,7 @@ body:has(#horse-game) .snowfall {
   touch-action: none;
   outline: 3px solid var(--ink);
   outline-offset: -3px;
+  box-shadow: 6px 6px 0 #20161155;
 }
 #horse-stage footer {
   text-align: center;
@@ -123,7 +128,7 @@ body:has(#horse-game) .snowfall {
   inset: 0;
   display: grid;
   place-items: center;
-  background: #19292b99;
+  background: #20161199;
 }
 #horse-pick > div {
   position: relative;
@@ -133,7 +138,8 @@ body:has(#horse-game) .snowfall {
   box-shadow: 8px 8px var(--ink);
   background:
     repeating-linear-gradient(-45deg, var(--yellow) 0 18px, var(--ink) 18px 36px) top / 100% 18px no-repeat,
-    repeating-linear-gradient(0deg, #c98d4c 0 46px, #a8703a 46px 50px);
+    radial-gradient(#20161124 1px, transparent 1.4px) 0 0 / 6px 6px,
+    repeating-linear-gradient(0deg, #cf8b45 0 46px, #7d4318 46px 50px);
 }
 #horse-pick button {
   position: absolute;
@@ -145,8 +151,10 @@ body:has(#horse-game) .snowfall {
   padding: 6px 4px 8px;
   background: var(--paper);
   border: 3px solid var(--ink);
-  box-shadow: 0 5px var(--ink);
-  font-size: 1em;
+  outline: 1px solid var(--ink);
+  outline-offset: -7px;
+  box-shadow: 5px 6px 0 var(--ink);
+  font: italic 900 1em var(--display);
   cursor: pointer;
   transition:
     rotate 120ms ease-out,
@@ -193,7 +201,7 @@ body:has(#horse-game) .snowfall {
 #horse-results:not([hidden]) {
   position: absolute;
   inset: 0;
-  background: #19292b80;
+  background: #20161180;
   display: grid;
   place-items: center;
   overflow: auto;
@@ -202,15 +210,15 @@ body:has(#horse-game) .snowfall {
   background: var(--paper);
   width: min(530px, 95%);
   border: 3px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: -8px;
   box-shadow: 6px 6px var(--ink);
 }
 #horse-results h2 {
   background: var(--yellow);
   padding: 0.45em 0.7em;
-  font-weight: 1000;
-  font-size: 1.6em;
-  text-transform: uppercase;
-  letter-spacing: -0.04em;
+  font: italic 900 1.6em var(--display);
+  border-bottom: 3px solid var(--ink);
   overflow-wrap: anywhere;
 }
 #horse-results p {
@@ -233,7 +241,7 @@ body:has(#horse-game) .snowfall {
 }
 #horse-results strong {
   text-align: right;
-  font-size: 1.3em;
+  font: 900 1.3em var(--display);
 }
 @media (max-width: 640px) {
   #horse-stage header {

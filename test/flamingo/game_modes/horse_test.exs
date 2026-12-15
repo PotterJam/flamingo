@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.HorseTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Horse
-  alias Flamingo.GameModes.Horse.{Course, Rules}
+  alias Flamingo.GameModes.Horse.{Course, Level, Rules}
 
   defp draft do
     players = %{a: %{name: "a"}, b: %{name: "b"}}
@@ -40,7 +40,7 @@ defmodule Flamingo.GameModes.HorseTest do
 
   test "the last coyote tick allows a jump and a buffered press launches on landing" do
     press = %{@idle | jump: true, jump_pressed: true}
-    ledge = %{Rules.spawn(0) | x: 180}
+    ledge = %{Rules.spawn(0) | x: 212}
     off = Enum.reduce(1..3, ledge, fn _, p -> Rules.step(p, %{@idle | x: 1}, Course.bases()) end)
     assert Rules.step(off, press, Course.bases()).vy < 0
     late = Rules.step(off, @idle, Course.bases())
@@ -91,13 +91,33 @@ defmodule Flamingo.GameModes.HorseTest do
     assert ^saw = Course.hit(%{p | x: 470}, [saw], 24 + 48)
   end
 
+  test "a plate drops the nearest trapdoor, a tripwire fires its gate late and a lever swings the bridge" do
+    plate = %{id: 1, kind: :plate, x: 256, y: 320, w: 64, h: 32}
+    near = %{id: 2, kind: :trapdoor, x: 352, y: 320, w: 96, h: 32}
+    far = %{id: 3, kind: :pulse, x: 640, y: 320, w: 96, h: 32}
+    on = %{Rules.spawn(0) | x: 270, y: 288, grounded: true}
+    fired = Course.sense([plate, near, far], %{}, on, 100)
+    floor? = fn t -> near in Course.solids(:station, [plate, near, far], t, fired) end
+    assert [true, false, false, true] = Enum.map([99, 100, 144, 145], floor?)
+
+    wire = %{id: 4, kind: :tripwire, x: 600, y: 256, w: 32, h: 64}
+    fired = Course.sense([wire, far], %{}, %{on | x: 610, grounded: false}, 10)
+    in_gate = %{on | x: 660, y: 296}
+    assert [nil, ^far, nil] = Enum.map([21, 22, 52], &Course.hit(in_gate, [far], &1, fired))
+
+    canal = Level.get(:canal)
+    pulled = Level.sense(canal, %{x: 290, y: 290}, 50, %{})
+    assert [320, 240, 160, 160] = Enum.map([50, 62, 74, 200], &Level.bridge(&1, pulled))
+    assert ^pulled = Level.sense(canal, %{x: 290, y: 290}, 60, pulled)
+  end
+
   test "a charge clears every part under its blast and needs a target" do
     near = %{kind: :beam, x: 320, y: 128, w: 192, h: 32, owner: :a}
     wall = %{kind: :beam, x: 416, y: 160, w: 32, h: 192, owner: :a}
     far = %{kind: :spikes, x: 512, y: 288, w: 64, h: 32, owner: :b}
     charge = %{slot: 0, kind: :charge, w: 96}
-    assert {:ok, [^far]} = Course.place([near, wall, far], charge, :b, 384, 96, false)
-    assert :invalid = Course.place([far], charge, :b, 384, 96, false)
+    assert {:ok, [^far]} = Course.place(:station, [near, wall, far], charge, :b, 384, 96, false)
+    assert :invalid = Course.place(:station, [far], charge, :b, 384, 96, false)
   end
 
   test "the sixth result ends the match and stays available on reconnect" do
@@ -155,7 +175,7 @@ defmodule Flamingo.GameModes.HorseTest do
   end
 
   test "a racer who goes silent leaves the race and cannot hand out points" do
-    state = start() |> put_in([:players, :a, :x], 828)
+    state = start() |> update_in([:players, :a], &%{&1 | x: 828, y: 224})
     state = run(state, [%{@idle | x: 1}])
     assert %{phase: :run, players: %{a: %{status: :clear}, b: %{status: :running}}} = state
 
@@ -171,32 +191,40 @@ defmodule Flamingo.GameModes.HorseTest do
   test "the first pick owns a single legal placement and the route survives a solo clear" do
     state = draft()
     beam = Enum.find(state.cards, &(&1.kind == :beam))
-    danger = Enum.find(state.cards, &(&1.kind in [:pulse, :spikes, :saw]))
+    danger = Enum.find(state.cards, &(&1.kind in [:pulse, :spikes, :saw, :flamer, :trapdoor]))
     state = Horse.input(state, :a, {:pick, 1, beam.slot})
     assert ^state = Horse.input(state, :b, {:pick, 1, beam.slot})
     assert ^state = Horse.input(state, :a, {:pick, 1, danger.slot})
-    assert ^state = Horse.input(state, :a, {:place, 1, 384, 320, false})
+    assert ^state = Horse.input(state, :a, {:place, 1, 384, 288, false})
     state = Horse.input(state, :b, {:pick, 1, danger.slot}) |> ticks(1)
     assert %{phase: :build, cards: []} = state
 
-    for x <- [224, 385, 544] do
-      assert ^state = Horse.input(state, :a, {:place, 1, x, 320, false})
+    for x <- [192, 385, 544] do
+      assert ^state = Horse.input(state, :a, {:place, 1, x, 288, false})
     end
 
-    state = Horse.input(state, :a, {:place, 1, 384, 320, false})
-    assert ^state = Horse.input(state, :a, {:place, 1, 256, 320, false})
-    assert ^state = Horse.input(state, :b, {:place, 1, 384, 320, false})
+    state = Horse.input(state, :a, {:place, 1, 384, 288, false})
+    assert ^state = Horse.input(state, :a, {:place, 1, 256, 288, false})
+    assert ^state = Horse.input(state, :b, {:place, 1, 384, 288, false})
     state = Horse.input(state, :b, {:place, 1, 384, 64, false}) |> ticks(61)
     assert state.phase == :run
-    right = %{@idle | x: 1}
-    state = Enum.reduce(1..30, state, &Horse.input(&2, :b, Map.put(right, :seq, &1)))
-    inputs = for i <- 1..66, do: %{right | jump: true, jump_pressed: i in [11, 43]}
-    state = run(state, inputs)
+    right = %{@idle | x: 1, jump: true}
+
+    state =
+      Enum.reduce_while(1..300, state, fn i, state ->
+        state =
+          if i <= 66,
+            do: Horse.input(state, :a, Map.merge(right, %{seq: i, jump_pressed: i in [8, 34]})),
+            else: state
+
+        {status, state} = state |> Horse.input(:b, Map.put(right, :seq, i)) |> Horse.tick()
+        if state.phase == :score or status != :continue, do: {:halt, state}, else: {:cont, state}
+      end)
 
     assert %{
              phase: :score,
              verdict: :solo,
-             players: %{a: %{score: 3}, b: %{cause: :fall, score: 0}}
+             players: %{a: %{score: 4, coin: true}, b: %{cause: :train, score: 0}}
            } = state
 
     pieces = state.pieces
@@ -208,34 +236,32 @@ defmodule Flamingo.GameModes.HorseTest do
       Horse.input(next, :a, {:pick, 2, tool.slot})
       |> Horse.input(:b, {:pick, 2, other.slot})
       |> ticks(1)
-      |> Horse.input(:a, {:place, 2, 416, 64, false})
+      |> Horse.input(:a, {:place, 2, 384, 64, false})
 
     assert [%{kind: :beam}] = next.pieces
   end
 
   test "the last runner can die mid-jump and still land a solo finish without more inputs" do
-    beam = %{kind: :beam, x: 384, y: 320, w: 192, h: 32, owner: :a}
-    spikes = %{kind: :spikes, x: 640, y: 160, w: 64, h: 32, owner: :b}
-    state = %{start() | pieces: [beam, spikes]}
-    right = %{@idle | x: 1}
-    state = Enum.reduce(1..30, state, &Horse.input(&2, :b, Map.put(right, :seq, &1)))
-    inputs = for i <- 1..48, do: %{right | jump: true, jump_pressed: i in [11, 43]}
-    state = run(state, inputs)
+    spikes = %{id: 1, kind: :spikes, x: 736, y: 128, w: 64, h: 32, owner: :b}
+
+    state =
+      %{start() | pieces: [spikes]}
+      |> update_in([:players, :a], &%{&1 | x: 712, y: 140, vx: 12, vy: 0, grounded: false})
+      |> update_in([:players, :b], &%{&1 | status: :out, cause: :fall, y: 448})
+
+    state = run(state, [%{@idle | x: 1}])
 
     assert %{
              phase: :run,
-             players: %{a: %{status: :out, cause: :spikes, x: 624}, b: %{cause: :fall, kills: 1}}
+             players: %{a: %{status: :out, cause: :spikes, x: 724}, b: %{kills: 1}}
            } = state
 
-    steer = %{seq: 49, x: -1, jump: true, jump_pressed: true}
+    steer = %{seq: 2, x: -1, jump: true, jump_pressed: true}
     state = Horse.input(state, :a, steer) |> ticks(1)
-    assert %{x: 636, seq: 48, status: :out} = state.players.a
+    assert %{x: 736, seq: 1, status: :out} = state.players.a
 
-    assert %{
-             phase: :score,
-             verdict: :solo,
-             players: %{a: %{status: :clear, surface: :base, gain: 3}, b: %{kills: 1}}
-           } = until(state, :score)
+    assert %{phase: :score, verdict: :solo, players: %{a: %{status: :clear, gain: 3}}} =
+             until(state, :score)
   end
 
   test "bodies ride belts, bounce off springs and lift in vents without buffered jumps" do
@@ -256,7 +282,7 @@ defmodule Flamingo.GameModes.HorseTest do
              run(start(), List.duplicate(@idle, 600))
 
     state = start()
-    players = Map.new(state.players, fn {id, p} -> {id, %{p | x: 840, coin: true}} end)
+    players = Map.new(state.players, fn {id, p} -> {id, %{p | x: 840, y: 224, coin: true}} end)
     state = %{state | players: players}
     state = Enum.reduce([:a, :b], state, &Horse.input(&2, &1, Map.put(@idle, :seq, 1)))
 
@@ -267,7 +293,7 @@ defmodule Flamingo.GameModes.HorseTest do
     state = start()
 
     state =
-      put_in(state.players.a.x, 828)
+      update_in(state.players.a, &%{&1 | x: 828, y: 224})
       |> put_in([:players, :a, :coin], true)
       |> put_in([:players, :b, :x], 192)
 

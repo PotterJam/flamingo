@@ -3,7 +3,9 @@ defmodule FlamingoWeb.GameModes.Horse do
 
   def id, do: :horse
   def title, do: "Ultimate Flamingo Horse"
-  def description, do: "Build a factory course together. Reach the flag while someone else falls."
+
+  def description,
+    do: "Build a course together across four levels. Reach the flag while someone else falls."
 
   def theme,
     do: %{
@@ -21,7 +23,20 @@ defmodule FlamingoWeb.GameModes.Horse do
   def live_view, do: FlamingoWeb.HorseLive
   def path(room_id, token), do: ~p"/game/#{room_id}/horse?resume_token=#{token}"
 
-  def settings(assigns), do: ~H""
+  def settings(assigns) do
+    ~H"""
+    <div class="mb-4">
+      <.input
+        field={@form[:level]}
+        type="select"
+        label="Level"
+        options={Flamingo.GameModes.Horse.Level.options()}
+        id="horse-level-select"
+      />
+    </div>
+    """
+  end
 
-  def parse_settings(_params), do: {:ok, %{}}
+  def parse_settings(params),
+    do: {:ok, %{level: Flamingo.GameModes.Horse.Level.select(params["level"])}}
 end

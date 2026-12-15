@@ -3,6 +3,7 @@ import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { connect } from "./net";
 import { predict } from "./prediction";
+import { solids } from "./course";
 import { color, draw, factory, piece } from "./draw";
 import type { Card, Frame, Platform, Player, World } from "./protocol";
 
@@ -21,6 +22,14 @@ const names = {
   spikes: "Spikes",
   saw: "Buzzsaw",
   glue: "Glue",
+  lift: "Goods lift",
+  flamer: "Flame jet",
+  trapdoor: "Trapdoor",
+  crumble: "Crumble joist",
+  swing: "Swing arm",
+  plate: "Pressure plate",
+  tripwire: "Tripwire",
+  panic: "Panic button",
   remove: "Dismantle",
   charge: "Charge",
 };
@@ -55,11 +64,12 @@ function crate(f: Frame, pick: (card: Card) => void) {
     const icon = document.createElement("canvas");
     icon.width = 280;
     icon.height = 140;
-    const h = card.kind === "charge" ? card.w : 32;
+    const h = card.kind === "charge" ? card.w : card.kind === "tripwire" ? 64 : 32;
+    const [top, tall] = ({ lift: [-140, 172], swing: [0, 116], saw: [-24, 56] } as Record<string, number[]>)[card.kind] ?? [0, h];
     const pen = icon.getContext("2d")!;
-    const scale = Math.min(250 / card.w, 120 / h, 3);
-    pen.setTransform(scale, 0, 0, scale, 140 - (card.w * scale) / 2, 70 - (h * scale) / 2);
-    piece(pen, { ...card, x: 0, y: 0, h }, -1);
+    const scale = Math.min(250 / card.w, 120 / tall, 3);
+    pen.setTransform(scale, 0, 0, scale, 140 - (card.w * scale) / 2, 70 - ((top + tall / 2) * scale));
+    piece(pen, { ...card, x: 0, y: 0, h }, -1, {}, null);
     const name = document.createElement("span");
     name.textContent = names[card.kind];
     part.append(icon, name);
@@ -224,10 +234,7 @@ const HorseGame = {
         pointer = null;
         prediction = null;
         if (next.phase === "run") {
-          prediction = predict([
-            ...world.bases,
-            ...next.pieces.filter((p) => p.kind !== "pulse" && p.kind !== "spikes" && p.kind !== "saw"),
-          ]);
+          prediction = predict((t, fired) => solids(world, next.pieces, t, fired));
           origin = performance.now();
           sent = 0;
         }
@@ -237,7 +244,7 @@ const HorseGame = {
         sound.volume = (window.__soundVolume ?? 100) / 100;
         void sound.play().catch(() => {});
       }
-      if (me.status === "running") prediction?.reconcile(me);
+      if (me.status === "running") prediction?.reconcile(me, next.fired ?? {});
       else prediction = null;
       frame = next;
       frameAt = performance.now();
@@ -283,7 +290,7 @@ const HorseGame = {
       const { kind, w: size } = me.card;
       const turn = vertical && kind === "beam";
       const w = turn ? 32 : size,
-        h = turn || kind === "charge" ? size : 32;
+        h = turn || kind === "charge" ? size : kind === "tripwire" ? 64 : 32;
       return { kind, w, h, x: Math.round((pointer.x - w / 2) / 32) * 32, y: Math.round((pointer.y - h / 2) / 32) * 32 };
     }
     canvas.addEventListener("pointermove", aim, { signal });
@@ -318,11 +325,11 @@ const HorseGame = {
         if (own && index >= 0) {
           const drawn = [...players];
           drawn[index] = { ...players[index], ...own };
-          draw(ctx, bg, frame, drawn, world.you, null, elapsed, anim);
+          draw(ctx, bg, frame, drawn, world.you, null, elapsed, anim, world);
           return;
         }
       } else if (frame.phase !== "ready") input.sample();
-      draw(ctx, bg, frame, players, world.you, preview(), elapsed, anim);
+      draw(ctx, bg, frame, players, world.you, preview(), elapsed, anim, world);
     };
     let raf = requestAnimationFrame(render);
     this.stop = () => {

@@ -8,16 +8,31 @@ export type Kind =
   | "vent"
   | "ice"
   | "glue"
+  | "lift"
+  | "flamer"
+  | "trapdoor"
+  | "crumble"
+  | "swing"
+  | "plate"
+  | "tripwire"
+  | "panic"
   | "remove"
   | "charge";
 export type Card = { slot: number; kind: Kind; w: number };
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Platform = Rect & { kind: Kind | "base" };
+export type Platform = Rect & { kind: Kind | "base" | "bridge" | "landing" | "ball"; id?: number; owner?: string; dir?: number };
+export type LevelId = "station" | "tower" | "canal" | "demolition";
+export type Fired = Record<string, number>;
 export type World = {
   width: number;
   height: number;
   tick_rate: number;
+  id: LevelId;
   bases: Platform[];
+  finish: Rect;
+  build: Rect;
+  pit: number;
+  levers: Rect[];
   you: string;
   final: Frame | null;
 };
@@ -56,6 +71,7 @@ export type Frame = {
   round: number;
   rounds: number;
   ghost: [number, number][];
+  fired: Fired;
   verdict: "easy" | "wipeout" | "solo" | "split" | null;
 };
 export type Input = { seq: number; x: number; jump: boolean; jump_pressed: boolean };

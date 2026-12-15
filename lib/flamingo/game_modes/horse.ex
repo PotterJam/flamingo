@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Horse do
-  alias Flamingo.GameModes.Horse.{Course, Rules}
+  alias Flamingo.GameModes.Horse.{Course, Level, Rules}
 
   @rounds 6
   @silence 30
@@ -17,7 +17,9 @@ defmodule Flamingo.GameModes.Horse do
       remaining: 0,
       ghost: [],
       coin: nil,
-      verdict: nil
+      verdict: nil,
+      level: :station,
+      fired: %{}
     }
   end
 
@@ -35,7 +37,9 @@ defmodule Flamingo.GameModes.Horse do
     })
   end
 
-  def start(state, _settings, context) do
+  def start(state, settings, context) do
+    state = %{state | level: Map.get(settings, :level, :station)}
+
     state =
       Enum.reduce(context.roster.player_order, state, fn id, state ->
         add_player(state, %{id: id, name: context.roster.players[id].name})
@@ -55,6 +59,7 @@ defmodule Flamingo.GameModes.Horse do
       phase: state.phase,
       viewer_id: viewer,
       host_id: roster.host_id,
+      level: state.level,
       final: if(state.phase == :ended, do: frame(state))
     }
   end
@@ -72,7 +77,7 @@ defmodule Flamingo.GameModes.Horse do
 
   def input(%{phase: :build, round: round} = state, id, {:place, round, x, y, vertical}) do
     with %{card: %{} = card, status: :building} <- state.players[id],
-         {:ok, pieces} <- Course.place(state.pieces, card, id, x, y, vertical) do
+         {:ok, pieces} <- Course.place(state.level, state.pieces, card, id, x, y, vertical) do
       put_in(%{state | pieces: pieces}, [:players, id, :status], :ready)
     else
       _ -> state
@@ -91,7 +96,18 @@ defmodule Flamingo.GameModes.Horse do
 
   def frame(state) do
     state
-    |> Map.take([:phase, :tick, :round, :remaining, :pieces, :cards, :coin, :verdict, :ghost])
+    |> Map.take([
+      :phase,
+      :tick,
+      :round,
+      :remaining,
+      :pieces,
+      :cards,
+      :coin,
+      :verdict,
+      :ghost,
+      :fired
+    ])
     |> Map.merge(%{
       rounds: @rounds,
       players: for(id <- state.player_order, do: Map.drop(state.players[id], [:path, :heard]))
@@ -117,7 +133,7 @@ defmodule Flamingo.GameModes.Horse do
       path: []
     }
 
-    player = Map.merge(player, Rules.spawn(map_size(state.players)))
+    player = Map.merge(player, Rules.spawn(map_size(state.players), state.level))
 
     %{
       state
@@ -128,13 +144,21 @@ defmodule Flamingo.GameModes.Horse do
 
   defp build(state) do
     round = state.round + 1
-    cards = Course.box(map_size(state.players), round, state.verdict == :wipeout, state.pieces)
+
+    cards =
+      Course.box(
+        map_size(state.players),
+        round,
+        state.verdict == :wipeout,
+        state.pieces,
+        state.level
+      )
 
     players =
       state.player_order
       |> Enum.with_index()
       |> Map.new(fn {id, i} ->
-        p = state.players[id] |> Map.merge(Rules.spawn(i))
+        p = state.players[id] |> Map.merge(Rules.spawn(i, state.level))
 
         {id,
          %{
@@ -164,9 +188,11 @@ defmodule Flamingo.GameModes.Horse do
   end
 
   defp position_coin(state) do
+    spot = Level.get(state.level).coin
+
     coin =
-      Enum.find_value([208, 176, 144, 112, 80, 48, 240, 272, 304], fn y ->
-        c = %{x: 468, y: y, w: 24, h: 24}
+      Enum.find_value(spot.ys, fn y ->
+        c = %{x: spot.x, y: y, w: 24, h: 24}
         unless Enum.any?(state.pieces, &Course.overlap?(c, &1)), do: c
       end)
 
@@ -218,11 +244,12 @@ defmodule Flamingo.GameModes.Horse do
 
   defp advance(%{phase: :ready, remaining: 0} = state) do
     players = Map.new(state.players, fn {id, p} -> {id, %{p | heard: state.tick}} end)
-    %{state | phase: :run, remaining: 600, players: players}
+    %{state | phase: :run, remaining: 600, players: players, fired: %{}}
   end
 
   defp advance(%{phase: :run} = state) do
-    solids = Course.solids(state.pieces)
+    level = Level.get(state.level)
+    t = 600 - state.remaining
 
     {state, pending} =
       Enum.reduce(state.inputs, {state, %{}}, fn {id, queue}, {state, pending} ->
@@ -233,18 +260,20 @@ defmodule Flamingo.GameModes.Horse do
             p = state.players[id]
 
             if p.status == :running and input.seq > p.seq,
-              do: move(state, p, input, solids),
+              do: move(state, p, input, t),
               else: state
           end)
 
         {state, if(later == [], do: pending, else: Map.put(pending, id, later))}
       end)
 
+    solids = Course.solids(state.level, state.pieces, t, state.fired)
+
     players =
       Map.new(state.players, fn
-        {id, %{status: :out} = p} when p.y < 448 and p.heard < state.tick ->
+        {id, %{status: :out} = p} when p.y < level.pit and p.heard < state.tick ->
           at = Rules.step(p, :body, solids)
-          status = if at.surface == :base and at.x + 24 > 768, do: :clear, else: :out
+          status = if finished?(at, level), do: :clear, else: :out
           {id, %{at | status: status, path: trail(at, state.tick)}}
 
         {id, %{status: :running} = p} when state.tick - p.heard >= @silence ->
@@ -259,7 +288,7 @@ defmodule Flamingo.GameModes.Horse do
 
     state = %{state | inputs: pending, players: players}
 
-    if state.remaining > 0 and Enum.any?(players, fn {_, p} -> racing?(p, solids) end),
+    if state.remaining > 0 and Enum.any?(players, fn {_, p} -> racing?(p, solids, level) end),
       do: state,
       else: score(state)
   end
@@ -267,9 +296,9 @@ defmodule Flamingo.GameModes.Horse do
   defp advance(%{phase: :score, remaining: 0} = state), do: build(state)
   defp advance(state), do: state
 
-  defp racing?(%{status: :running}, _), do: true
+  defp racing?(%{status: :running}, _, _), do: true
 
-  defp racing?(%{status: :out, y: y} = p, solids) when y < 448 do
+  defp racing?(%{status: :out, y: y} = p, solids, level) when y < level.pit do
     cond do
       p.vx != 0 ->
         true
@@ -280,40 +309,52 @@ defmodule Flamingo.GameModes.Horse do
       p.grounded ->
         false
 
+      p.x < level.finish.x + level.finish.w and p.x + 24 > level.finish.x and
+          p.y < level.finish.y + level.finish.h ->
+        true
+
       true ->
         Enum.any?(solids, fn s ->
-          (s.kind == :belt or (s.kind == :base and s.x > 0)) and
-            p.y + 32 <= s.y and p.x < s.x + s.w and p.x + 24 > s.x
+          s.kind in [:belt, :lift, :bridge] and p.y + 32 <= s.y and p.x < s.x + s.w and
+            p.x + 24 > s.x
         end)
     end
   end
 
-  defp racing?(_, _), do: false
+  defp racing?(_, _, _), do: false
+
+  defp finished?(p, level), do: Course.overlap?(%{x: p.x, y: p.y, w: 24, h: 32}, level.finish)
 
   defp trail(p, tick) do
     if rem(tick, 2) == 0, do: [[p.x + 12, p.y + 16] | p.path], else: p.path
   end
 
-  defp move(state, p, input, solids) do
+  defp move(state, p, input, t) do
+    level = Level.get(state.level)
+    solids = Course.solids(state.level, state.pieces, min(input.seq, t + 30), state.fired)
     at = Rules.step(p, input, solids)
     at = %{at | seq: input.seq, path: trail(at, input.seq), heard: state.tick}
-
-    hit = Course.hit(at, state.pieces, 600 - state.remaining)
+    fired = Level.sense(level, at, t, Course.sense(state.pieces, state.fired, at, t))
+    state = %{state | fired: fired}
+    hurt = %{x: at.x + 4, y: at.y + 4, w: 16, h: 24}
+    hit = Course.hit(at, state.pieces, t, fired) || Level.hazard(level, hurt, t, fired)
     pickup = state.coin != nil and Course.overlap?(%{x: at.x, y: at.y, w: 24, h: 32}, state.coin)
     {state, at} = if pickup, do: {%{state | coin: nil}, %{at | coin: true}}, else: {state, at}
 
     result =
       cond do
         hit -> %{at | status: :out, cause: hit.kind}
-        at.y >= 448 -> %{at | status: :out, cause: :fall}
-        at.surface == :base and at.x >= 840 -> %{at | status: :clear}
+        at.y >= level.pit -> %{at | status: :out, cause: :fall}
+        finished?(at, level) -> %{at | status: :clear}
         true -> at
       end
 
     state = put_in(state.players[p.id], result)
 
-    if hit && hit.owner != p.id && Map.has_key?(state.players, hit.owner),
-      do: update_in(state.players[hit.owner].kills, &(&1 + 1)),
+    owner = hit && Map.get(hit, :owner)
+
+    if owner && owner != p.id && Map.has_key?(state.players, owner),
+      do: update_in(state.players[owner].kills, &(&1 + 1)),
       else: state
   end
 

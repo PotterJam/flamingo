@@ -1,13 +1,17 @@
 defmodule Flamingo.GameModes.Horse.Rules do
-  alias Flamingo.GameModes.Horse.Course
+  alias Flamingo.GameModes.Horse.Level
 
   def tick_rate, do: 30
-  def world, do: %{width: 960, height: 448, tick_rate: tick_rate(), bases: Course.bases()}
 
-  def spawn(i) do
+  def world(level \\ :station),
+    do: Map.merge(%{width: 960, height: 448, tick_rate: tick_rate()}, Level.get(level))
+
+  def spawn(i, level \\ :station) do
+    start = Level.get(level).spawn
+
     %{
-      x: 48 + rem(i, 4) * 36,
-      y: 288,
+      x: start.x + 8 + rem(i, 4) * 36,
+      y: start.y,
       vx: 0,
       vy: 0,
       grounded: true,
@@ -20,6 +24,17 @@ defmodule Flamingo.GameModes.Horse.Rules do
   end
 
   def step(p, control, solids) do
+    {fields, solids} = Enum.split_with(solids, &(&1.kind == :ball))
+
+    p =
+      case Enum.find(fields, &touches?(p, &1)) do
+        nil ->
+          p
+
+        ball ->
+          %{p | vx: ball.dir * 14, vy: -12, lock: 8, grounded: false, coyote: 0, boosted: true}
+      end
+
     body = control == :body
     input = if body, do: %{x: 0, jump: true, jump_pressed: false}, else: control
 
