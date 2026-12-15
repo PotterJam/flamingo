@@ -308,4 +308,23 @@ defmodule Flamingo.GameModes.HorseTest do
 
     assert %{players: %{a: %{x: 840, score: 5, kills: 1}, b: %{cause: :spikes}}} = ticks(state, 1)
   end
+
+  test "twelve players fit on every level and a thirteenth is turned away" do
+    for level <- Level.ids() do
+      solids = Course.bases(level)
+      spawns = for i <- 0..11, do: Rules.spawn(i, level)
+      assert Enum.all?(spawns, &Rules.step(&1, @idle, solids).grounded)
+      assert length(Enum.uniq_by(spawns, & &1.x)) == 12
+    end
+
+    ids = Enum.to_list(1..13)
+    players = Map.new(ids, &{&1, %{name: "p#{&1}"}})
+    context = %{roster: %{players: players, player_order: ids}}
+    assert {:error, {:horse_capacity, 12}} = Horse.start(Horse.new(), %{}, context)
+
+    context = put_in(context.roster.player_order, Enum.take(ids, 12))
+    {:ok, %{state: state}} = Horse.start(Horse.new(), %{}, context)
+    assert length(state.cards) >= 12
+    assert {:error, :horse_full} = Horse.admit_member(state, %{id: 13, name: "p13"}, context)
+  end
 end

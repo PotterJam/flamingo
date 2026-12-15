@@ -737,6 +737,9 @@ defmodule FlamingoWeb.HomeLive do
 
           {:error, :arena_full} ->
             {:noreply, assign(socket, error: "This Arena match is full.")}
+
+          {:error, :horse_full} ->
+            {:noreply, assign(socket, error: "This Horse match is full.")}
         end
     end
   end
@@ -752,6 +755,7 @@ defmodule FlamingoWeb.HomeLive do
     else
       {:name, false} -> {:noreply, assign(socket, error: "Name cannot be empty")}
       {:error, :arena_full} -> {:noreply, assign(socket, error: "This Arena match is full.")}
+      {:error, :horse_full} -> {:noreply, assign(socket, error: "This Horse match is full.")}
       _ -> {:noreply, assign(socket, error: "Couldn't open the saved lobby. Try again.")}
     end
   end

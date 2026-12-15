@@ -29,7 +29,10 @@ const tone = {
   water: "#2f6f80",
   glass: "#fff6d8",
 };
-const paint = ["#fa5c35", "#268cdf", "#bd7cfc", "#16ad88", "#f35c99", "#ffba10"];
+const paint = [
+  "#fa5c35", "#268cdf", "#bd7cfc", "#16ad88", "#f35c99", "#ffba10",
+  "#9ccc2c", "#35c6e0", "#a8263e", "#8a5a2b", "#5b6577", "#2a3e8f",
+];
 export const color = (index: number) => paint[index % paint.length];
 
 const hash = (n: number) => {
@@ -889,7 +892,7 @@ function impact(c: Pen, cause: Player["cause"], t: number) {
   c.restore();
 }
 
-function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator) {
+function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator, named = false) {
   if (p.status === "waiting" || p.status === "gone") return;
   const a = anim.pose(p.id)!;
   if (p.cause) {
@@ -911,6 +914,15 @@ function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator) {
   c.restore();
   const y = p.y + 32 - 48 * a.s;
   if (own) shape(c, ink, p.x + 6, y - 8, p.x + 18, y - 8, p.x + 12, y);
+  else if (named) {
+    c.font = "700 9px sans-serif";
+    c.textAlign = "center";
+    c.lineWidth = 3;
+    c.strokeStyle = paper;
+    c.strokeText(p.name, p.x + 12, y - 2);
+    c.fillStyle = ink;
+    c.fillText(p.name, p.x + 12, y - 2);
+  }
 }
 
 const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
@@ -972,7 +984,7 @@ export function draw(
     if (p.cause) worker(c, p, color(i), false, anim);
   });
   players.forEach((p, i) => {
-    if (!p.cause && p.id !== you) worker(c, p, color(i), false, anim);
+    if (!p.cause && p.id !== you) worker(c, p, color(i), false, anim, f.phase === "run");
   });
   const i = players.findIndex((p) => p.id === you);
   if (i >= 0 && !players[i].cause) worker(c, players[i], color(i), true, anim);

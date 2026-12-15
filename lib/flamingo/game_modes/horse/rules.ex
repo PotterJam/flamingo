@@ -10,7 +10,7 @@ defmodule Flamingo.GameModes.Horse.Rules do
     start = Level.get(level).spawn
 
     %{
-      x: start.x + 8 + rem(i, 4) * 36,
+      x: start.x + 8 + rem(i, 4) * 36 + div(i, 4) * 12,
       y: start.y,
       vx: 0,
       vy: 0,

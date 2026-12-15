@@ -49,7 +49,7 @@ function claim(box: HTMLElement, f: Frame, me: Player) {
 
 function crate(f: Frame, pick: (card: Card) => void) {
   const cards = [...f.cards, ...f.players.flatMap((p) => (p.card ? [p.card] : []))].sort((a, b) => a.slot - b.slot);
-  const cols = cards.length <= 6 ? 3 : 4;
+  const cols = cards.length <= 6 ? 3 : cards.length <= 12 ? 4 : 5;
   const rows = Math.ceil(cards.length / cols);
   const box = document.createElement("div");
   box.dataset.round = String(f.round);
@@ -61,6 +61,7 @@ function crate(f: Frame, pick: (card: Card) => void) {
     part.dataset.slot = String(card.slot);
     part.style.left = `${((i % cols) + 0.5 + (jitter(seed) - 0.5) * 0.35) * (100 / cols)}%`;
     part.style.top = `${(Math.floor(i / cols) + 0.5 + (jitter(seed + 1) - 0.5) * 0.3) * (100 / rows)}%`;
+    part.style.width = `${88 / Math.max(cols, 4)}%`;
     part.style.setProperty("--tilt", `${(jitter(seed + 2) - 0.5) * 26}deg`);
     const icon = document.createElement("canvas");
     icon.width = 280;

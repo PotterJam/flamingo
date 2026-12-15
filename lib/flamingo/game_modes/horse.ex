@@ -3,6 +3,7 @@ defmodule Flamingo.GameModes.Horse do
 
   @rounds 6
   @silence 30
+  @capacity 12
 
   def new do
     %{
@@ -25,6 +26,10 @@ defmodule Flamingo.GameModes.Horse do
 
   def history(_result), do: nil
   def admit_member(%{phase: :lobby} = state, _member, _context), do: ok(state)
+
+  def admit_member(state, _member, _context) when map_size(state.players) >= @capacity,
+    do: {:error, :horse_full}
+
   def admit_member(state, member, _context), do: ok(add_player(state, member))
   def connection_changed(state, _id, _status, _context), do: ok(state)
 
@@ -36,6 +41,9 @@ defmodule Flamingo.GameModes.Horse do
         inputs: Map.delete(state.inputs, id)
     })
   end
+
+  def start(_state, _settings, context) when length(context.roster.player_order) > @capacity,
+    do: {:error, {:horse_capacity, @capacity}}
 
   def start(state, settings, context) do
     state = %{state | level: Map.get(settings, :level, :station)}

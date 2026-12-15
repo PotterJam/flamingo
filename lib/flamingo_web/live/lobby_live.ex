@@ -397,6 +397,9 @@ defmodule FlamingoWeb.LobbyLive do
       {:error, {:arena_capacity, limit}} ->
         {:noreply, put_flash(socket, :error, "This Arena map fits up to #{limit} players.")}
 
+      {:error, {:horse_capacity, limit}} ->
+        {:noreply, put_flash(socket, :error, "Horse fits up to #{limit} players.")}
+
       {:error, reason} ->
         {:noreply, put_flash(socket, :error, "Cannot start game: #{reason}")}
     end

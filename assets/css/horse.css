@@ -82,9 +82,9 @@ body:has(#horse-game) .snowfall {
 }
 #horse-roster {
   display: flex;
-  justify-content: safe center;
-  gap: 1em;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 1em;
 }
 #horse-roster span {
   border-left: 9px solid;
@@ -157,7 +157,6 @@ body:has(#horse-game) .snowfall {
   rotate: var(--tilt);
   display: grid;
   justify-items: center;
-  width: 22%;
   padding: 6px 4px 8px;
   background: var(--paper);
   border: 3px solid var(--ink);
@@ -236,7 +235,7 @@ body:has(#horse-game) .snowfall {
   grid-template-columns: 1fr 1.6fr 3em 2em;
   align-items: center;
   gap: 5px;
-  padding: 0.85em 1em;
+  padding: 0.4em 1em;
   border-top: 2px solid var(--ink);
 }
 #horse-results b {

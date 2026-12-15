@@ -20,7 +20,7 @@ defmodule FlamingoWeb.Endpoint do
     longpoll: [connect_info: [session: @session_options]]
 
   socket "/arena", FlamingoWeb.ArenaSocket, websocket: true, longpoll: false
-  socket "/horse", FlamingoWeb.HorseSocket, websocket: true, longpoll: false
+  socket "/horse", FlamingoWeb.HorseSocket, websocket: [compress: true], longpoll: false
 
   # Serve at "/" the static files from "priv/static" directory.
   #
