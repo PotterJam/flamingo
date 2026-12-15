@@ -131,6 +131,11 @@ const ArenaGame = {
           prediction?.reconcile(server, next.phase);
           const cue = effects.confirm(hits, server.id);
           if (cue) sounds[cue]();
+
+          const listener = camera.listener() ?? server;
+          for (const player of next.players) {
+            if (player.stun === 1) sounds.nearby(destruction.displayed, listener, player, "smack");
+          }
         }
         frame = next;
         others?.push(next);
