@@ -11,8 +11,7 @@ defmodule FlamingoWeb.GameModes do
     Telephone
   }
 
-  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena] ++
-           if(Application.compile_env(:flamingo, :dev_routes), do: [Horse], else: [])
+  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena, Horse]
 
   def all, do: @modes
 
