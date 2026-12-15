@@ -29,6 +29,18 @@ const atlas = {
   conveyorRoller: [96, "heavy"], conveyorRail: [97, "heavy"], vinyl: [98, "heavy"], toneArm: [99, "heavy"],
   grille: [100, "heavy"], cabinet: [101, "heavy"], knob: [102, "scatter"], vinylChip: [103, "scatter"],
   tankGlass: [104, "heavy"], anemone: [105, "heavy"], tang: [106, "heavy"], spill: [107, "heavy"],
+  bale: [108, "heavy"], baleEnd: [109, "heavy"], baleSlab: [110, "heavy"], baleWedge: [111, "heavy"],
+  twine: [112, "scatter"], tuft: [113, "flutter"], wisp: [114, "flutter"], chaff: [115, "scatter"],
+  jumpRail: [116, "heavy"], jumpRailTop: [117, "heavy"], jumpRailEnd: [118, "heavy"], jumpStand: [119, "heavy"],
+  jumpFinial: [120, "heavy"], jumpCup: [121, "scatter"], jumpStub: [122, "scatter"], jumpSplinter: [123, "scatter"],
+  orchardLimb: [124, "heavy"], orchardFork: [125, "heavy"], orchardStump: [126, "heavy"], orchardCrown: [127, "heavy"],
+  apple: [128, "scatter"], goldenApple: [129, "scatter"], twig: [130, "scatter"], snow: [131, "scatter"],
+  launchLever: [132, "heavy"], gauge: [133, "heavy"], rocket: [134, "heavy"], cradle: [135, "heavy"],
+  ropeDrum: [136, "heavy"], winchHook: [137, "heavy"], lantern: [138, "heavy"], lanternGlass: [139, "scatter"],
+  palletSlat: [140, "heavy"], palletBlock: [141, "heavy"], kraftParcel: [142, "heavy"], parcelPresent: [143, "heavy"],
+  crushedParcel: [144, "heavy"], stretchWrap: [145, "flutter"], palletTwine: [146, "flutter"], kraftScrap: [147, "scatter"],
+  snowball: [148, "heavy"], topHat: [149, "heavy"], carrot: [150, "heavy"], snowClump: [151, "scatter"],
+  antler: [152, "heavy"], wicker: [153, "heavy"], fairyLights: [154, "heavy"], willow: [155, "scatter"],
 } as const;
 
 type Fragment = keyof typeof atlas;
@@ -84,6 +96,47 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
     ["star", 4, -12, 32, 0.45], ["bauble", -29, 6, 18, 0.3],
   ],
   gifts: [["wrapping", -14, -9, 32, 0.3], ["bow", 15, -10, 23, 1], ["teddy", 6, 14, 31, 0.5]],
+  bales: [
+    ["bale", 2, -3, 50, 1.45], ["baleEnd", -32, 15, 42, 0.15], ["baleSlab", 33, 17, 38, -0.3],
+    ["baleWedge", -27, -19, 34, 2.9], ["baleSlab", 30, -21, 30, 0.6], ["tuft", -6, 25, 30, 0.8],
+    ["twine", 15, 6, 28, -0.9],
+  ],
+  orchard: [
+    ["orchardStump", 0, 0, 34, 0.4], ["orchardLimb", -24, -14, 58, 0.5], ["orchardLimb", 25, 17, 50, 3.4],
+    ["orchardFork", 21, -24, 44, -0.7], ["orchardCrown", -22, 23, 42, 2.2],
+    ["apple", 9, 31, 9, 0], ["goldenApple", -33, 5, 9, 1],
+  ],
+  beehive: [
+    ["palletSlat", -7, -12, 39, 0.2], ["plank", 9, 7, 35, 1.4], ["palletSlat", -12, 12, 24, -0.5],
+  ],
+  console: [
+    ["launchLever", -18, 14, 92, 0.2], ["gauge", -42, -20, 34, 0.6], ["gauge", 6, -24, 30, -0.9],
+    ["splinter", 30, 26, 22, -0.4],
+  ],
+  fuel: [["casing", -19, 1, 36, 0.4], ["steel", 18, -6, 40, 2.1], ["gauge", 12, 14, 15, 0.8]],
+  boosters: [
+    ["rocket", -40, -18, 110, 0.12], ["rocket", 52, 20, 90, -0.3], ["cradle", -6, 30, 104, 0.05],
+    ["cradle", 96, -24, 64, 1.7], ["splinter", -98, 10, 28, 0.9],
+  ],
+  winch: [
+    ["ropeDrum", -6, -10, 58, 0.25], ["winchHook", 26, 22, 56, -0.6], ["splinter", -38, 16, 26, 0.8],
+  ],
+  beacons: [
+    ["lantern", -54, 2, 26, 0.3], ["lantern", 40, -4, 24, -0.5], ["lantern", 0, 6, 22, 1.2],
+  ],
+  pallet: [
+    ["palletSlat", -18, 17, 46, 0.15], ["palletSlat", 22, -14, 40, 2.9], ["palletBlock", 31, 15, 15, 0.5],
+    ["kraftParcel", -12, -10, 25, -0.35], ["crushedParcel", 16, 6, 23, 0.8], ["parcelPresent", -30, -4, 18, 1.2],
+    ["stretchWrap", 4, -20, 32, 0.4], ["palletTwine", -4, 18, 20, -0.9],
+  ],
+  snowman: [
+    ["snowball", -14, 11, 38, 0.3], ["snowball", 16, 14, 30, 2.2], ["topHat", 9, -13, 30, 0.4],
+    ["carrot", -19, -15, 22, -0.6], ["snowClump", 22, -2, 20, 1.1],
+  ],
+  "wicker-reindeer": [
+    ["antler", 38, -12, 40, 0.3], ["antler", 33, 15, 34, 2.9], ["wicker", -23, 4, 40, 0.5],
+    ["wicker", 9, -9, 32, -0.8], ["fairyLights", -6, 17, 38, 0.1], ["willow", -40, -10, 24, 1.4],
+  ],
   bed: [
     ["quilt", 25, 11, 58, 0.4], ["bedPillow", -39, -20, 42, -0.3], ["bedRail", -23, 24, 51, -0.6],
     ["spring", -6, -8, 26, 1.1], ["bedRail", 31, -27, 44, 2.9],
@@ -114,6 +167,11 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
     ["spill", 14, 10, 50, 0.1], ["spill", -32, 9, 32, 2.7], ["anemone", -24, 0, 30, 0.3],
     ["tankGlass", 26, -2, 44, 0.12], ["tankGlass", 40, 22, 32, 2.95], ["tang", 8, 16, 14, 0.9],
     ["tang", -4, -2, 12, -2.2],
+  ],
+  "show-jump": [
+    ["jumpStand", -82, 1, 33, 0.1], ["jumpStand", 83, -1, 33, 3.1], ["jumpRailTop", -30, -9, 82, 0.12],
+    ["jumpRailEnd", 38, 6, 72, -0.2], ["jumpRail", -12, 11, 70, -0.05], ["jumpStub", 62, -14, 26, 1.1],
+    ["jumpFinial", -60, 16, 10, 0],
   ],
   plant: [
     ["soil", 0, 0, 33, 0.1], ["pottery", -13, 7, 19, 0.4], ["pottery", 12, -9, 14, 3.2],
@@ -161,6 +219,15 @@ const chipsByMaterial = {
   feast: ["china", "sliver", "chip"], conveyor: ["conveyorRail", "bow", "wrapping"],
   toys: ["splinter", "chip", "cog"], wrapper: ["cog", "casing", "bow"], sleigh: ["splinter", "lacquerChip", "chip"],
   aquarium: ["shard", "needle", "fleck"],
+  "show-jump": ["jumpSplinter", "jumpStub", "jumpSplinter", "jumpCup"],
+  bales: ["wisp", "chaff", "tuft", "twine"],
+  orchard: ["snow", "twig", "snow", "apple"],
+  beehive: ["splinter", "chip", "sliver"],
+  console: ["chip", "splinter", "sliver"], boosters: ["wrapping", "splinter", "chip"],
+  fuel: ["steel", "chip", "paint"],
+  winch: ["splinter", "chip", "sliver"], beacons: ["lanternGlass", "splinter", "lanternGlass"],
+  pallet: ["kraftScrap", "splinter", "kraftScrap", "palletTwine"],
+  snowman: ["snowClump"], "wicker-reindeer": ["willow", "splinter", "willow"],
 } as const satisfies Record<Exclude<Piece["material"], "glass" | "concrete">, readonly Fragment[]>;
 
 const shards: Fragment[] = ["pane", "glint", "wedge", "corner", "shard", "needle"];

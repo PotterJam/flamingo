@@ -6,6 +6,7 @@ const moon = { x: -0.6, y: 0.8 };
 const bulbs: Record<string, "cold" | "warm"> = { display: "cold", sconce: "warm", globe: "warm", linear: "warm" };
 const grottoBulbs: typeof bulbs = {
   ...bulbs, hearth: "warm", dresser: "warm", garland: "warm", striplight: "cold", linear: "cold",
+  "post-lantern": "warm",
 };
 
 type Bulb = { radius: number; aspect: number; intensity: number };
@@ -23,6 +24,7 @@ const twilight: Record<string, Bulb> = {
 };
 const grottoLights: Record<string, Bulb> = {
   ...standard,
+  "post-lantern": { radius: 224, aspect: 1, intensity: 0.64 },
   hearth: { radius: 208, aspect: 1, intensity: 0.83 },
   dresser: { radius: 132, aspect: 1, intensity: 0.72 },
   sconce: { radius: 126, aspect: 1, intensity: 0.76 },
@@ -95,7 +97,7 @@ export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
     const spread = window ? 0 : 94 / radius;
     const overhead = sprite === "globe" || sprite === "linear";
     const radial = overhead || (sprite === "sconce" && !fixtures) ||
-      ["hearth", "dresser", "garland", "striplight"].includes(sprite);
+      ["hearth", "dresser", "garland", "striplight", "post-lantern"].includes(sprite);
     const nearby = walls.filter(({ piece: p }) => {
       const dx = (Math.abs(p.c) * p.w + Math.abs(p.s) * p.h) / 2;
       const dy = (Math.abs(p.s) * p.w + Math.abs(p.c) * p.h) / 2;

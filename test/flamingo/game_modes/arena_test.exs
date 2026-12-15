@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Arena
-  alias Arena.{Bots, Grenades, Level, Pickups, Rules}
+  alias Arena.{Bots, Geometry, Grenades, Level, Pickups, Rules}
 
   defp start(settings) do
     players =
@@ -534,6 +534,20 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert map_size(state.bots) == 6
     assert map_size(state.players) == 8
     assert {:error, :arena_full} = Arena.admit_member(state, %{id: :c, name: "c"}, %{})
+  end
+
+  test "grotto starts are at least 1.5 seconds apart with cover within half a second" do
+    %{spawns: starts, pieces: pieces} = Level.layout("santas_grotto")
+    speed = Rules.world("santas_grotto").speed
+    cover = Enum.filter(pieces, &(&1.blocks_view and not Map.has_key?(&1, :inward)))
+
+    for a <- starts do
+      assert Enum.any?(cover, &(Geometry.separation(a, &1) <= speed / 2))
+
+      for b <- starts, a < b do
+        assert Geometry.distance(a, b) >= 1.5 * speed
+      end
+    end
   end
 
   test "bots fill only vacant grotto starts and players spawn out of sight each round" do

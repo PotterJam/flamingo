@@ -13,12 +13,14 @@ import type { Scene } from "./scene";
 import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 import { drawPickup } from "./pickups";
 import { createStrides } from "./stride";
+import { createGroundLights } from "./groundLights";
 
 const YOU = "#f472b6";
 
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
   const { room, cover } = scene;
   const fog = createFogMask();
+  const groundLights = createGroundLights(world.decals);
   const drawHud = createHud(ctx, world, scene);
   const study = document.querySelector("#arena-respawn") && location.hash;
   const models = prepareModels(scene.art, world.level);
@@ -127,6 +129,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     ctx.scale(width / camera.width, height / camera.height);
     ctx.translate(-camera.x, -camera.y);
     room.floor(ctx);
+    groundLights?.(ctx, camera, reduced ? null : time);
     cover.drawShadows(ctx);
     const fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
 

@@ -112,18 +112,23 @@ export function office(world: Level, { load, signal }: Textures) {
     .then(([loaded]) => {
       if (signal.aborted) return;
       const images = Object.fromEntries(loaded);
-      function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
+      function drawDecal(layer: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
         const image = images[sprite];
         if (!image) return;
+
+        const fence = sprite.startsWith("fence");
+        const ctx = fence ? walls : layer;
         ctx.save();
         ctx.translate(...at);
         ctx.rotate(angle * Math.PI / 180);
+        if (fence) ctx.clearRect(-w / 2, -h / 2, w, h);
+
         const width = sprite === "bay-window" ? w + 4 : w;
         ctx.drawImage(image, -width / 2, -h / 2, width, h);
         ctx.restore();
       }
       const windows = decals.filter(({ sprite }) =>
-        ["bay-window", "elevators", "threshold", "shutter"].includes(sprite),
+        ["bay-window", "elevators", "threshold", "shutter", "post-lantern"].includes(sprite),
       );
       const fixturesOnFloor = decals.filter(({ sprite }) =>
         (!grotto && sprite === "sconce") ||
