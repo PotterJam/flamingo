@@ -17,7 +17,8 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const breakfall = [0, 1, 2, 3, 4, 4, 4, 5, 6, 7, 8, 9];
 const grip = [0.32, 0.71, 1, 0.96, 1, 0.945, 0.8, 0.56, 0.3, 0.06];
 
-export const knockedDown = (player: Player) => player.animal === "flamingo" && player.stun > 0;
+const knockedDown = (player: Player) =>
+  player.stun > 0 && ["flamingo", "duck", "penguin", "frog", "bear", "pig", "axolotl"].includes(player.animal);
 
 type Pose = { x: number; y: number; time: number; angle: number };
 type Link = { dx: number; dy: number; dz: number; vx: number; vy: number; vz: number };
