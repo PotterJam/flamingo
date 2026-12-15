@@ -14,7 +14,7 @@ export const characterLayer = () => {
 
 const c = characterLayer();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const breakfall = [0, 1, 2, 3, 4, 4, 4, 5, 6, 7, 8, 9];
+const breakfall = [2, 2, 2, 2, 9, 2, 2, 2, 2, 2].flatMap((ticks, pose) => Array<number>(ticks).fill(pose));
 const grip = [0.32, 0.71, 1, 0.96, 1, 0.945, 0.8, 0.56, 0.3, 0.06];
 
 type Pose = { x: number; y: number; time: number; angle: number };
@@ -264,7 +264,7 @@ export function drawCharacter(
   }
 
   if (drawModel && player.stun) {
-    const remaining = Math.ceil(player.stun * breakfall.length);
+    const remaining = Math.round(player.stun * breakfall.length);
     const pose = reducedMotion.matches ? 4 : breakfall[breakfall.length - remaining];
     drawModel(c, light, 38 + pose, player.id, time);
     const lean = grip[pose];

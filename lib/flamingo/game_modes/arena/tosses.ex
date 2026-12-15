@@ -1,7 +1,7 @@
 defmodule Flamingo.GameModes.Arena.Tosses do
   alias Flamingo.GameModes.Arena.{Geometry, Rules}
 
-  @stun 24
+  @stun 27
 
   def remaining(player), do: player.stun / @stun
 
