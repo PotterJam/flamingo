@@ -52,6 +52,8 @@
     "toys": {"size": [90, 56], "hits": 2},
     "wrapper": {"size": [60, 60], "hits": 2, "blocks_view": true},
     "sleigh": {"size": [144, 64], "hits": 2},
+    "record-player": {"size": [60, 28], "hits": 2},
+    "aquarium": {"size": [84, 30], "hits": 3},
     "snowflake": {"size": [210, 210]},
     "reindeer-runner": {"size": [228, 90]},
     "garland": {"size": [150, 28]},

@@ -1,13 +1,13 @@
 ---
 name: designing-arena-levels
-description: "Guides art direction for Flamingo Arena maps, props and lighting. Use when designing or reviewing levels, furnishing rooms, painting scenery sprites, tuning light and shadows, or making a map feel less repetitive or more believable. Skip HUD, character art and engine-only work."
+description: "Guides art direction for Flamingo Arena maps and lighting. Use when designing or reviewing levels, furnishing rooms, tuning light and shadows, or making a map feel less repetitive or more believable. For individual scenery sprites use painting-arena-props. Skip HUD, character art and engine-only work."
 ---
 
 # Designing Arena levels
 
 Design the place as it was five minutes before the players arrived. What were people doing here? The player should be able to tell from above, at game scale, without a label.
 
-For the shared anime look, primary visual references and how moving cels sit against the painting, see [designing-arena-art](../designing-arena-art/SKILL.md).
+For the shared anime look and moving cels, see [designing-arena-art](../designing-arena-art/SKILL.md). For individual sprites and their damage stages, use [painting-arena-props](../painting-arena-props/SKILL.md).
 
 ## Start with the place
 

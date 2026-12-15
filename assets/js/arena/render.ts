@@ -126,7 +126,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     ctx.save();
     ctx.scale(width / camera.width, height / camera.height);
     ctx.translate(-camera.x, -camera.y);
-    ctx.drawImage(room.floor, 0, 0);
+    room.floor(ctx);
     cover.drawShadows(ctx);
     const fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
 
@@ -159,13 +159,13 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
 
     ctx.save();
     if (target) ctx.filter = "brightness(0)";
-    ctx.drawImage(cover.furniture, 0, 0);
+    cover.furniture(ctx);
     ctx.restore();
 
     seen?.sensed.forEach(drawPlayer);
     if (target) ctx.filter = "brightness(0)";
-    ctx.drawImage(room.walls, 0, 0);
-    ctx.drawImage(cover.partitions, 0, 0);
+    room.walls(ctx);
+    cover.partitions(ctx);
     ctx.restore();
 
     if (!target) {

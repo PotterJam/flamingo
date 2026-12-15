@@ -24,6 +24,8 @@ export function office(world: Level, { load, signal }: Textures) {
     walls = layer(width, height),
     spill = layer(width, height);
   let lights: HTMLCanvasElement | null = null;
+  let fittings: ((ctx: CanvasRenderingContext2D) => void) | undefined;
+  let facade: ((ctx: CanvasRenderingContext2D) => void) | undefined;
   const { lamps, fixtures, paint, at, update } = createLamps(world);
   const lit = layer(width, height);
   let revision = 0;
@@ -46,6 +48,12 @@ export function office(world: Level, { load, signal }: Textures) {
     lit.globalAlpha = grotto ? 0.1 : 0.09;
     lit.fillStyle = "#ff8936";
     lit.fillRect(0, 0, width, height);
+    lit.restore();
+
+    lit.save();
+    lit.globalCompositeOperation = "copy";
+    lit.filter = grotto ? "saturate(125%)" : "saturate(140%)";
+    lit.drawImage(lit.canvas, 0, 0);
     lit.restore();
 
     spill.save();
@@ -114,15 +122,15 @@ export function office(world: Level, { load, signal }: Textures) {
         ctx.drawImage(image, -width / 2, -h / 2, width, h);
         ctx.restore();
       }
-      const facade = decals.filter(({ sprite }) =>
+      const windows = decals.filter(({ sprite }) =>
         ["bay-window", "elevators", "threshold", "shutter"].includes(sprite),
       );
-      const fittings = decals.filter(({ sprite }) =>
+      const fixturesOnFloor = decals.filter(({ sprite }) =>
         (!grotto && sprite === "sconce") ||
         ["hearth", "range", "dresser", "spares", "pantry", "mudroom", "striplight", "garland", "pipes"].includes(sprite),
       );
       for (const decal of decals) {
-        if (!facade.includes(decal) && !fittings.includes(decal)) drawDecal(floor, decal);
+        if (!windows.includes(decal) && !fixturesOnFloor.includes(decal)) drawDecal(floor, decal);
       }
       for (const { material, x, y, c, s, w, h, blocks_view } of pieces) {
         if (material !== "concrete" || blocks_view !== false) continue;
@@ -178,8 +186,13 @@ export function office(world: Level, { load, signal }: Textures) {
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
       }
-      for (const decal of fittings) drawDecal(floor, decal);
-      for (const decal of facade) drawDecal(walls, decal);
+      fittings = ctx => {
+        for (const decal of fixturesOnFloor) drawDecal(ctx, decal);
+      };
+      facade = ctx => {
+        for (const decal of windows) drawDecal(ctx, decal);
+      };
+      fittings(floor);
 
       const glow = layer(width / 2, height / 2);
       glow.scale(0.5, 0.5);
@@ -233,10 +246,17 @@ export function office(world: Level, { load, signal }: Textures) {
     })
     .catch((error) => console.error("Arena office textures unavailable", error));
   return {
-    get floor() {
-      return lights ? lit.canvas : floor.canvas;
+    floor(ctx: CanvasRenderingContext2D) {
+      ctx.drawImage(lights ? lit.canvas : floor.canvas, 0, 0);
+      ctx.save();
+      ctx.globalAlpha = 0.58;
+      fittings?.(ctx);
+      ctx.restore();
     },
-    walls: walls.canvas,
+    walls(ctx: CanvasRenderingContext2D) {
+      ctx.drawImage(walls.canvas, 0, 0);
+      facade?.(ctx);
+    },
     get glow() {
       return lights;
     },

@@ -24,6 +24,11 @@ const atlas = {
   steel: [76, "heavy"], piston: [77, "heavy"], biscuit: [78, "scatter"], saucepan: [79, "heavy"],
   blueprint: [80, "flutter"], spanner: [81, "heavy"], roll: [82, "heavy"], parcel: [83, "heavy"],
   car: [84, "heavy"], tyre: [85, "scatter"], plane: [86, "heavy"], wing: [87, "heavy"],
+  velvet: [88, "heavy"], present: [89, "heavy"], lacquer: [90, "heavy"], lacquerChip: [91, "scatter"],
+  bedPillow: [92, "heavy"], bedRail: [93, "heavy"], down: [94, "flutter"], walnutChip: [95, "scatter"],
+  conveyorRoller: [96, "heavy"], conveyorRail: [97, "heavy"], vinyl: [98, "heavy"], toneArm: [99, "heavy"],
+  grille: [100, "heavy"], cabinet: [101, "heavy"], knob: [102, "scatter"], vinylChip: [103, "scatter"],
+  tankGlass: [104, "heavy"], anemone: [105, "heavy"], tang: [106, "heavy"], spill: [107, "heavy"],
 } as const;
 
 type Fragment = keyof typeof atlas;
@@ -80,16 +85,17 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
   ],
   gifts: [["wrapping", -14, -9, 32, 0.3], ["bow", 15, -10, 23, 1], ["teddy", 6, 14, 31, 0.5]],
   bed: [
-    ["quilt", 25, 11, 58, 0.4], ["pillow", -39, -20, 42, -0.3], ["rail", -23, 24, 51, -0.6],
-    ["spring", -6, -8, 26, 1.1], ["plank", 31, -27, 44, 0.2],
+    ["quilt", 25, 11, 58, 0.4], ["bedPillow", -39, -20, 42, -0.3], ["bedRail", -23, 24, 51, -0.6],
+    ["spring", -6, -8, 26, 1.1], ["bedRail", 31, -27, 44, 2.9],
   ],
   feast: [
     ["plank", -36, 19, 60, -0.25], ["rail", 39, -23, 49, 0.6], ["turkey", -9, -17, 44, 0.3],
     ["cup", 23, 25, 24, -0.7], ["leg", 48, 9, 45, 1.2],
   ],
   conveyor: [
-    ["rollers", -31, -9, 54, 0.2], ["rollers", 22, 16, 46, -0.7], ["casing", 40, -10, 32, 2],
-    ["wrapping", -11, 21, 24, 1.3], ["bow", 6, -12, 23, 0.5],
+    ["conveyorRoller", -31, -9, 40, 0.2], ["conveyorRoller", 12, 16, 36, -0.7],
+    ["conveyorRail", 38, -8, 46, 1.4], ["car", 20, -14, 20, 0.9], ["wrapping", -11, 21, 24, 1.3],
+    ["bow", 6, -12, 23, 0.5],
   ],
   toys: [
     ["plank", 21, 15, 51, -0.3], ["train", 12, -18, 35, 0.35], ["soldier", -29, 1, 45, -1],
@@ -97,8 +103,17 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
   ],
   wrapper: [["casing", -22, 8, 41, 0.2], ["cog", 21, 16, 31, 0.5], ["spool", 6, -24, 42, -0.7]],
   sleigh: [
-    ["runner", -30, 20, 62, 0.3], ["sack", 29, -26, 56, 0.4], ["cushion", -41, -18, 40, 0.7],
-    ["runner", 39, 19, 46, 2.8], ["bow", -5, -6, 25, 1.2],
+    ["runner", -30, 20, 62, 0.3], ["sack", 29, -26, 56, 0.4], ["velvet", -41, -18, 40, 0.7],
+    ["runner", 39, 19, 46, 2.8], ["present", -5, -6, 22, 1.2], ["lacquer", 50, -4, 44, -0.5],
+  ],
+  "record-player": [
+    ["cabinet", -6, 19, 50, 0.12], ["grille", 19, 6, 27, -0.3], ["vinyl", -15, 3, 30, 0.5],
+    ["cabinet", 14, 24, 34, 2.9], ["toneArm", 2, 13, 26, -0.6], ["knob", 29, 18, 8, 0.4],
+  ],
+  aquarium: [
+    ["spill", 14, 10, 50, 0.1], ["spill", -32, 9, 32, 2.7], ["anemone", -24, 0, 30, 0.3],
+    ["tankGlass", 26, -2, 44, 0.12], ["tankGlass", 40, 22, 32, 2.95], ["tang", 8, 16, 14, 0.9],
+    ["tang", -4, -2, 12, -2.2],
   ],
   plant: [
     ["soil", 0, 0, 33, 0.1], ["pottery", -13, 7, 19, 0.4], ["pottery", 12, -9, 14, 3.2],
@@ -138,12 +153,14 @@ const chipsByMaterial = {
   desk: ["keys", "sliver", "chip", "splinter"], wood: ["paint", "plaster", "paint", "sliver"],
   plans: ["splinter", "paper", "sliver"], toolbox: ["steel", "cog"],
   wrapping: ["wrapping", "bow", "chip"], rack: ["steel", "wrapping", "bow"],
+  "record-player": ["splinter", "vinylChip", "sliver", "chip"],
   cars: ["tyre", "casing", "cog"], bears: ["foam", "casing", "cog"], planes: ["wing", "casing", "cog"],
   tack: ["sliver", "bells", "chip"], hay: ["straw", "straw", "carrots"],
   press: ["cog", "steel", "casing"], baking: ["splinter", "chip", "biscuit"],
-  fir: ["bauble", "bough", "splinter"], gifts: ["wrapping", "bow"], bed: ["foam", "sliver", "quilt"],
-  feast: ["china", "sliver", "chip"], conveyor: ["casing", "cog", "wrapping"],
-  toys: ["splinter", "chip", "cog"], wrapper: ["cog", "casing", "bow"], sleigh: ["splinter", "wrapping", "chip"],
+  fir: ["bauble", "bough", "splinter"], gifts: ["wrapping", "bow"], bed: ["down", "walnutChip", "quilt"],
+  feast: ["china", "sliver", "chip"], conveyor: ["conveyorRail", "bow", "wrapping"],
+  toys: ["splinter", "chip", "cog"], wrapper: ["cog", "casing", "bow"], sleigh: ["splinter", "lacquerChip", "chip"],
+  aquarium: ["shard", "needle", "fleck"],
 } as const satisfies Record<Exclude<Piece["material"], "glass" | "concrete">, readonly Fragment[]>;
 
 const shards: Fragment[] = ["pane", "glint", "wedge", "corner", "shard", "needle"];
@@ -198,18 +215,37 @@ const fragments = (p: Piece, id: number, direction: number, level: string) => {
   });
 };
 
-export const createDebris = ({ width, height, pieces, level }: Level, lighting: Lighting, { load }: Textures) => {
-  const floor = layer(width, height);
-  floor.imageSmoothingQuality = "high";
+export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { load }: Textures) => {
+  const scale = 3;
   let sheet: ImageBitmap | undefined;
   load("fragments").then((image) => {
     sheet = image;
   });
-  let bursts: { piece: Piece; born: number; parts: ReturnType<typeof fragments> }[] = [];
 
-  const scatter = (id: number, direction: number, animate: boolean) => {
+  const burst = (id: number, direction: number, animate: boolean) => {
     const piece = pieces[id];
-    bursts.push({ piece, born: animate ? performance.now() : -Infinity, parts: fragments(piece, id, direction, level) });
+    const parts = fragments(piece, id, direction, level);
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const part of parts) {
+      const x = piece.x + part.x * piece.c - part.y * piece.s;
+      const y = piece.y + part.x * piece.s + part.y * piece.c;
+      const radius = part.size * 0.625 + 6;
+      left = Math.min(left, x - radius);
+      top = Math.min(top, y - radius);
+      right = Math.max(right, x + radius);
+      bottom = Math.max(bottom, y + radius);
+    }
+
+    const floor = layer(Math.ceil((right - left) * scale), Math.ceil((bottom - top) * scale));
+    floor.scale(scale, scale);
+    floor.translate(-left, -top);
+    floor.imageSmoothingQuality = "high";
+    return { piece, born: animate ? performance.now() : -Infinity, parts, floor, left, top };
+  };
+
+  const bursts: ReturnType<typeof burst>[] = [];
+  const scatter = (id: number, direction: number, animate: boolean) => {
+    bursts.push(burst(id, direction, animate));
   };
 
   const draw = (ctx: CanvasRenderingContext2D) => {
@@ -217,7 +253,8 @@ export const createDebris = ({ width, height, pieces, level }: Level, lighting: 
     if (!image) return;
     const now = performance.now();
     for (const burst of bursts) {
-      const { piece: p, born } = burst;
+      if (!burst.parts.length) continue;
+      const { piece: p, born, floor } = burst;
       const glass = p.material === "glass";
       burst.parts = burst.parts.filter((part) => {
         const { sprite, size, start, duration } = part;
@@ -238,8 +275,8 @@ export const createDebris = ({ width, height, pieces, level }: Level, lighting: 
           const light = lighting.at(worldX, worldY).level;
           target.globalAlpha = (glass ? 0.64 : 0.73) + light * 0.26;
           target.shadowColor = "#110e29dc";
-          target.shadowOffsetY = size > 12 ? 2 : 1;
-          target.shadowBlur = size > 12 ? 2 : 0;
+          target.shadowOffsetY = (size > 12 ? 2 : 1) * scale;
+          target.shadowBlur = size > 12 ? 2 * scale : 0;
         } else if (glass) {
           target.scale(1, 0.2 + 0.8 * Math.abs(Math.cos(t * Math.PI * 3)));
           if (Math.abs(t - 0.33) < 0.06) target.globalCompositeOperation = "lighter";
@@ -256,13 +293,13 @@ export const createDebris = ({ width, height, pieces, level }: Level, lighting: 
         return t < 1;
       });
     }
-    bursts = bursts.filter((burst) => burst.parts.length);
-    ctx.drawImage(floor.canvas, 0, 0);
+    for (const { floor: { canvas }, left, top } of bursts) {
+      ctx.drawImage(canvas, left, top, canvas.width / scale, canvas.height / scale);
+    }
   };
 
   const clear = () => {
-    bursts = [];
-    floor.clearRect(0, 0, width, height);
+    bursts.length = 0;
   };
   return { scatter, draw, clear };
 };

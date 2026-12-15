@@ -4,7 +4,7 @@ export type Piece = {
   material: "glass" | "wood" | "concrete" | "basin" | "toilet" | "desk" | "workstation" | "chair" | "sofa" | "copier"
     | "coffee-table" | "chess-table" | "lunch-table" | "bookcase" | "drafting-table" | "coffee-station" | "conference-hub"
     | "tack" | "hay" | "press" | "baking" | "plans" | "toolbox" | "wrapping" | "rack" | "cars" | "bears" | "planes"
-    | "fir" | "gifts" | "bed" | "feast" | "conveyor" | "toys" | "wrapper" | "sleigh"
+    | "fir" | "gifts" | "bed" | "feast" | "conveyor" | "toys" | "wrapper" | "sleigh" | "record-player" | "aquarium"
     | "plant" | "espresso" | "studio" | "hotdesk" | "bistro" | "beanbag" | "pouf" | "banquette" | "terrace-seat";
   hits: number | null;
   blocks_view?: boolean;

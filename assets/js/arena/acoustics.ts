@@ -40,6 +40,8 @@ const profiles: Record<Piece["material"], Profile> = {
   feast: crockery,
   toys: { strike: ["chip"], break: ["wood", "rattle"] },
   sleigh: { strike: ["tap"], break: ["wood", "metal"] },
+  "record-player": { strike: ["chip"], break: ["wood", "clack"] },
+  aquarium: { strike: ["knock"], break: ["glass"] },
   chair: { break: ["snap", "rattle"] },
   "terrace-seat": upholstery,
   sofa: upholstery, banquette: upholstery, beanbag: upholstery, pouf: upholstery, bistro: computerDesk,
