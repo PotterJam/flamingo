@@ -60,6 +60,9 @@ export type Trigger = "fired" | "reloading" | "dry" | null;
 
 export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
   const pistol = world.pistol;
+  if (input.toss && gun.weapon === "shotgun") {
+    return { gun: { weapon: "pistol", ammo: pistol.magazine, cooldown: 0, reloading: 0 }, event: null };
+  }
   const cooldown = Math.max(gun.cooldown - 1, 0);
   const done = gun.reloading === 1;
   const ammo = done ? pistol.magazine : gun.ammo;

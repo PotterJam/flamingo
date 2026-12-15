@@ -123,6 +123,16 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       if (target) ctx.filter = "brightness(0)";
       drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, scene.held[player.weapon]());
       if (target) ctx.filter = "none";
+      if (player.stun && !target) {
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, world.radius + 9, -Math.PI / 2, Math.PI * (2 * player.stun - 0.5));
+        ctx.strokeStyle = "#231538";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = "#ffb524";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       motion.time = time;
     };
     ctx.save();

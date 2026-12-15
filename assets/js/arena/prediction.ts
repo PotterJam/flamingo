@@ -15,7 +15,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
     position = move(position!, input, world);
     const pulled = trigger(gun!, input, world);
     input.fire = pulled.event === "fired";
-    input.reload = pulled.event === "reloading";
+    if (input.toss && gun!.weapon === "shotgun") input.throw = false;
     pending.push(input);
     gun = pulled.gun;
     return { input, event: pulled.event };
@@ -27,16 +27,16 @@ export const predict = (world: World, before: (seq: number) => World) => {
       if (input.seq > server.seq) break;
       if (input.fire) lastShot = input.seq;
     }
-    if (!server.cooldown) lastShot = null;
+    if (!server.cooldown || server.weapon !== gun?.weapon || server.stun) lastShot = null;
     pending = pending.filter((input) => input.seq > server.seq);
 
-    const replay = phase === "playing" ? pending : [];
+    const replay = phase === "playing" && !server.stun ? pending : [];
     const corrected = replay.reduce((at, input) => move(at, input, before(input.seq)), {
       x: server.x,
       y: server.y,
     });
     previous =
-      phase === "playing" && previous && position
+      phase === "playing" && !server.stun && previous && position
         ? {
             x: previous.x + corrected.x - position.x,
             y: previous.y + corrected.y - position.y,

@@ -113,7 +113,14 @@ defmodule Flamingo.GameModes.Arena.Bots do
       fire and me.grenades > 0 and range >= 300 and range <= 410 and
         Rules.clear?(me, target, state.level.walls, :movement)
 
-    %{input(state, me, move, aim) | fire: fire and not toss, throw: toss}
+    empty = me.weapon == :shotgun and me.ammo == 0
+
+    %{
+      input(state, me, move, aim)
+      | fire: fire and not toss and not empty,
+        throw: toss,
+        toss: fire and empty and not toss
+    }
   end
 
   defp input(state, me, move, aim),
@@ -123,6 +130,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
       aim: aim,
       fire: false,
       throw: false,
+      toss: false,
       reload: false,
       view_tick: state.tick
     }

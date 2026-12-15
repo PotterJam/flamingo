@@ -43,6 +43,7 @@ export type Player = {
   alive: boolean;
   death: "shot" | "blast" | null;
   grenades: number;
+  stun: number;
   health: number;
 } & Gun;
 export type Gun = { weapon: "pistol" | "shotgun"; ammo: number; cooldown: number; reloading: number };
@@ -58,7 +59,10 @@ export type Shot = {
   x2: number;
   y2: number;
 };
-export type Pickup = { kind: "grenade" | "medkit"; x: number; y: number };
+export type Pickup = { x: number; y: number } & (
+  | { kind: "grenade" | "medkit" }
+  | { kind: "shotgun"; ammo?: number; flight?: number }
+);
 export type Grenade = {
   shooter: string;
   seq: number;
@@ -91,6 +95,7 @@ export type Input = {
   aim: number;
   fire: boolean;
   throw: boolean;
+  toss: boolean;
   reload: boolean;
   view_tick: number;
 };

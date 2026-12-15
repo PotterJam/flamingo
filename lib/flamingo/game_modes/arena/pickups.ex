@@ -1,10 +1,11 @@
 defmodule Flamingo.GameModes.Arena.Pickups do
-  alias Flamingo.GameModes.Arena.Rules
+  alias Flamingo.GameModes.Arena.{Geometry, Rules}
 
   @limit 2
   @cooldown 15..25
   @replacement 3..6
-  @items [:grenade, :medkit]
+  @items [:grenade, :medkit, :shotgun]
+  @drop_reach 16
 
   def fresh(spots) do
     ready = Map.new(spots, &{&1, 0})
@@ -13,8 +14,18 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   end
 
   def step(pool, players, tick, paths \\ %{}) do
-    active = pool.active
-    pool = stock(pool, tick)
+    active =
+      Enum.map(pool.active, fn
+        %{owner: id} = drop ->
+          if players[id] && Geometry.distance(players[id], drop) <= @drop_reach,
+            do: drop,
+            else: Map.delete(drop, :owner)
+
+        item ->
+          item
+      end)
+
+    pool = stock(%{pool | active: active}, tick)
 
     Enum.reduce(pool.active, {pool, players}, fn item, {pool, players} ->
       paths = if item in active, do: paths, else: %{}
@@ -22,6 +33,9 @@ defmodule Flamingo.GameModes.Arena.Pickups do
       case collector(item, players, paths) do
         nil ->
           {pool, players}
+
+        {_, id, player} when is_map_key(item, :ammo) ->
+          {%{pool | active: List.delete(pool.active, item)}, Map.put(players, id, player)}
 
         {_, id, player} ->
           pool = %{
@@ -53,22 +67,33 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   end
 
   defp collector(item, players, paths) do
+    reach = if Map.has_key?(item, :ammo), do: @drop_reach, else: Rules.radius() + 12
+
     candidates =
-      for {id, %{alive: true} = player} <- players,
-          updated = collect(item.kind, player),
+      for {id, %{alive: true, stun: 0} = player} <- players,
+          item[:owner] != id,
+          updated = collect(item, player),
           point <- [player | Map.get(paths, id, [])],
           d = (point.x - item.x) ** 2 + (point.y - item.y) ** 2,
-          d <= (Rules.radius() + 12) ** 2,
-          collect(item.kind, point),
+          d <= reach ** 2,
+          collect(item, point),
           do: {d, id, updated}
 
     Enum.min(candidates, fn -> nil end)
   end
 
-  def collect(:grenade, %{grenades: 0} = player), do: %{player | grenades: 1}
-  def collect(:grenade, _player), do: nil
+  def collect(%{kind: :grenade}, %{grenades: 0} = player), do: %{player | grenades: 1}
+  def collect(%{kind: :grenade}, _player), do: nil
 
-  def collect(:medkit, player) do
+  def collect(%{kind: :shotgun, ammo: 0}, _player), do: nil
+  def collect(%{kind: :shotgun}, %{weapon: :shotgun}), do: nil
+
+  def collect(%{kind: :shotgun} = item, player) do
+    ammo = Map.get(item, :ammo, Rules.shotgun().magazine)
+    %{player | weapon: :shotgun, ammo: ammo, reloading: 0}
+  end
+
+  def collect(%{kind: :medkit}, player) do
     if player.health < Rules.max_health(), do: %{player | health: Rules.max_health()}
   end
 

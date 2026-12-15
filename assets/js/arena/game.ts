@@ -155,12 +155,13 @@ const ArenaGame = {
       const server = me();
       if (!world || !prediction || !others || !at || !server) return;
       const { shotAim, ...sampled } = input.sample(at);
-      if (frame?.phase !== "playing" || !server.alive) return;
+      if (frame?.phase !== "playing" || !server.alive || server.stun) return;
       const { input: next, event } = prediction.apply({
         ...sampled,
         fire: !!shotAim,
         view_tick: others.renderTick(),
       });
+      if (next.toss && server.weapon === "shotgun") sounds.toss();
       if (next.throw && server.grenades && server.seq >= thrown) {
         thrown = next.seq;
         sounds.toss();
@@ -170,11 +171,12 @@ const ArenaGame = {
         next.aim = shotAim(from);
         const targets = others.snapshot(next.view_tick).players
           .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
-        const rays = shoot(from, next.aim, targets, world, server.weapon, next.seq);
+        const weapon = prediction.gun()!.weapon;
+        const rays = shoot(from, next.aim, targets, world, weapon, next.seq);
         const at = performance.now();
-        sounds.shot(0, server.weapon);
+        sounds.shot(0, weapon);
         for (const { aim, hit, to, impacts, expired } of rays) {
-          const flash = aim === next.aim ? server.weapon : null;
+          const flash = aim === next.aim ? weapon : null;
           fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, flash, expired, age: 0, at });
           if (impacts.length) updateCover(destruction.predict(next.seq, impacts, aim));
           if (hit) effects.hit(to, aim);
@@ -298,7 +300,7 @@ const ArenaGame = {
         now / 1000,
         players,
         own.animal,
-        input.aimFrom(own),
+        own.stun ? own.aim : input.aimFrom(own),
         input.mouse,
         offset,
         view,

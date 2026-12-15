@@ -22,6 +22,7 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   let shotAim: ((from: Position) => number) | null = null;
   let reloading = false;
   let throwing = false;
+  let tossing = false;
   let shift = false;
   let wheel = 0;
   let mode: "playing" | "following" | "free" = "playing";
@@ -60,6 +61,7 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     }
 
     if (event.code === "KeyF" && event.type === "keydown" && !event.repeat) throwing = true;
+    if (event.code === "KeyQ" && event.type === "keydown" && !event.repeat) tossing = true;
     if (event.code === "KeyR" && event.type === "keydown") reloading = true;
     if (!(event.code in KEYS)) return;
     event.preventDefault();
@@ -96,6 +98,7 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     wheel = 0;
     shift = false;
     throwing = false;
+    tossing = false;
     shotAim = null;
     reloading = false;
   };
@@ -144,8 +147,9 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   };
 
   const sample = (player: Position) => {
-    const sampled = { ...movement(), aim: aimFrom(player), shotAim, reload: reloading, throw: throwing };
+    const sampled = { ...movement(), aim: aimFrom(player), shotAim, reload: reloading, throw: throwing, toss: tossing };
     throwing = false;
+    tossing = false;
     shotAim = null;
     reloading = false;
     return sampled;

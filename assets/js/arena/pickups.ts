@@ -1,13 +1,8 @@
 import type { Pickup } from "./protocol";
 import type { Scene } from "./scene";
 
-export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: Scene, time: number) => {
-  if (item.kind === "medkit" && !scene.medkit.naturalWidth) return;
-
-  const clock = time + item.x * 0.07;
+const glow = (ctx: CanvasRenderingContext2D, clock: number) => {
   const lift = 3 + 2.4 * Math.sin(clock * Math.PI);
-  ctx.save();
-  ctx.translate(item.x, item.y);
   ctx.fillStyle = "#23153899";
   ctx.beginPath();
   ctx.ellipse(0, 8, 13 - lift / 3, 7 - lift / 4, 0, 0, 2 * Math.PI);
@@ -34,7 +29,34 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: S
   ctx.restore();
 
   ctx.translate(0, -lift);
-  if (item.kind === "medkit") {
+};
+
+export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: Scene, time: number) => {
+  if (item.kind === "medkit" && !scene.medkit.naturalWidth) return;
+
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  const clock = time + item.x * 0.07;
+  if (item.kind !== "shotgun" || (!item.flight && item.ammo !== 0)) glow(ctx, clock);
+
+  if (item.kind === "shotgun") {
+    if (item.flight) {
+      ctx.fillStyle = "#23153888";
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 12, 5, 0, 0, 2 * Math.PI);
+      ctx.fill();
+      if (time) ctx.rotate(item.flight * 0.8);
+    } else if (item.ammo === 0) {
+      ctx.filter = "saturate(0.25) brightness(0.78)";
+      ctx.rotate(0.38);
+    } else {
+      ctx.rotate(-0.24);
+    }
+
+    const sprite = scene.shotgun()?.lit(ctx, scene.room.lighting.at(item.x, item.y));
+    ctx.imageSmoothingQuality = "high";
+    if (sprite) ctx.drawImage(sprite, -20, -11, 40, 22);
+  } else if (item.kind === "medkit") {
     ctx.rotate(-0.16);
     ctx.drawImage(scene.medkit, -14, -9, 28, 18);
   } else {

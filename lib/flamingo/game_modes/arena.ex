@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena do
-  alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Pickups, Rules, Shots, Spawns}
+  alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Pickups, Rules, Shots, Spawns, Tosses}
 
   @load_wait_seconds 15
   @impact_ms 600
@@ -26,6 +26,7 @@ defmodule Flamingo.GameModes.Arena do
       level: Level.fresh(),
       pickups: Pickups.fresh([]),
       history: [],
+      tosses: [],
       grenades: [],
       blasts: [],
       shots: []
@@ -202,22 +203,23 @@ defmodule Flamingo.GameModes.Arena do
     {bot_inputs, bots} = Bots.inputs(state)
     inputs = Map.merge(state.inputs, bot_inputs)
 
-    initial = {%{}, {[], state.grenades}, %{}, %{}}
+    initial = {%{}, {[], state.grenades, state.tosses}, %{}, %{}}
 
-    {players, {fired, grenades}, pending, paths} =
+    {players, {fired, grenades, tosses}, pending, paths} =
       Enum.reduce(state.players, initial, fn {id, player}, {players, actions, pending, paths} ->
         player = Shots.tick(player)
 
-        player =
-          if state.settings[:practice] && player.weapon == :shotgun && player.ammo == 0 &&
-               player.cooldown == 0,
-             do: %{player | ammo: Rules.shotgun().magazine},
-             else: player
-
         batch = Enum.reverse(Map.get(inputs, id, []))
 
+        player =
+          if state.settings[:practice] && player.alive && player.stun == 0 &&
+               Enum.any?(batch, & &1.reload),
+             do: %{player | weapon: :shotgun, ammo: Rules.shotgun().magazine, reloading: 0},
+             else: player
+
         {ready, waiting} =
-          if player.alive and not Map.has_key?(bots, id) and Shots.nearly_ready?(player) do
+          if player.alive and player.stun == 0 and not Map.has_key?(bots, id) and
+               Shots.nearly_ready?(player) do
             Enum.split_while(batch, &(not &1.fire))
           else
             {batch, []}
@@ -237,6 +239,7 @@ defmodule Flamingo.GameModes.Arena do
             _ -> paths
           end
 
+        player = %{player | stun: max(0, player.stun - 1)}
         {Map.put(players, id, player), actions, pending, paths}
       end)
 
@@ -263,6 +266,7 @@ defmodule Flamingo.GameModes.Arena do
       end)
 
     {pickups, players} = Pickups.step(state.pickups, players, tick, paths)
+    {tosses, players, pickups} = Tosses.step(tosses, state.level.walls, players, pickups)
 
     %{
       state
@@ -272,6 +276,7 @@ defmodule Flamingo.GameModes.Arena do
         inputs: pending,
         tick: tick,
         level: Level.damage(state.level, List.flatten(impacts)),
+        tosses: tosses,
         grenades: grenades,
         blasts: blasts,
         shots: shots,
@@ -297,7 +302,7 @@ defmodule Flamingo.GameModes.Arena do
           do: ceil((state.resume_at - state.tick) / Rules.tick_rate())
         ),
       winner: state.winner && state.winner.id,
-      pickups: state.pickups.active,
+      pickups: state.pickups.active ++ state.tosses,
       grenades: state.grenades,
       blasts: state.blasts,
       players:
@@ -312,6 +317,7 @@ defmodule Flamingo.GameModes.Arena do
             alive: p.alive,
             death: p.death,
             health: p.health,
+            stun: Tosses.remaining(p),
             grenades: p.grenades,
             weapon: p.weapon,
             ammo: p.ammo,
@@ -406,6 +412,7 @@ defmodule Flamingo.GameModes.Arena do
         pickups: Pickups.fresh(state.level.layout.pickups),
         level: Level.fresh(state.level.layout.id),
         history: [],
+        tosses: [],
         grenades: [],
         blasts: [],
         shots: []
@@ -451,6 +458,7 @@ defmodule Flamingo.GameModes.Arena do
     |> Map.merge(Shots.loaded())
     |> Map.merge(%{
       seq: seq,
+      stun: 0,
       grenades: 1,
       health: Rules.max_health(),
       alive: true,
@@ -487,15 +495,26 @@ defmodule Flamingo.GameModes.Arena do
     end
   end
 
-  defp apply_input(id, input, {%{alive: true} = before, {fired, grenades}}, walls) do
+  defp apply_input(
+         id,
+         input,
+         {%{alive: true, stun: 0} = before, {fired, grenades, tosses}},
+         walls
+       ) do
     player = %{Rules.move(before, input.move, walls) | aim: input.aim, seq: input.seq}
-    {player, fired} = Shots.trigger(id, player, input, fired)
 
-    if input[:throw] && player.grenades > 0 do
-      grenade = Grenades.launch(id, before, player)
-      {%{player | grenades: player.grenades - 1}, {fired, [grenade | grenades]}}
+    if input[:toss] && player.weapon == :shotgun do
+      gun = Tosses.launch(id, player)
+      {Map.merge(player, Shots.loaded()), {fired, grenades, [gun | tosses]}}
     else
-      {player, {fired, grenades}}
+      {player, fired} = Shots.trigger(id, player, input, fired)
+
+      if input[:throw] && player.grenades > 0 do
+        grenade = Grenades.launch(id, before, player)
+        {%{player | grenades: player.grenades - 1}, {fired, [grenade | grenades], tosses}}
+      else
+        {player, {fired, grenades, tosses}}
+      end
     end
   end
 

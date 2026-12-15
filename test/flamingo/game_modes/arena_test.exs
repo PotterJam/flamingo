@@ -92,8 +92,10 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
-  test "practice targets stay put and the host gets another four shells after cooldown" do
+  test "practice targets stay put and an empty shotgun stays empty until reload" do
     state = start(%{practice: true, bots: 6})
+    {:continue, countdown} = state |> Arena.input(:a, :ready) |> Arena.input(:b, :ready) |> Arena.tick()
+    {:continue, state} = Arena.tick(%{countdown | tick: countdown.resume_at - 1})
     assert %{weapon: :shotgun, ammo: 4} = state.players.b
     targets = Map.take(state.players, Map.keys(state.bots))
     assert map_size(targets) == 6
@@ -107,8 +109,66 @@ defmodule Flamingo.GameModes.ArenaTest do
     {:continue, ready} =
       Enum.reduce(1..21, {:continue, fired}, fn _, {:continue, s} -> Arena.tick(s) end)
 
-    assert ready.players.b.ammo == 4
+    assert ready.players.b.ammo == 0
+    reload = %{input | fire: false, reload: true, seq: 2}
+    {:continue, refilled} = ready |> Arena.input(:b, reload) |> Arena.tick()
+    assert refilled.players.b.ammo == 4
     assert Map.take(ready.players, Map.keys(ready.bots)) == targets
+  end
+
+  test "a tossed shotgun interrupts controls for 24 ticks without damage or disarming" do
+    state = game({10, 3}, {13, 3})
+    state = put_in(state.level.walls, [])
+    {:continue, state} = Arena.tick(%{state | pickups: pickup(:shotgun, Level.centre({10, 3}))})
+    assert %{weapon: :shotgun, ammo: 4} = state.players.a
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+    {:continue, flying} = state |> Arena.input(:a, toss) |> Arena.tick()
+    assert %{weapon: :pistol, grenades: 1} = flying.players.a
+    assert [%{flight: 11, ammo: 4}] = Arena.frame(flying).pickups
+
+    {:continue, hit} =
+      Enum.reduce(1..3, {:continue, flying}, fn _, {:continue, s} -> Arena.tick(s) end)
+
+    assert %{stun: 24, health: 100, weapon: :pistol, x: x} = hit.players.b
+    assert [%{ammo: 4}] = Arena.frame(hit).pickups
+
+    move = %{move: {1, 0}, aim: 0, fire: true, reload: false, throw: true, view_tick: 0}
+
+    recovered =
+      Enum.reduce(1..24, hit, fn seq, s ->
+        {:continue, next} = s |> Arena.input(:b, Map.put(move, :seq, seq)) |> Arena.tick()
+        assert %{x: ^x, weapon: :pistol, ammo: 8, grenades: 1} = next.players.b
+        next
+      end)
+
+    {:continue, free} = recovered |> Arena.input(:b, Map.put(move, :seq, 25)) |> Arena.tick()
+    assert free.players.b.x == x + 8
+    assert %{ammo: 7, grenades: 0} = free.players.b
+  end
+
+  test "cover stops throws and only loaded drops can be recovered with their remaining shells" do
+    for ammo <- [0, 2] do
+      state = game({10, 7}, {14, 7})
+      state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: ammo, cooldown: 21})
+      toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+      state = Arena.input(state, :a, toss)
+
+      {:continue, landed} =
+        Enum.reduce(1..12, {:continue, state}, fn _, {:continue, s} -> Arena.tick(s) end)
+
+      assert [%{ammo: ^ammo, x: x} = drop] = Arena.frame(landed).pickups
+      assert x < 369
+      assert landed.players.b.stun == 0
+      {:continue, next} = Arena.tick(put_in(landed.players.a.x, x - 12))
+
+      if ammo == 0 do
+        assert next.players.a.weapon == :pistol
+        assert Arena.frame(next).pickups == [drop]
+      else
+        assert %{weapon: :shotgun, ammo: 2} = next.players.a
+        assert next.pickups == Pickups.fresh([])
+      end
+    end
   end
 
   test "one shell spreads across nearby players and stops at the range limit" do
