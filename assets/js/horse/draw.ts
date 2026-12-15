@@ -1,5 +1,6 @@
 import type { Animator } from "./animate";
 import type { Frame, Platform, Player, World } from "./protocol";
+import { loadWorkers, sprite } from "./worker";
 
 type Pen = CanvasRenderingContext2D;
 const ink = "#19292b",
@@ -34,6 +35,7 @@ function label(c: Pen, text: string, x: number, y: number, size: number, fill = 
 }
 
 export function factory(world: World) {
+  loadWorkers(paint);
   const bg = document.createElement("canvas");
   bg.width = 1920;
   bg.height = 896;
@@ -216,8 +218,10 @@ export function piece(c: Pen, p: Platform, elapsed: number) {
 
 function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator) {
   if (p.status === "waiting" || p.status === "gone") return;
-  const a = anim.pose(p.id);
+  const a = anim.pose(p.id)!;
   if (p.status === "out") {
+    if (a.death < 0.48) sprite(c, suit, p, a);
+    if (a.death < 0.24) return;
     c.save();
     c.translate(p.x + 12, Math.min(416, p.y) + 16);
     circle(c, 0, 0, 14, ink);
@@ -226,50 +230,14 @@ function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator) {
     c.restore();
     return;
   }
-  const face = a?.face ?? 1;
-  const s = a?.s ?? 1;
-  const stride = a?.stride ?? 0;
-  const running = p.grounded && p.vx !== 0;
-  if (a)
-    a.trail.forEach(([x, y], i) => {
-      c.globalAlpha = 0.28 - i * 0.05;
-      circle(c, x + 12, y + 16, 12 - i, suit);
-    });
+  a.trail.forEach(([x, y], i) => {
+    c.globalAlpha = 0.28 - i * 0.05;
+    circle(c, x + 12, y + 16, 12 - i, suit);
+  });
   c.globalAlpha = 1;
-  c.save();
-  c.translate(p.x + 12, p.y + 32);
-  c.rotate(Math.max(-1, Math.min(1, p.vx / 12)) * (p.grounded ? 0.14 : 0.08));
-  c.scale(face * (2 - s), s);
-  c.translate(0, -16 - (running ? Math.abs(Math.sin(stride)) * 2.5 : 0));
-  for (const d of [-1, 1]) {
-    const step = stride + (d > 0 ? 0 : Math.PI);
-    const [x, lift] = !p.grounded
-      ? p.vy < 0
-        ? [d * 3 - 2, 5]
-        : [d * 7, 0]
-      : running
-        ? [Math.sin(step) * 7, Math.max(0, -Math.cos(step)) * 5]
-        : [d * 5, 0];
-    shape(c, ink, d * 3, 3, x - 2, 16 - lift, x + 3, 16 - lift, d * 7, 3);
-    box(c, x - 3, 12 - lift, 10, 4);
-  }
-  circle(c, -2, -1, 11);
-  circle(c, -2, -1, 8, suit);
-  const flap = !p.grounded ? (p.vy < 0 ? -6 : 4) : running ? Math.sin(stride * 2) * 2 : 0;
-  shape(c, ink, -8, 0, -17, -5 + flap, -11, 5 + flap / 2, -5, 6);
-  circle(c, 4, -11, 10);
-  circle(c, 4, -11, 8, suit);
-  box(c, 1, -6, 6, 9, suit);
-  circle(c, 7, -12, 3, paper);
-  circle(c, 8, -12, 1.6);
-  shape(c, ink, 11, -12, 19, -9, 18, -2, 14, -6, 11, -6);
-  circle(c, 3, -18, 10);
-  circle(c, 3, -18, 8, yellow);
-  box(c, -8, -20, 26, 5);
-  box(c, -6, -19, 22, 2, yellow);
-  box(c, 1, -26, 4, 7, "#f19418");
-  c.restore();
-  if (own) shape(c, ink, p.x + 6, p.y - 22, p.x + 18, p.y - 22, p.x + 12, p.y - 14);
+  sprite(c, suit, p, a);
+  const y = p.y + 32 - 48 * a.s;
+  if (own) shape(c, ink, p.x + 6, y - 8, p.x + 18, y - 8, p.x + 12, y);
 }
 
 export function draw(

@@ -4,7 +4,6 @@ type Mote = { x: number; y: number; vx: number; vy: number; r: number; age: numb
 export type Pose = {
   x: number;
   y: number;
-  vx: number;
   vy: number;
   grounded: boolean;
   status: Player["status"];
@@ -12,6 +11,10 @@ export type Pose = {
   ds: number;
   face: number;
   stride: number;
+  blink: boolean;
+  sliding: boolean;
+  landing: number;
+  death: number;
   trail: [number, number][];
 };
 
@@ -47,39 +50,52 @@ export const animator = () => {
     players.forEach((p, i) => {
       let a = poses.get(p.id);
       const feet = p.y + 32;
-      if (!a || Math.hypot(a.x - p.x, a.y - p.y) > 96) {
-        a = { x: p.x, y: p.y, vx: p.vx, vy: p.vy, grounded: p.grounded, status: p.status, s: 1, ds: 0, face: 1, stride: 0, trail: [] };
+      if (!a || (p.status !== "out" && Math.hypot(a.x - p.x, a.y - p.y) > 96)) {
+        a = {
+          x: p.x, y: p.y, vy: p.vy, grounded: p.grounded, status: p.status,
+          s: 1, ds: 0, face: 1, stride: 0, trail: [], blink: false, sliding: false, landing: 0, death: 1,
+        };
         poses.set(p.id, a);
       }
+      a.death += dt;
+      a.landing -= dt;
+      a.blink = (clock + i) % 3.2 < 0.09;
       if (a.status === "running" && p.status === "out") {
-        burst(p.x + 12, p.y + 16, 18, 260, paint(i), 600, 0.6, 4);
-        burst(p.x + 12, p.y + 16, 10, 340, "#ed3826", 500, 0.45, 3);
+        a.death = 0;
+        const y = Math.min(416, p.y) + 16;
+        burst(p.x + 12, y, 18, 260, paint(i), 600, 0.6, 4);
+        burst(p.x + 12, y, 10, 340, "#ed3826", 500, 0.45, 3);
         if (p.id === you) shake = 0.22;
       }
       if (a.status === "running" && p.status === "clear") burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
       if (p.status === "running") {
         if (!a.grounded && p.grounded) {
           const impact = clamp(a.vy / 24, 0.25, 1);
-          a.s = 1 - 0.38 * impact;
+          a.landing = 0.04 + 0.045 * impact;
+          a.s = 1 - 0.29 * impact;
           a.ds = 0;
           dust(p.x + 12, feet, 4 + Math.round(impact * 4), 60 + impact * 60);
         } else if (p.vy < a.vy - 12 && p.vy < 0) {
-          a.s = p.vy <= -30 ? 1.5 : 1.32;
+          a.s = p.vy <= -30 ? 1.35 : 1.23;
           a.ds = 0;
           if (a.grounded || p.vy <= -30) dust(p.x + 12, feet, 4, 50);
         }
       }
       const moved = p.x - a.x;
-      if (p.vx) a.face = clamp(a.face + Math.sign(p.vx) * dt * 16, -1, 1);
-      if (p.grounded) a.stride += Math.abs(moved) * 0.17;
+      a.sliding = !p.grounded && p.vy === 4 && p.vx !== 0 && moved === 0;
+      if (p.vx) a.face = Math.sign(p.vx) * (a.sliding ? -1 : 1);
+      if (p.grounded) a.stride = p.vx ? a.stride + Math.abs(moved) : 0;
       if (p.status === "running" && (Math.abs(p.vx) >= 10 || Math.abs(p.vy) >= 18)) a.trail.unshift([p.x, p.y]);
       else a.trail.pop();
       a.trail.length = Math.min(a.trail.length, 5);
       const air = p.grounded ? 0 : clamp(Math.abs(p.vy) / 24, 0, 1) * 0.12;
       const breathe = p.grounded && !p.vx ? Math.sin(clock * 4 + i) * 0.025 : 0;
-      a.ds += ((1 + air + breathe - a.s) * 900 - a.ds * 22) * dt;
-      a.s += a.ds * dt;
-      Object.assign(a, { x: p.x, y: p.y, vx: p.vx, vy: p.vy, grounded: p.grounded, status: p.status });
+      for (let remaining = dt; remaining > 0; remaining -= 1 / 120) {
+        const step = Math.min(remaining, 1 / 120);
+        a.ds += ((1 + air + breathe - a.s) * 900 - a.ds * 22) * step;
+        a.s += a.ds * step;
+      }
+      Object.assign(a, { x: p.x, y: p.y, vy: p.vy, grounded: p.grounded, status: p.status });
     });
     for (const m of motes) {
       m.age += dt;
