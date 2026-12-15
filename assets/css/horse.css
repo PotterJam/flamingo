@@ -157,14 +157,12 @@ body:has(#horse-game) .snowfall {
   rotate: var(--tilt);
   display: grid;
   justify-items: center;
-  padding: 6px 4px 8px;
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  outline: 1px solid var(--ink);
-  outline-offset: -7px;
-  box-shadow: 5px 6px 0 var(--ink);
-  font: italic 900 1em var(--display);
+  padding: 0;
+  background: none;
+  border: 0;
   cursor: pointer;
+  filter: drop-shadow(2px 0 var(--paper)) drop-shadow(-2px 0 var(--paper)) drop-shadow(0 2px var(--paper))
+    drop-shadow(0 -2px var(--paper)) drop-shadow(4px 5px var(--ink));
   transition:
     rotate 120ms ease-out,
     translate 120ms ease-out,
@@ -178,21 +176,30 @@ body:has(#horse-game) .snowfall {
 #horse-pick button:not(:disabled):focus-visible {
   rotate: 0deg;
   translate: -50% -58%;
-  scale: 1.06;
-  background: var(--yellow);
+  scale: 1.12;
   z-index: 1;
+  outline: none;
+  filter: drop-shadow(3px 0 var(--yellow)) drop-shadow(-3px 0 var(--yellow)) drop-shadow(0 3px var(--yellow))
+    drop-shadow(0 -3px var(--yellow)) drop-shadow(5px 6px var(--ink));
 }
 #horse-pick button:disabled {
   cursor: default;
 }
-#horse-pick button[data-owner] {
-  opacity: 0.45;
-  scale: 0.88;
-  border-color: var(--claim);
+#horse-pick button span:empty {
+  display: none;
 }
-#horse-pick button[data-owner="you"] {
+#horse-pick button span {
+  margin-top: -6px;
+  padding: 1px 6px;
+  background: var(--paper);
+  border-left: 8px solid var(--claim);
+  font: 700 0.85em sans-serif;
+}
+#horse-pick button[data-owner] canvas {
+  opacity: 0.4;
+}
+#horse-pick button[data-owner="you"] canvas {
   opacity: 1;
-  background: var(--yellow);
 }
 @media (prefers-reduced-motion: reduce) {
   #horse-pick button {

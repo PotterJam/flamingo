@@ -44,6 +44,7 @@ function claim(box: HTMLElement, f: Frame, me: Player) {
     part.dataset.owner = f.players[owner].id === me.id ? "you" : "other";
     part.style.setProperty("--claim", color(owner));
     part.querySelector("span")!.textContent = f.players[owner].name;
+    part.setAttribute("aria-label", `${names[part.dataset.kind as Card["kind"]]} · ${f.players[owner].name}`);
   });
 }
 
@@ -72,9 +73,8 @@ function crate(f: Frame, pick: (card: Card) => void) {
     const scale = Math.min(250 / card.w, 120 / tall, 3);
     pen.setTransform(scale, 0, 0, scale, 140 - (card.w * scale) / 2, 70 - ((top + tall / 2) * scale));
     piece(pen, { ...card, x: 0, y: 0, h }, -1, {}, null);
-    const name = document.createElement("span");
-    name.textContent = names[card.kind];
-    part.append(icon, name);
+    part.setAttribute("aria-label", names[card.kind]);
+    part.append(icon, document.createElement("span"));
     part.onclick = () => pick(card);
     box.append(part);
   });
