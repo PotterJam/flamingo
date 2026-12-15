@@ -213,6 +213,44 @@ defmodule Flamingo.GameModes.HorseTest do
     assert [%{kind: :beam}] = next.pieces
   end
 
+  test "the last runner can die mid-jump and still land a solo finish without more inputs" do
+    beam = %{kind: :beam, x: 384, y: 320, w: 192, h: 32, owner: :a}
+    spikes = %{kind: :spikes, x: 640, y: 160, w: 64, h: 32, owner: :b}
+    state = %{start() | pieces: [beam, spikes]}
+    right = %{@idle | x: 1}
+    state = Enum.reduce(1..30, state, &Horse.input(&2, :b, Map.put(right, :seq, &1)))
+    inputs = for i <- 1..48, do: %{right | jump: true, jump_pressed: i in [11, 43]}
+    state = run(state, inputs)
+
+    assert %{
+             phase: :run,
+             players: %{a: %{status: :out, cause: :spikes, x: 624}, b: %{cause: :fall, kills: 1}}
+           } = state
+
+    steer = %{seq: 49, x: -1, jump: true, jump_pressed: true}
+    state = Horse.input(state, :a, steer) |> ticks(1)
+    assert %{x: 636, seq: 48, status: :out} = state.players.a
+
+    assert %{
+             phase: :score,
+             verdict: :solo,
+             players: %{a: %{status: :clear, surface: :base, gain: 3}, b: %{kills: 1}}
+           } = until(state, :score)
+  end
+
+  test "bodies ride belts, bounce off springs and lift in vents without buffered jumps" do
+    belt = %{kind: :belt, x: 256, y: 320, w: 128, h: 32}
+    body = %{Rules.spawn(0) | x: 380, surface: :belt, buffer: 3}
+    assert %{x: 385, vx: 5, vy: 3} = Rules.step(body, :body, [belt])
+
+    assert %{vy: -32} =
+             Rules.step(%{body | x: 300, surface: nil}, :body, [%{belt | kind: :spring}])
+
+    assert %{vy: -18} = Rules.step(%{body | x: 300, surface: nil}, :body, [%{belt | kind: :vent}])
+    assert %{vx: 12} = Rules.step(%{body | vx: 12, surface: :ice}, :body, [%{belt | kind: :ice}])
+    assert %{vx: 0} = Rules.step(%{body | vx: 12, surface: :glue}, :body, [%{belt | kind: :glue}])
+  end
+
   test "timeouts and unanimous clears award nothing, including bonuses" do
     assert %{phase: :score, verdict: :wipeout, players: %{a: %{cause: :time, score: 0}}} =
              run(start(), List.duplicate(@idle, 600))

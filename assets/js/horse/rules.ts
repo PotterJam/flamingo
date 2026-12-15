@@ -2,8 +2,10 @@ import type { Body, Input, Platform } from "./protocol";
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 
-export const step = (p: Body, input: Input, solids: Platform[]) => {
-  const buffer = input.jump_pressed ? 3 : p.buffer;
+export const step = (p: Body, control: Input | "body", solids: Platform[]) => {
+  const body = control === "body";
+  const input = body ? { x: 0, jump: true, jump_pressed: false } : control;
+  const buffer = body ? 0 : input.jump_pressed ? 3 : p.buffer;
   const side = solids.find((s) => p.y < s.y + s.h && p.y + 32 > s.y && (p.x + 24 === s.x || p.x === s.x + s.w));
   const wall = !side ? 0 : p.x + 24 === side.x ? 1 : -1;
   const kick = buffer > 0 && !p.grounded && !p.coyote && wall !== 0;
@@ -14,7 +16,9 @@ export const step = (p: Body, input: Input, solids: Platform[]) => {
   const boosted = lift || (p.boosted && p.vy < 0 && !jump);
   const accel = p.surface === "ice" ? 1 : p.grounded ? 12 : 5;
   let vx = p.vx;
-  if (kick) vx = -wall * 12;
+  if (body) {
+    if (p.grounded && p.surface !== "ice") vx = p.surface === "glue" ? 0 : vx - clamp(vx, -2, 2);
+  } else if (kick) vx = -wall * 12;
   else if (!p.lock && !(p.surface === "ice" && !input.x)) vx += clamp(input.x * (p.surface === "glue" ? 4 : 12) - vx, -accel, accel);
   let vy = Math.min(24, p.vy + 3);
   if (lift) vy = -18;
@@ -30,7 +34,7 @@ export const step = (p: Body, input: Input, solids: Platform[]) => {
   const at: Body = {
     x,
     y: Math.max(0, p.y + vy),
-    vx,
+    vx: body && x !== p.x + dx ? 0 : vx,
     vy: p.y + vy < 0 ? 0 : vy,
     grounded: false,
     surface: null,
@@ -40,7 +44,7 @@ export const step = (p: Body, input: Input, solids: Platform[]) => {
     coyote: jump ? 0 : p.grounded ? 3 : Math.max(0, p.coyote - 1),
   };
   const s = solids.find((s) => touches(s, x, at.y));
-  if (!s) return at;
+  if (!s) return body && p.surface === "belt" ? { ...at, vx: x - p.x } : at;
   if (vy < 0) {
     const edge = x < s.x ? s.x - 24 : s.x + s.w;
     if (Math.abs(edge - x) <= 4 && edge >= 0 && edge <= 936 && !solids.some((b) => touches(b, edge, at.y)))

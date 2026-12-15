@@ -37,6 +37,7 @@ const frames = {
   slide: pose([-6, -9, -12, -7, 90], [5, -7, 2, 0, -12], 0, 6, 67),
   kick: pose([-10, -10, -18, -7, 58], [9, -12, 6, -5, 25], 0, 24, 18),
   hit: pose([-10, -9, -13, -4, 32], [10, -9, 13, -4, -32], 0, -15, 68, "cross"),
+  limp: pose([-4, -7, -7, 1, -12], [9, -9, 8, -1, 22], 0, -28, -40, "cross"),
   hat: '<use href="#hat" transform="translate(-3 36)"/>',
 };
 
@@ -62,7 +63,7 @@ export function loadWorkers(colors: string[]) {
         </g>
         <g id="open" stroke="none"><circle fill="#fff7e2" cx="7" cy="-26" r="4"/><circle fill="#19292b" cx="8" cy="-26" r="2"/></g>
         <path id="shut" d="M5 -25H9"/>
-        <path id="cross" d="M4 -28L9 -23M9 -28L4 -23"/>
+        <g id="cross"><circle fill="#fff7e2" stroke="none" cx="6.5" cy="-25.5" r="5"/><path d="M4 -28L9 -23M9 -28L4 -23"/></g>
         <g id="hat" fill="#ffbf26">
           <path d="M-7 -34A10 9 0 0 1 13 -34L17 -33V-30H-9V-34Z"/>
           <path fill="#f18a16" stroke-width="1.5" d="M0 -36V-43H5V-36"/>
@@ -83,7 +84,7 @@ export function loadWorkers(colors: string[]) {
 const run = ["contact", "load", "pass", "push", "flight"] as const;
 
 function frame(p: Player, a: Pose) {
-  if (p.status === "out") return "hit";
+  if (p.cause) return a.death < 0.08 ? "hit" : "limp";
   if (p.grounded) {
     if (a.landing > 0) return "land";
     if (p.vx) return run[Math.floor(a.stride / 9) % run.length];
@@ -100,19 +101,25 @@ export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: 
   const stamp = (cell: keyof typeof frames) =>
     c.drawImage(sheet, cells.indexOf(cell) * size, 0, size, size, -32, -51, 64, 64);
   c.save();
-  c.translate(p.x + 12, (p.status === "out" ? Math.min(416, p.y) : p.y) + 32);
   c.scale(a.face, 1);
-  if (p.status === "out") {
-    const t = a.death;
-    c.translate(0, -16);
-    c.save();
-    c.translate(-32 * t, -24 - 260 * t + 680 * t * t);
-    c.rotate(-10 * t);
-    stamp("hat");
-    c.restore();
-    const shrink = Math.max(0, 1.3 - 5 * t);
-    c.rotate(9 * t);
-    c.scale(shrink, shrink);
+  if (p.cause) {
+    const t = Math.max(0, a.death);
+    if (t < 0.34) {
+      c.save();
+      c.translate(-110 * t, -24 - 390 * t + 1240 * t * t);
+      c.rotate(-17 * t);
+      const hat = Math.min(1, (0.34 - t) * 12);
+      c.scale(hat, hat);
+      stamp("hat");
+      c.restore();
+    }
+    const travel = Math.min(1, t * 18);
+    const roll = Math.min(1, t * 6);
+    c.translate((p.x - a.hitX) * a.face * travel, (Math.min(413, p.y) - a.hitY) * travel + roll * 4);
+    if (p.grounded) c.scale(2 - a.s, a.s);
+    c.rotate(-Math.PI * 0.5 * roll - a.tumble);
+    const scale = 1.2 - 0.3 * roll;
+    c.scale(scale, scale);
     c.translate(0, 16);
   } else {
     c.scale(2 - a.s, a.s);

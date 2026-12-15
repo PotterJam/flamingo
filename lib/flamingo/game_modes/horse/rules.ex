@@ -19,8 +19,17 @@ defmodule Flamingo.GameModes.Horse.Rules do
     }
   end
 
-  def step(p, input, solids) do
-    buffer = if input.jump_pressed, do: 3, else: p.buffer
+  def step(p, control, solids) do
+    body = control == :body
+    input = if body, do: %{x: 0, jump: true, jump_pressed: false}, else: control
+
+    buffer =
+      cond do
+        body -> 0
+        input.jump_pressed -> 3
+        true -> p.buffer
+      end
+
     wall = wall(p, solids)
     kick = buffer > 0 and not p.grounded and p.coyote == 0 and wall != 0
     jump = buffer > 0 and (p.grounded or p.coyote > 0 or kick)
@@ -29,6 +38,15 @@ defmodule Flamingo.GameModes.Horse.Rules do
 
     vx =
       cond do
+        body and p.grounded and p.surface == :glue ->
+          0
+
+        body and p.grounded and p.surface != :ice ->
+          p.vx - clamp(p.vx, -2, 2)
+
+        body ->
+          p.vx
+
         kick ->
           -wall * 12
 
@@ -73,7 +91,7 @@ defmodule Flamingo.GameModes.Horse.Rules do
       p
       | x: x,
         y: max(0, p.y + vy),
-        vx: vx,
+        vx: if(body and x != p.x + dx, do: 0, else: vx),
         vy: if(p.y + vy < 0, do: 0, else: vy),
         grounded: false,
         surface: nil,
@@ -90,7 +108,7 @@ defmodule Flamingo.GameModes.Horse.Rules do
 
     case Enum.find(solids, &touches?(at, &1)) do
       nil ->
-        at
+        if body and p.surface == :belt, do: %{at | vx: x - p.x}, else: at
 
       s when vy < 0 ->
         edge = if x < s.x, do: s.x - 24, else: s.x + s.w

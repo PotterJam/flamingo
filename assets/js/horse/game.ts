@@ -84,7 +84,8 @@ function scoreboard(f: Frame) {
     name.style.borderColor = color(f.players.indexOf(p));
     name.textContent = p.name;
     const detail = document.createElement("small");
-    detail.textContent = [p.status === "gone" ? "left" : (p.cause ?? p.status), p.coin && "coin", p.kills && `${p.kills} trapped`]
+    const result = p.status === "clear" && p.cause ? "Posthumous finish" : p.status === "gone" ? "left" : (p.cause ?? p.status);
+    detail.textContent = [result, p.coin && "coin", p.kills && `${p.kills} trapped`]
       .filter(Boolean)
       .join(" · ");
     const gain = document.createElement("span");
@@ -118,8 +119,8 @@ const HorseGame = {
     let prediction: ReturnType<typeof predict> | null = null;
     let others: ReturnType<typeof interpolate>;
     let origin = 0,
-      sent = 0,
-      freeze = 0;
+      sent = 0;
+    let elapsed = 0;
     let vertical = false;
     let pointer: { x: number; y: number } | null = null;
     let hud = "";
@@ -180,7 +181,7 @@ const HorseGame = {
           me.status === "gone"
             ? "Disconnected · Back next round"
             : me.status === "out"
-            ? "Out · Watching the remaining runners"
+            ? "Out · Watching the course"
             : me.status === "clear"
               ? "Finished · Waiting for the remaining runners"
               : "Reach the flag · A / D or arrows to move · Hold Space to jump higher";
@@ -225,17 +226,16 @@ const HorseGame = {
         if (next.phase === "run") {
           prediction = predict([
             ...world.bases,
-            ...next.pieces.filter((p) => p.kind !== "pulse" && p.kind !== "spikes"),
+            ...next.pieces.filter((p) => p.kind !== "pulse" && p.kind !== "spikes" && p.kind !== "saw"),
           ]);
           origin = performance.now();
           sent = 0;
         }
       }
-      if (old?.status === "running" && (me.status === "out" || me.status === "clear")) {
+      if (old && old.status !== me.status && (me.status === "out" || me.status === "clear")) {
         const sound = me.status === "out" ? death : clear;
         sound.volume = (window.__soundVolume ?? 100) / 100;
         void sound.play().catch(() => {});
-        if (me.status === "out") freeze = performance.now() + 80;
       }
       if (me.status === "running") prediction?.reconcile(me);
       else prediction = null;
@@ -300,10 +300,11 @@ const HorseGame = {
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
-      if (!frame || now < freeze) return;
+      if (!frame) return;
       const players = frame.phase === "run" ? others.snapshot() : frame.players;
-      const elapsed =
-        frame.phase === "run" ? 600 - frame.remaining + Math.min(1, ((now - frameAt) * world.tick_rate) / 1000) : 0;
+      if (frame.phase === "run") {
+        elapsed = 600 - frame.remaining + Math.min(1, ((now - frameAt) * world.tick_rate) / 1000);
+      } else if (frame.phase !== "score" && frame.phase !== "ended") elapsed = 0;
       if (prediction) {
         const tick = ((now - origin) * world.tick_rate) / 1000;
         const due = Math.floor(tick);

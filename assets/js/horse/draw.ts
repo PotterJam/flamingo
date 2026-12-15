@@ -216,17 +216,35 @@ export function piece(c: Pen, p: Platform, elapsed: number) {
   c.restore();
 }
 
+function impact(c: Pen, cause: Player["cause"], suit: string, t: number) {
+  if (t < 0.24 && cause !== "time") {
+    const progress = Math.max(0, t) / 0.24;
+    const spread = 1 - (1 - progress) ** 3;
+    const upward = cause === "fall" || cause === "spikes";
+    const count = upward ? 9 : 12;
+    for (let i = 0; i < count; i++) {
+      c.save();
+      const angle = upward ? Math.PI * (1.1 + i * 0.1) : (i * Math.PI * 2) / count;
+      c.rotate(angle + (cause === "saw" ? spread * 0.85 : 0));
+      c.translate(12 + spread * (i % 2 ? 38 : 54), 0);
+      c.scale(1 - progress, 1 - progress);
+      const fill = i % 2 ? suit : cause === "pulse" ? red : yellow;
+      const tip = i % 2 ? 20 : 32;
+      shape(c, ink, -5, 0, 6, -7, tip, 0, 6, 7);
+      shape(c, fill, -1, 0, 6, -4, tip - 8, 0, 6, 4);
+      c.restore();
+    }
+  }
+}
+
 function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator) {
   if (p.status === "waiting" || p.status === "gone") return;
   const a = anim.pose(p.id)!;
-  if (p.status === "out") {
-    if (a.death < 0.48) sprite(c, suit, p, a);
-    if (a.death < 0.24) return;
+  if (p.cause) {
     c.save();
-    c.translate(p.x + 12, Math.min(416, p.y) + 16);
-    circle(c, 0, 0, 14, ink);
-    circle(c, 0, 0, 12, red);
-    label(c, "×", 0, 7, 22, paper);
+    c.translate(a.hitX + 12, a.hitY + 16);
+    impact(c, p.cause, suit, a.death);
+    sprite(c, suit, p, a);
     c.restore();
     return;
   }
@@ -235,7 +253,10 @@ function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator) {
     circle(c, x + 12, y + 16, 12 - i, suit);
   });
   c.globalAlpha = 1;
+  c.save();
+  c.translate(p.x + 12, p.y + 32);
   sprite(c, suit, p, a);
+  c.restore();
   const y = p.y + 32 - 48 * a.s;
   if (own) shape(c, ink, p.x + 6, y - 8, p.x + 18, y - 8, p.x + 12, y);
 }
@@ -287,10 +308,13 @@ export function draw(
     c.strokeRect(preview.x, preview.y, preview.w, preview.h);
   }
   players.forEach((p, i) => {
-    if (p.id !== you) worker(c, p, color(i), false, anim);
+    if (p.cause) worker(c, p, color(i), false, anim);
+  });
+  players.forEach((p, i) => {
+    if (!p.cause && p.id !== you) worker(c, p, color(i), false, anim);
   });
   const i = players.findIndex((p) => p.id === you);
-  if (i >= 0) worker(c, players[i], color(i), true, anim);
+  if (i >= 0 && !players[i].cause) worker(c, players[i], color(i), true, anim);
   anim.paint(c);
   if (f.phase === "ready") {
     circle(c, 480, 105, 43, ink);

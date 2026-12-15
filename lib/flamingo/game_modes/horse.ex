@@ -242,6 +242,11 @@ defmodule Flamingo.GameModes.Horse do
 
     players =
       Map.new(state.players, fn
+        {id, %{status: :out} = p} when p.y < 448 and p.heard < state.tick ->
+          at = Rules.step(p, :body, solids)
+          status = if at.surface == :base and at.x + 24 > 768, do: :clear, else: :out
+          {id, %{at | status: status, path: trail(at, state.tick)}}
+
         {id, %{status: :running} = p} when state.tick - p.heard >= @silence ->
           {id, %{p | status: :gone}}
 
@@ -254,7 +259,7 @@ defmodule Flamingo.GameModes.Horse do
 
     state = %{state | inputs: pending, players: players}
 
-    if Enum.any?(state.players, fn {_, p} -> p.status == :running end),
+    if state.remaining > 0 and Enum.any?(players, fn {_, p} -> racing?(p, solids) end),
       do: state,
       else: score(state)
   end
@@ -262,10 +267,36 @@ defmodule Flamingo.GameModes.Horse do
   defp advance(%{phase: :score, remaining: 0} = state), do: build(state)
   defp advance(state), do: state
 
+  defp racing?(%{status: :running}, _), do: true
+
+  defp racing?(%{status: :out, y: y} = p, solids) when y < 448 do
+    cond do
+      p.vx != 0 ->
+        true
+
+      p.surface == :belt ->
+        Rules.step(p, :body, solids).x != p.x
+
+      p.grounded ->
+        false
+
+      true ->
+        Enum.any?(solids, fn s ->
+          (s.kind == :belt or (s.kind == :base and s.x > 0)) and
+            p.y + 32 <= s.y and p.x < s.x + s.w and p.x + 24 > s.x
+        end)
+    end
+  end
+
+  defp racing?(_, _), do: false
+
+  defp trail(p, tick) do
+    if rem(tick, 2) == 0, do: [[p.x + 12, p.y + 16] | p.path], else: p.path
+  end
+
   defp move(state, p, input, solids) do
     at = Rules.step(p, input, solids)
-    path = if rem(input.seq, 2) == 0, do: [[at.x + 12, at.y + 16] | p.path], else: p.path
-    at = %{at | seq: input.seq, path: path, heard: state.tick}
+    at = %{at | seq: input.seq, path: trail(at, input.seq), heard: state.tick}
 
     hit = Course.hit(at, state.pieces, 600 - state.remaining)
     pickup = state.coin != nil and Course.overlap?(%{x: at.x, y: at.y, w: 24, h: 32}, state.coin)

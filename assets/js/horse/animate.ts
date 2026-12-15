@@ -15,6 +15,9 @@ export type Pose = {
   sliding: boolean;
   landing: number;
   death: number;
+  tumble: number;
+  hitX: number;
+  hitY: number;
   trail: [number, number][];
 };
 
@@ -23,6 +26,7 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n
 export const animator = () => {
   const poses = new Map<string, Pose>();
   let motes: Mote[] = [];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let shake = 0;
   let last = performance.now();
   let clock = 0;
@@ -47,12 +51,14 @@ export const animator = () => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     clock += dt;
-    players.forEach((p, i) => {
+    shake = Math.max(0, shake - dt);
+    for (const [i, p] of players.entries()) {
       let a = poses.get(p.id);
       const feet = p.y + 32;
       if (!a || (p.status !== "out" && Math.hypot(a.x - p.x, a.y - p.y) > 96)) {
         a = {
           x: p.x, y: p.y, vy: p.vy, grounded: p.grounded, status: p.status,
+          hitX: p.x, hitY: p.y, tumble: 0,
           s: 1, ds: 0, face: 1, stride: 0, trail: [], blink: false, sliding: false, landing: 0, death: 1,
         };
         poses.set(p.id, a);
@@ -61,14 +67,13 @@ export const animator = () => {
       a.landing -= dt;
       a.blink = (clock + i) % 3.2 < 0.09;
       if (a.status === "running" && p.status === "out") {
-        a.death = 0;
-        const y = Math.min(416, p.y) + 16;
-        burst(p.x + 12, y, 18, 260, paint(i), 600, 0.6, 4);
-        burst(p.x + 12, y, 10, 340, "#ed3826", 500, 0.45, 3);
-        if (p.id === you) shake = 0.22;
+        a.death = reduced.matches ? 1 : -0.04;
+        a.hitX = p.x;
+        a.hitY = Math.min(410, p.y);
+        if (p.id === you && !reduced.matches && p.cause !== "time") shake = 0.14;
       }
-      if (a.status === "running" && p.status === "clear") burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
-      if (p.status === "running") {
+      if (a.status !== "clear" && p.status === "clear") burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
+      if (p.status === "running" || (p.cause && !reduced.matches)) {
         if (!a.grounded && p.grounded) {
           const impact = clamp(a.vy / 24, 0.25, 1);
           a.landing = 0.04 + 0.045 * impact;
@@ -82,6 +87,11 @@ export const animator = () => {
         }
       }
       const moved = p.x - a.x;
+      if (p.cause && !p.grounded && p.y < 448 && !reduced.matches && a.death > 0) {
+        a.tumble += Math.hypot(moved, p.y - a.y) / 40;
+      } else {
+        a.tumble = 0;
+      }
       a.sliding = !p.grounded && p.vy === 4 && p.vx !== 0 && moved === 0;
       if (p.vx) a.face = Math.sign(p.vx) * (a.sliding ? -1 : 1);
       if (p.grounded) a.stride = p.vx ? a.stride + Math.abs(moved) : 0;
@@ -89,14 +99,14 @@ export const animator = () => {
       else a.trail.pop();
       a.trail.length = Math.min(a.trail.length, 5);
       const air = p.grounded ? 0 : clamp(Math.abs(p.vy) / 24, 0, 1) * 0.12;
-      const breathe = p.grounded && !p.vx ? Math.sin(clock * 4 + i) * 0.025 : 0;
+      const breathe = p.grounded && !p.vx && !p.cause ? Math.sin(clock * 4 + i) * 0.025 : 0;
       for (let remaining = dt; remaining > 0; remaining -= 1 / 120) {
         const step = Math.min(remaining, 1 / 120);
         a.ds += ((1 + air + breathe - a.s) * 900 - a.ds * 22) * step;
         a.s += a.ds * step;
       }
       Object.assign(a, { x: p.x, y: p.y, vy: p.vy, grounded: p.grounded, status: p.status });
-    });
+    }
     for (const m of motes) {
       m.age += dt;
       m.vy += m.fall * dt;
@@ -105,7 +115,6 @@ export const animator = () => {
       m.y += m.vy * dt;
     }
     motes = motes.filter((m) => m.age < m.life);
-    shake = Math.max(0, shake - dt);
   };
 
   const paint = (c: CanvasRenderingContext2D) => {
@@ -119,7 +128,7 @@ export const animator = () => {
     c.globalAlpha = 1;
   };
 
-  const offset = () => (shake > 0 ? [(Math.random() - 0.5) * shake * 40, (Math.random() - 0.5) * shake * 40] : [0, 0]);
+  const offset = () => [shake * 18 * Math.cos(shake * 90), shake * 32 * Math.sin(shake * 120)];
 
   return { update, paint, offset, pose: (id: string) => poses.get(id) };
 };
