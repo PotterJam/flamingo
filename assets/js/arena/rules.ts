@@ -6,7 +6,7 @@ const clamp = (value: number, low: number, high: number) => Math.min(Math.max(va
 
 const FAR = 1e9;
 
-export const settle = (at: Position, { pieces, radius }: World) => {
+export const settle = (at: Position, { pieces, radius }: Pick<World, "pieces" | "radius">) => {
   for (const p of pieces) {
     const x = (at.x - p.x) * p.c + (at.y - p.y) * p.s;
     const y = (at.y - p.y) * p.c - (at.x - p.x) * p.s;
@@ -27,7 +27,7 @@ export const move = (at: Position, input: Input, world: World): Position => {
   return settle({ x: at.x + input.x * step, y: at.y + input.y * step }, world);
 };
 
-export const distance = (from: Position, dx: number, dy: number, p: Piece, padding = 0) => {
+export const distance = (from: Position, dx: number, dy: number, p: Piece, padding = 0, normal?: Position) => {
   const x = (from.x - p.x) * p.c + (from.y - p.y) * p.s;
   const y = (from.y - p.y) * p.c - (from.x - p.x) * p.s;
   const u = dx * p.c + dy * p.s;
@@ -39,8 +39,16 @@ export const distance = (from: Position, dx: number, dy: number, p: Piece, paddi
   const b = u ? (w - x) / u : FAR;
   const c = v ? (-h - y) / v : -FAR;
   const d = v ? (h - y) / v : FAR;
-  const enter = Math.max(0, Math.min(a, b), Math.min(c, d));
-  return enter <= Math.min(Math.max(a, b), Math.max(c, d)) ? enter : FAR;
+  const horizontal = Math.min(a, b);
+  const vertical = Math.min(c, d);
+  const enter = Math.max(horizontal, vertical);
+  if (normal) {
+    if (enter < 0) return FAR;
+    normal.x = horizontal > vertical ? p.c : -p.s;
+    normal.y = horizontal > vertical ? p.s : p.c;
+  }
+  const reach = Math.max(0, enter);
+  return reach <= Math.min(Math.max(a, b), Math.max(c, d)) ? reach : FAR;
 };
 
 export const sight = (from: Position, dx: number, dy: number, world: Pick<World, "pieces">, exposed?: Set<Piece>) => {

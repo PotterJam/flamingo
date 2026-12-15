@@ -14,22 +14,22 @@ defmodule Flamingo.GameModes.Arena.Tosses do
       x: player.x,
       y: player.y,
       aim: player.aim,
+      bounced: false,
       flight: Rules.toss().flight
     }
   end
 
   def step(tosses, walls, players, pool) do
-    %{step: step, radius: padding} = Rules.toss()
+    %{radius: padding, clearance: clearance} = Rules.toss()
     radius = Rules.radius() + padding
 
     Enum.reduce(tosses, {[], players, pool}, fn gun, {flying, players, pool} ->
+      step = if gun.bounced, do: Rules.toss().rebound, else: Rules.toss().step
       dx = :math.cos(gun.aim)
       dy = :math.sin(gun.aim)
 
-      wall =
-        Enum.reduce(walls, step, fn {p, _}, d ->
-          min(d, Geometry.distance(gun, dx, dy, p, padding))
-        end)
+      contact = Geometry.first_contact(gun, dx * step, dy * step, walls, padding)
+      wall = if contact, do: elem(contact, 0) * step, else: step
 
       hits =
         for {id, %{alive: true} = player} <- players,
@@ -47,12 +47,22 @@ defmodule Flamingo.GameModes.Arena.Tosses do
       {distance, hit} = Enum.min(hits, fn -> {wall, nil} end)
       gun = %{gun | x: gun.x + dx * distance, y: gun.y + dy * distance, flight: gun.flight - 1}
 
-      if distance < step or gun.flight == 0 do
-        players = if hit, do: put_in(players[hit].stun, @stun), else: players
-        drop = Map.drop(gun, [:flight, :aim])
-        {flying, players, %{pool | active: [drop | pool.active]}}
-      else
-        {[gun | flying], players, pool}
+      cond do
+        contact && !hit && !gun.bounced ->
+          {_, nx, ny} = contact
+          dot = dx * nx + dy * ny
+          aim = :math.atan2(dy - 2 * dot * ny, dx - 2 * dot * nx)
+          gun = %{gun | bounced: true, aim: aim, flight: max(2, gun.flight)}
+          {[gun | flying], players, pool}
+
+        hit || contact || gun.flight == 0 ->
+          players = if hit, do: put_in(players[hit].stun, @stun), else: players
+          drop = Map.drop(gun, [:flight, :aim, :bounced])
+          drop = Enum.reduce(walls, drop, fn {p, _}, at -> Geometry.push(at, p, clearance) end)
+          {flying, players, %{pool | active: [drop | pool.active]}}
+
+        true ->
+          {[gun | flying], players, pool}
       end
     end)
   end

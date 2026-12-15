@@ -125,7 +125,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     {:continue, flying} = state |> Arena.input(:a, toss) |> Arena.tick()
     assert %{weapon: :pistol, grenades: 1} = flying.players.a
     assert [%{flight: 5, ammo: 4, x: x}] = Arena.frame(flying).pickups
-    assert x == state.players.a.x + 42
+    assert x == state.players.a.x + 50
 
     {:continue, hit} = Arena.tick(flying)
 
@@ -146,7 +146,47 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{ammo: 7, grenades: 0} = free.players.b
   end
 
-  test "cover stops throws and only loaded drops can be recovered with their remaining shells" do
+  test "a throw travels ten tiles and leaves room for the pickup beside a wall" do
+    state = game({10, 7}, {10, 10})
+    state = put_in(state.players.a.weapon, :shotgun)
+    %{x: x, y: y} = state.players.a
+    wall = %{x: x + 320, y: y, w: 20, h: 120, c: 1, s: 0}
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+
+    for {walls, reach} <- [{[], 300}, {[{wall, 0}], 286}] do
+      state = put_in(state.level.walls, walls)
+      state = Arena.input(state, :a, toss)
+      landed = Enum.reduce(1..6, state, fn _, s -> elem(Arena.tick(s), 1) end)
+      assert [%{x: at}] = landed.pickups.active
+      assert at == x + reach
+    end
+  end
+
+  test "a banked throw can stun a player off the original line" do
+    state = game({10, 7}, {10, 11})
+    state = put_in(state.players.a.weapon, :shotgun)
+    %{x: x, y: y} = state.players.a
+    wall = %{x: x + 76, y: y, w: 20, h: 360, c: 1, s: 0}
+    state = put_in(state.level.walls, [{wall, 0}])
+    toss = %{seq: 1, move: {0, 0}, aim: :math.pi() / 4, fire: false, reload: false, toss: true}
+    state = Arena.input(state, :a, toss)
+
+    {:continue, outbound} = Arena.tick(state)
+    {:continue, bounced} = Arena.tick(outbound)
+    assert [%{x: bx, y: by}] = bounced.tosses
+    assert_in_delta bx, x + 60, 0.01
+    assert_in_delta by, y + 60, 0.01
+
+    {:continue, returning} = Arena.tick(bounced)
+    assert [%{x: rx, y: ry}] = returning.tosses
+    assert rx < bx and ry > by
+    assert returning.players.b.stun == 0
+
+    landed = Enum.reduce(1..3, returning, fn _, s -> elem(Arena.tick(s), 1) end)
+    assert landed.players.b.stun > 0
+  end
+
+  test "cover rebounds throws and only loaded drops can be recovered with their remaining shells" do
     for ammo <- [0, 2] do
       state = game({10, 7}, {14, 7})
       state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: ammo, cooldown: 21})
@@ -157,7 +197,7 @@ defmodule Flamingo.GameModes.ArenaTest do
         Enum.reduce(1..12, {:continue, state}, fn _, {:continue, s} -> Arena.tick(s) end)
 
       assert [%{ammo: ^ammo, x: x} = drop] = Arena.frame(landed).pickups
-      assert x < 369
+      assert x < state.players.a.x
       assert landed.players.b.stun == 0
       {:continue, next} = Arena.tick(put_in(landed.players.a.x, x - 12))
 

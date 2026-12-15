@@ -88,6 +88,16 @@ defmodule Flamingo.GameModes.Arena.Geometry do
     :math.sqrt(max(abs(x) - p.w / 2, 0) ** 2 + max(abs(y) - p.h / 2, 0) ** 2)
   end
 
+  def first_contact(from, dx, dy, walls, radius) do
+    Enum.reduce(walls, nil, fn {p, _}, first ->
+      case contact(from, dx, dy, p, radius) do
+        nil -> first
+        hit when is_nil(first) or hit < first -> hit
+        _ -> first
+      end
+    end)
+  end
+
   def contact(from, dx, dy, p, radius) do
     {x, y} = local(from, p)
     {a, b} = slab(x, dx * p.c + dy * p.s, p.w / 2 + radius)

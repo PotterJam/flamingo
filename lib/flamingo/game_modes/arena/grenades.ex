@@ -33,16 +33,7 @@ defmodule Flamingo.GameModes.Arena.Grenades do
   defp move(%{vx: 0, vy: 0} = g, _walls), do: g
 
   defp move(g, walls) do
-    contact =
-      Enum.reduce(walls, nil, fn {p, _}, first ->
-        case Geometry.contact(g, g.vx, g.vy, p, 5) do
-          nil -> first
-          hit when is_nil(first) or hit < first -> hit
-          _ -> first
-        end
-      end)
-
-    case contact do
+    case Geometry.first_contact(g, g.vx, g.vy, walls, 5) do
       nil ->
         drag = if g.bounced, do: 0.8, else: 0.935
         g = %{g | x: g.x + g.vx, y: g.y + g.vy, vx: g.vx * drag, vy: g.vy * drag}

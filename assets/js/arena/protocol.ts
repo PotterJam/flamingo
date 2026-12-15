@@ -29,7 +29,7 @@ export type World = Level & {
   tick_rate: number;
   pistol: Weapon & { reload: number; knockback: number };
   shotgun: Weapon;
-  toss: { step: number; flight: number; radius: number };
+  toss: { step: number; flight: number; radius: number; rebound: number; clearance: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
   you: string;

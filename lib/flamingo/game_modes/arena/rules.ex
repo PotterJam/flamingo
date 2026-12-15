@@ -5,7 +5,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @view %{width: 1056, height: 594}
   @radius 14
   @speed 240
-  @toss %{step: 42, flight: 6, radius: 6}
+  @toss %{step: 50, flight: 6, radius: 6, rebound: 25, clearance: 24}
   @max_health 100
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
