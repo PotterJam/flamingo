@@ -4,7 +4,7 @@ import type { Effects } from "./effects";
 import { drawImpact, drawImpactFrame, drawSpray, drawStains } from "./ink";
 import { drawTracer, type Tracer } from "./tracer";
 import type { Position } from "./rules";
-import { characterLayer, drawCharacter, markBody, type Motion } from "./characters";
+import { characterLayer, drawCharacter, knockedDown, markBody, type Motion } from "./characters";
 import { prepareModels } from "./blender";
 import { compareModels } from "./compareModels";
 import { createFilm } from "./film";
@@ -124,8 +124,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, scene.held[player.weapon]());
       if (target) ctx.filter = "none";
       if (player.stun && !target) {
+        const radius = model && knockedDown(player) ? 42 : world.radius + 9;
         ctx.beginPath();
-        ctx.arc(player.x, player.y, world.radius + 9, -Math.PI / 2, Math.PI * (2 * player.stun - 0.5));
+        ctx.arc(player.x, player.y, radius, -Math.PI / 2, Math.PI * (2 * player.stun - 0.5));
         ctx.strokeStyle = "#231538";
         ctx.lineWidth = 4;
         ctx.stroke();
