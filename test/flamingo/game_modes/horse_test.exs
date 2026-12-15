@@ -91,6 +91,33 @@ defmodule Flamingo.GameModes.HorseTest do
     assert ^saw = Course.hit(%{p | x: 470}, [saw], 24 + 48)
   end
 
+  test "a runner is judged at the tick of its own input and the train shoves its body clear" do
+    runner = %{x: 416, y: 400, vx: 0, vy: 0, grounded: true, surface: :base}
+    state = %{start() | remaining: 424} |> update_in([:players, :a], &Map.merge(&1, runner))
+
+    assert %{status: :running, x: 416} =
+             Horse.input(state, :a, Map.put(@idle, :seq, 172))
+             |> ticks(1)
+             |> get_in([:players, :a])
+
+    hit = Horse.input(state, :a, Map.put(@idle, :seq, 177)) |> ticks(1)
+    assert %{status: :out, cause: :train} = hit.players.a
+
+    Enum.reduce(1..40, hit, fn _, state ->
+      body = state.players.a
+      train = Level.train(body.seq)
+      refute train && Level.overlap?(%{x: body.x, y: body.y, w: 24, h: 32}, train)
+      ticks(state, 1)
+    end)
+
+    late = %{state | remaining: 419} |> put_in([:players, :a, :x], 226)
+
+    assert %{status: :out, cause: :train} =
+             Horse.input(late, :a, Map.put(@idle, :seq, 120))
+             |> ticks(1)
+             |> get_in([:players, :a])
+  end
+
   test "a plate drops the nearest trapdoor, a tripwire fires its gate late and a lever swings the bridge" do
     plate = %{id: 1, kind: :plate, x: 256, y: 320, w: 64, h: 32}
     near = %{id: 2, kind: :trapdoor, x: 352, y: 320, w: 96, h: 32}
@@ -242,23 +269,26 @@ defmodule Flamingo.GameModes.HorseTest do
   end
 
   test "the last runner can die mid-jump and still land a solo finish without more inputs" do
-    spikes = %{id: 1, kind: :spikes, x: 736, y: 128, w: 64, h: 32, owner: :b}
+    spikes = %{id: 1, kind: :spikes, x: 672, y: 128, w: 64, h: 32, owner: :b}
 
     state =
       %{start() | pieces: [spikes]}
-      |> update_in([:players, :a], &%{&1 | x: 712, y: 140, vx: 12, vy: 0, grounded: false})
+      |> update_in([:players, :a], &%{&1 | x: 688, y: 140, vx: 12, vy: 0, grounded: false})
       |> update_in([:players, :b], &%{&1 | status: :out, cause: :fall, y: 448})
 
     state = run(state, [%{@idle | x: 1}])
 
     assert %{
              phase: :run,
-             players: %{a: %{status: :out, cause: :spikes, x: 724}, b: %{kills: 1}}
+             players: %{
+               a: %{status: :out, cause: :spikes, x: 700, vx: 10, vy: -14},
+               b: %{kills: 1}
+             }
            } = state
 
     steer = %{seq: 2, x: -1, jump: true, jump_pressed: true}
     state = Horse.input(state, :a, steer) |> ticks(1)
-    assert %{x: 736, seq: 1, status: :out} = state.players.a
+    assert %{x: 710, seq: 2, status: :out} = state.players.a
 
     assert %{phase: :score, verdict: :solo, players: %{a: %{status: :clear, gain: 3}}} =
              until(state, :score)
@@ -306,7 +336,8 @@ defmodule Flamingo.GameModes.HorseTest do
       end)
       |> Horse.input(:b, Map.put(@idle, :seq, 1))
 
-    assert %{players: %{a: %{x: 840, score: 5, kills: 1}, b: %{cause: :spikes}}} = ticks(state, 1)
+    assert %{players: %{a: %{x: 840, score: 5, kills: 1}, b: %{cause: :spikes}}} =
+             until(state, :score)
   end
 
   test "twelve players fit on every level and a thirteenth is turned away" do

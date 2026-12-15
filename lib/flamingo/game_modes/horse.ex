@@ -4,6 +4,7 @@ defmodule Flamingo.GameModes.Horse do
   @rounds 6
   @silence 30
   @capacity 12
+  @rewind 15
 
   def new do
     %{
@@ -280,9 +281,11 @@ defmodule Flamingo.GameModes.Horse do
     players =
       Map.new(state.players, fn
         {id, %{status: :out} = p} when p.y < level.pit and p.heard < state.tick ->
-          at = Rules.step(p, :body, solids)
+          seen = clock(p.seq + 1, t)
+          own = Course.solids(state.level, state.pieces, seen, state.fired)
+          at = Level.shove(level, Rules.step(p, :body, own), seen, state.fired, own)
           status = if finished?(at, level), do: :clear, else: :out
-          {id, %{at | status: status, path: trail(at, state.tick)}}
+          {id, %{at | status: status, seq: p.seq + 1, path: trail(at, state.tick)}}
 
         {id, %{status: :running} = p} when state.tick - p.heard >= @silence ->
           {id, %{p | status: :gone}}
@@ -296,7 +299,7 @@ defmodule Flamingo.GameModes.Horse do
 
     state = %{state | inputs: pending, players: players}
 
-    if state.remaining > 0 and Enum.any?(players, fn {_, p} -> racing?(p, solids, level) end),
+    if state.remaining > 0 and Enum.any?(players, fn {_, p} -> racing?(p, solids, level, t) end),
       do: state,
       else: score(state)
   end
@@ -304,11 +307,16 @@ defmodule Flamingo.GameModes.Horse do
   defp advance(%{phase: :score, remaining: 0} = state), do: build(state)
   defp advance(state), do: state
 
-  defp racing?(%{status: :running}, _, _), do: true
+  defp racing?(%{status: :running}, _, _, _), do: true
 
-  defp racing?(%{status: :out, y: y} = p, solids, level) when y < level.pit do
+  defp racing?(%{status: :out, y: y} = p, solids, level, t) when y < level.pit do
+    train = level.id == :station && Level.train(t)
+
     cond do
       p.vx != 0 ->
+        true
+
+      train && Course.overlap?(%{x: p.x, y: p.y + 1, w: 24, h: 32}, train) ->
         true
 
       p.surface == :belt ->
@@ -323,13 +331,13 @@ defmodule Flamingo.GameModes.Horse do
 
       true ->
         Enum.any?(solids, fn s ->
-          s.kind in [:belt, :lift, :bridge] and p.y + 32 <= s.y and p.x < s.x + s.w and
+          s.kind != :ball and p.y + 32 <= s.y and p.x < s.x + s.w and
             p.x + 24 > s.x
         end)
     end
   end
 
-  defp racing?(_, _, _), do: false
+  defp racing?(_, _, _, _), do: false
 
   defp finished?(p, level), do: Course.overlap?(%{x: p.x, y: p.y, w: 24, h: 32}, level.finish)
 
@@ -339,22 +347,36 @@ defmodule Flamingo.GameModes.Horse do
 
   defp move(state, p, input, t) do
     level = Level.get(state.level)
-    solids = Course.solids(state.level, state.pieces, min(input.seq, t + 30), state.fired)
+    seen = clock(input.seq, t)
+    solids = Course.solids(state.level, state.pieces, seen, state.fired)
     at = Rules.step(p, input, solids)
     at = %{at | seq: input.seq, path: trail(at, input.seq), heard: state.tick}
     fired = Level.sense(level, at, t, Course.sense(state.pieces, state.fired, at, t))
     state = %{state | fired: fired}
     hurt = %{x: at.x + 4, y: at.y + 4, w: 16, h: 24}
-    hit = Course.hit(at, state.pieces, t, fired) || Level.hazard(level, hurt, t, fired)
+    hit = Course.hit(at, state.pieces, seen, fired) || Level.hazard(level, hurt, seen, fired)
     pickup = state.coin != nil and Course.overlap?(%{x: at.x, y: at.y, w: 24, h: 32}, state.coin)
     {state, at} = if pickup, do: {%{state | coin: nil}, %{at | coin: true}}, else: {state, at}
 
     result =
       cond do
-        hit -> %{at | status: :out, cause: hit.kind}
-        at.y >= level.pit -> %{at | status: :out, cause: :fall}
-        finished?(at, level) -> %{at | status: :clear}
-        true -> at
+        hit ->
+          Level.shove(
+            level,
+            %{knock(at, hit) | status: :out, cause: hit.kind},
+            seen,
+            fired,
+            solids
+          )
+
+        at.y >= level.pit ->
+          %{at | status: :out, cause: :fall}
+
+        finished?(at, level) ->
+          %{at | status: :clear}
+
+        true ->
+          at
       end
 
     state = put_in(state.players[p.id], result)
@@ -365,6 +387,13 @@ defmodule Flamingo.GameModes.Horse do
       do: update_in(state.players[owner].kills, &(&1 + 1)),
       else: state
   end
+
+  defp knock(p, %{x: x, w: w}),
+    do: %{p | vx: if(2 * p.x + 24 < 2 * x + w, do: -10, else: 10), vy: -14, grounded: false}
+
+  defp knock(p, _), do: %{p | vy: min(p.vy, -14), grounded: false}
+
+  defp clock(seq, t), do: seq |> min(t) |> max(t - @rewind)
 
   defp score(state) do
     racers = Enum.reject(state.player_order, &(state.players[&1].status in [:waiting, :gone]))

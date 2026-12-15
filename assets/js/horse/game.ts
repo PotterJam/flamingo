@@ -3,7 +3,6 @@ import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { connect } from "./net";
 import { predict } from "./prediction";
-import { solids } from "./course";
 import { color, draw, factory, piece } from "./draw";
 import { createSounds } from "./sound";
 import type { Card, Frame, Platform, Player, World } from "./protocol";
@@ -124,7 +123,6 @@ const HorseGame = {
     const picker = stage.querySelector<HTMLElement>("#horse-pick")!;
     const sounds = createSounds();
     const anim = animator(sounds);
-    let frameAt = 0;
     const input = trackInput();
     let world: World;
     let bg: HTMLCanvasElement;
@@ -134,6 +132,8 @@ const HorseGame = {
     let origin = 0,
       sent = 0;
     let elapsed = 0;
+    let remote = 0;
+    let last = 0;
     let vertical = false;
     let pointer: { x: number; y: number } | null = null;
     let hud = "";
@@ -243,9 +243,11 @@ const HorseGame = {
           sounds.play(won ? "win" : "flat", { gain: 0.6, delay: 0.2 });
         }
         if (next.phase === "run") {
-          prediction = predict((t, fired) => solids(world, next.pieces, t, fired));
+          prediction = predict(world, next.pieces);
           origin = performance.now();
           sent = 0;
+          elapsed = 0;
+          remote = 0;
         }
       }
       for (const p of next.players) {
@@ -257,11 +259,10 @@ const HorseGame = {
         if (placed && was.card) sounds.play(was.card.kind, { gain });
         if (p.coin && !was.coin) sounds.play("coin", { gain });
       }
-      if (me.status === "running") prediction?.reconcile(me, next.fired ?? {});
+      if (me.status === "running" || me.status === "out" || me.status === "clear") prediction?.reconcile(me, next.fired ?? {});
       else prediction = null;
       frame = next;
-      frameAt = performance.now();
-      others.push(next);
+      others.push(next, ((performance.now() - origin) * world.tick_rate) / 1000);
       const key = [next.phase, next.round, me.status, next.cards.length, next.players.length, me.card?.slot].join(":");
       if (hud !== key) {
         hud = key;
@@ -347,31 +348,34 @@ const HorseGame = {
 
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
+      const step = now - last;
+      last = now;
       if (!frame) return;
-      const players = frame.phase === "run" ? others.snapshot() : frame.players;
-      if (frame.phase === "run") {
-        elapsed = 600 - frame.remaining + Math.min(1, ((now - frameAt) * world.tick_rate) / 1000);
-      } else if (frame.phase !== "score" && frame.phase !== "ended") elapsed = 0;
-      if (frame.phase !== "run") cued = 0;
-      else while (cued < Math.floor(elapsed)) cue(frame, ++cued);
+      if (frame.phase !== "run") {
+        if (frame.phase !== "score" && frame.phase !== "ended") elapsed = 0;
+        cued = 0;
+        if (frame.phase !== "ready") input.sample();
+        draw(ctx, bg, frame, frame.players, world.you, preview(), elapsed, anim, world);
+        return;
+      }
+      const tick = ((now - origin) * world.tick_rate) / 1000;
+      remote = Math.max(remote, tick - others.delay());
       if (prediction) {
-        const tick = ((now - origin) * world.tick_rate) / 1000;
         const due = Math.floor(tick);
         sent = Math.max(sent, due - 3);
         while (sent < due) {
           sent++;
           net.send(prediction.apply(input.sample()));
         }
-        const own = prediction.drawn(tick - sent);
-        const index = players.findIndex((p) => p.id === world.you);
-        if (own && index >= 0) {
-          const drawn = [...players];
-          drawn[index] = { ...players[index], ...own };
-          draw(ctx, bg, frame, drawn, world.you, null, elapsed, anim, world);
-          return;
-        }
-      } else if (frame.phase !== "ready") input.sample();
-      draw(ctx, bg, frame, players, world.you, preview(), elapsed, anim, world);
+      } else input.sample();
+      const racing = prediction?.drawn(tick - 1).status === "running";
+      const slowed = elapsed + (step * world.tick_rate) / 2000;
+      elapsed = racing ? Math.max(elapsed, tick - 1) : Math.max(remote, Math.min(slowed, tick - 1));
+      while (cued < Math.floor(elapsed)) cue(frame, ++cued);
+      const players = others.snapshot(remote, elapsed);
+      const index = players.findIndex((p) => p.id === world.you);
+      if (prediction && index >= 0) players[index] = { ...players[index], ...prediction.drawn(elapsed) };
+      draw(ctx, bg, frame, players, world.you, null, Math.max(0, elapsed), anim, world);
     };
     let raf = requestAnimationFrame(render);
     this.stop = () => {

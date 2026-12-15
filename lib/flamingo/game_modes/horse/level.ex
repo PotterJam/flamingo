@@ -124,6 +124,41 @@ defmodule Flamingo.GameModes.Horse.Level do
 
   def hazard(_, _, _, _), do: nil
 
+  def shove(%{id: :station}, p, t, _fired, solids) do
+    case train(t) do
+      nil ->
+        p
+
+      train ->
+        front = train.x + train.w
+
+        blocked =
+          front > 936 or
+            Enum.any?(solids, &(&1.kind != :ball and overlap?(box(%{p | x: front}), &1)))
+
+        cond do
+          not overlap?(box(p), train) ->
+            p
+
+          not blocked and front - p.x <= p.y + 32 - train.y ->
+            %{p | x: front, vx: max(p.vx, 20), vy: min(p.vy, -12), grounded: false}
+
+          true ->
+            %{p | y: train.y - 32, vy: 0, grounded: true, surface: :base}
+        end
+    end
+  end
+
+  def shove(%{id: :tower}, p, t, fired, _solids) do
+    top = mulcher(t, fired)
+
+    if p.y + 32 > top,
+      do: %{p | y: top - 32, vy: min(p.vy, 0), grounded: p.vy >= 0},
+      else: p
+  end
+
+  def shove(_, p, _, _, _), do: p
+
   def sense(level, p, t, fired) do
     box = %{x: p.x, y: p.y, w: 24, h: 32}
     last = Map.get(fired, "bridge", -30)
@@ -151,6 +186,8 @@ defmodule Flamingo.GameModes.Horse.Level do
 
   def overlap?(a, b),
     do: a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
+
+  defp box(p), do: %{x: p.x, y: p.y, w: 24, h: 32}
 
   defp base(x, y, w, h), do: %{kind: :base, x: x, y: y, w: w, h: h}
 end
