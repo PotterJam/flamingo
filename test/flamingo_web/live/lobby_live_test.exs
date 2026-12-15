@@ -340,4 +340,18 @@ defmodule FlamingoWeb.LobbyLiveTest do
       assert {:live, :redirect, %{to: ^expected_path, kind: :replace}} = redirected.redirected
     end
   end
+
+  test "everyone in the lobby hears the picked mode's music",
+       %{conn: conn, host: host} = context do
+    {:ok, guest_token, _} = Rooms.join(context.room_id, "Bob")
+    {:ok, guest, _} = live(conn, ~p"/game/#{context.room_id}?resume_token=#{guest_token}")
+    horse = %{music: true, track: ~p"/sounds/horse/show.mp3", countdown_end: nil}
+
+    host |> element("#game-mode-horse") |> render_click()
+    assert_push_event(host, "sync_round_audio", ^horse)
+    assert_push_event(guest, "sync_round_audio", ^horse)
+
+    host |> element("#game-mode-telephone") |> render_click()
+    assert_push_event(guest, "sync_round_audio", %{music: false})
+  end
 end

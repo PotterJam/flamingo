@@ -48,13 +48,23 @@ body:has(#horse-game) .snowfall {
   color: var(--yellow);
   font-size: 1.35em;
 }
-#horse-end {
+#horse-toolbar {
   position: absolute;
   top: var(--top);
   right: calc((100% - var(--width)) / 2 + 12px);
   height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
   color: var(--paper);
   font-size: 0.87em;
+}
+.horse-volume .nb-slider {
+  width: 6em;
+  accent-color: var(--yellow);
+}
+#horse-end {
+  height: 100%;
   cursor: pointer;
 }
 #horse-end:hover {

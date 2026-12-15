@@ -5,6 +5,7 @@ import { connect } from "./net";
 import { predict } from "./prediction";
 import { solids } from "./course";
 import { color, draw, factory, piece } from "./draw";
+import { createSounds } from "./sound";
 import type { Card, Frame, Platform, Player, World } from "./protocol";
 
 interface HorseGameHook {
@@ -120,7 +121,8 @@ const HorseGame = {
     const actions = stage.querySelector("#horse-actions")!;
     const results = stage.querySelector<HTMLElement>("#horse-results")!;
     const picker = stage.querySelector<HTMLElement>("#horse-pick")!;
-    const anim = animator();
+    const sounds = createSounds();
+    const anim = animator(sounds);
     let frameAt = 0;
     const input = trackInput();
     let world: World;
@@ -134,8 +136,7 @@ const HorseGame = {
     let vertical = false;
     let pointer: { x: number; y: number } | null = null;
     let hud = "";
-    const death = new Audio("/sounds/arena/hit.mp3");
-    const clear = new Audio("/sounds/correct-tone.wav");
+    let cued = 0;
     const events = new AbortController();
     const { signal } = events;
 
@@ -228,21 +229,32 @@ const HorseGame = {
     function receive(next: Frame) {
       const me = next.players.find((p) => p.id === world.you);
       if (!me) return;
-      const old = frame?.players.find((p) => p.id === world.you);
       if (next.phase !== frame?.phase) {
         vertical = false;
         pointer = null;
         prediction = null;
+        sounds.music(next.phase === "ended" ? null : next.phase === "run" ? `run-${world.id}` : "show");
+        if (next.phase === "run") sounds.play("go", { gain: 0.6 });
+        if (frame && next.phase === "score")
+          for (let i = 0; i < me.gain; i++) sounds.play("point", { gain: 0.6, delay: 0.25 + i * 0.1 });
+        if (frame && (next.phase === "ended" || (next.phase === "score" && !me.gain))) {
+          const won = next.phase === "ended" && next.players.every((p) => p === me || p.score < me.score);
+          sounds.play(won ? "win" : "flat", { gain: 0.6, delay: 0.2 });
+        }
         if (next.phase === "run") {
           prediction = predict((t, fired) => solids(world, next.pieces, t, fired));
           origin = performance.now();
           sent = 0;
         }
       }
-      if (old && old.status !== me.status && (me.status === "out" || me.status === "clear")) {
-        const sound = me.status === "out" ? death : clear;
-        sound.volume = (window.__soundVolume ?? 100) / 100;
-        void sound.play().catch(() => {});
+      for (const p of next.players) {
+        const was = frame?.players.find((o) => o.id === p.id);
+        if (!was) continue;
+        const gain = p.id === me.id ? 0.8 : 0.35;
+        const placed = frame!.phase === "build" && frame!.remaining > 1 && was.status === "building" && p.status !== "building";
+        if (p.card && !was.card) sounds.play("pick", { gain });
+        if (placed && was.card) sounds.play(was.card.kind, { gain });
+        if (p.coin && !was.coin) sounds.play("coin", { gain });
       }
       if (me.status === "running") prediction?.reconcile(me, next.fired ?? {});
       else prediction = null;
@@ -255,7 +267,12 @@ const HorseGame = {
         controls(next, me);
       }
       const time = next.phase === "ended" ? "" : `${Math.ceil(next.remaining / world.tick_rate)}s`;
-      if (clock.textContent !== time) clock.textContent = time;
+      if (clock.textContent !== time) {
+        clock.textContent = time;
+        const left = Math.ceil(next.remaining / world.tick_rate);
+        if (next.phase === "ready" || ((next.phase === "pick" || next.phase === "build") && left > 0 && left <= 3))
+          sounds.play("tick", { gain: 0.5 });
+      }
     }
 
     const net = connect(stage.dataset.room!, stage.dataset.token!, {
@@ -305,6 +322,28 @@ const HorseGame = {
       { signal },
     );
 
+    const pan = (x: number) => (x / 480 - 1) * 0.7;
+    const tripped = { plate: "plate", tripwire: "tripwire", trapdoor: "trapdoor", crumble: "crumble", pulse: "arm", flamer: "flamer" } as const;
+    function cue(f: Frame, t: number) {
+      for (const p of f.pieces) {
+        const at = { pan: pan(p.x + p.w / 2) };
+        if (p.kind === "pulse" && t % 90 === 60) sounds.play("arm", { ...at, gain: 0.3 });
+        if (p.kind === "flamer" && t % 120 === 90) sounds.play("flamer", { ...at, gain: 0.35 });
+        if (p.kind === "lift" && t % 60 === 0) sounds.play("lift", { ...at, gain: 0.25 });
+        if (p.kind === "swing" && t % 30 === 0) sounds.play("swing", { ...at, gain: 0.25 });
+        if (p.kind in tripped && f.fired[String(p.id)] === t) sounds.play(tripped[p.kind as keyof typeof tripped], { ...at, gain: 0.7 });
+      }
+      if (f.fired.panic === t) sounds.play("panic", { gain: 0.7 });
+      if (f.fired.bridge === t) {
+        sounds.play("lever", { gain: 0.7 });
+        sounds.play("bridge", { pan: pan(512), gain: 0.5, delay: 0.05 });
+      }
+      if (world.id === "station" && t % 240 === 140) sounds.play("train", { pan: -0.7, gain: 0.6 });
+      if (world.id === "tower" && t === 60) sounds.play("mulcher", { gain: 0.6 });
+      if (world.id === "demolition" && t % 45 === 0) sounds.play("swing", { pan: pan(620), gain: 0.5 });
+      if (world.id === "demolition" && t === 180) sounds.play("collapse", { pan: pan(432), gain: 0.9 });
+    }
+
     const render = (now: number) => {
       raf = requestAnimationFrame(render);
       if (!frame) return;
@@ -312,6 +351,8 @@ const HorseGame = {
       if (frame.phase === "run") {
         elapsed = 600 - frame.remaining + Math.min(1, ((now - frameAt) * world.tick_rate) / 1000);
       } else if (frame.phase !== "score" && frame.phase !== "ended") elapsed = 0;
+      if (frame.phase !== "run") cued = 0;
+      else while (cued < Math.floor(elapsed)) cue(frame, ++cued);
       if (prediction) {
         const tick = ((now - origin) * world.tick_rate) / 1000;
         const due = Math.floor(tick);
@@ -337,6 +378,7 @@ const HorseGame = {
       events.abort();
       input.stop();
       net.stop();
+      sounds.stop();
     };
   },
   destroyed(this: HorseGameHook) {

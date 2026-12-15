@@ -51,13 +51,12 @@ defmodule FlamingoWeb.HorseLive do
             <div id="horse-actions"></div>
           </footer>
         </div>
-        <button
-          :if={@viewer_id && @viewer_id == @host_id}
-          id="horse-end"
-          phx-click="end"
-        >
-          Back to lobby
-        </button>
+        <div id="horse-toolbar">
+          <Layouts.sound_volume class="horse-volume" />
+          <button :if={@viewer_id && @viewer_id == @host_id} id="horse-end" phx-click="end">
+            Back to lobby
+          </button>
+        </div>
       </main>
     </Layouts.app>
     """

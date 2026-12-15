@@ -67,6 +67,9 @@ defmodule FlamingoWeb.GameMode do
   """
   @callback prefetch(params :: map()) :: [String.t()]
 
+  @doc "The track the lobby loops while this mode is picked, or nil for silence."
+  @callback lobby_music() :: String.t() | nil
+
   defmacro __using__(_opts) do
     quote do
       @behaviour FlamingoWeb.GameMode
@@ -74,8 +77,9 @@ defmodule FlamingoWeb.GameMode do
 
       def min_players, do: 2
       def prefetch(_params), do: []
+      def lobby_music, do: nil
 
-      defoverridable min_players: 0, prefetch: 1
+      defoverridable min_players: 0, prefetch: 1, lobby_music: 0
     end
   end
 end

@@ -18,7 +18,8 @@ defmodule FlamingoWeb.LobbyLive do
        arena_map: nil,
        settings_form: to_form(%{}, as: :settings),
        saved_lobby: nil,
-       saved_lobby_form: nil
+       saved_lobby_form: nil,
+       lobby_music: nil
      )}
   end
 
@@ -412,7 +413,19 @@ defmodule FlamingoWeb.LobbyLive do
   defp sync_lobby(socket) do
     %{room_id: room_id, mode: mode, settings_form: form} = socket.assigns
     Rooms.update_lobby(room_id, mode.id(), form.params)
-    assign(socket, :arena_map, form.params["map"])
+    socket |> assign(:arena_map, form.params["map"]) |> sync_music(false)
+  end
+
+  defp sync_music(socket, initial?) do
+    track = socket.assigns.mode.lobby_music()
+
+    if initial? or track != socket.assigns.lobby_music do
+      socket
+      |> assign(:lobby_music, track)
+      |> push_event("sync_round_audio", %{music: !!track, track: track, countdown_end: nil})
+    else
+      socket
+    end
   end
 
   defp save_lobby_error(:not_host), do: "Only the host can save this lobby."
@@ -464,10 +477,7 @@ defmodule FlamingoWeb.LobbyLive do
           put_flash(socket, :success, "#{socket.assigns.mode.title()} won the vote.")
       end
 
-    socket =
-      if initial?,
-        do: push_event(socket, "sync_round_audio", %{music: false, countdown_end: nil}),
-        else: socket
+    socket = sync_music(socket, initial?)
 
     if initial? or map_size(snapshot.players) > old_count,
       do: push_event(socket, "play_sound", %{sound: "join"}),

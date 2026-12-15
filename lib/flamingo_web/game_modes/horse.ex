@@ -18,6 +18,7 @@ defmodule FlamingoWeb.GameModes.Horse do
     }
 
   def min_players, do: 1
+  def lobby_music, do: ~p"/sounds/horse/show.mp3"
 
   def engine, do: Flamingo.GameModes.Horse
   def live_view, do: FlamingoWeb.HorseLive

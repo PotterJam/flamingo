@@ -1,4 +1,5 @@
 import type { Player } from "./protocol";
+import type { Sounds } from "./sound";
 
 type Mote = { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number; fill: string; fall: number };
 export type Pose = {
@@ -23,7 +24,7 @@ export type Pose = {
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 
-export const animator = () => {
+export const animator = (sounds: Sounds) => {
   const poses = new Map<string, Pose>();
   let motes: Mote[] = [];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -66,13 +67,21 @@ export const animator = () => {
       a.death += dt;
       a.landing -= dt;
       a.blink = (clock + i) % 3.2 < 0.09;
+      const own = p.id === you;
+      const pan = ((p.x + 12) / 480 - 1) * 0.7;
+      const gain = own ? 1 : 0.35;
       if (a.status === "running" && p.status === "out") {
         a.death = reduced.matches ? 1 : -0.04;
         a.hitX = p.x;
         a.hitY = Math.min(410, p.y);
-        if (p.id === you && !reduced.matches && p.cause !== "time") shake = 0.14;
+        if (own && !reduced.matches && p.cause !== "time") shake = 0.14;
+        sounds.death(p.cause, own, pan);
       }
-      if (a.status !== "clear" && p.status === "clear") burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
+      if (a.status === "out" && a.y < 448 && p.y >= 448) sounds.play("land", { gain, pan });
+      if (a.status !== "clear" && p.status === "clear") {
+        burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
+        sounds.play("finish", { gain: own ? 0.8 : 0.4, pan });
+      }
       if (p.status === "running" || (p.cause && !reduced.matches)) {
         if (!a.grounded && p.grounded) {
           const impact = clamp(a.vy / 24, 0.25, 1);
@@ -80,10 +89,14 @@ export const animator = () => {
           a.s = 1 - 0.29 * impact;
           a.ds = 0;
           dust(p.x + 12, feet, 4 + Math.round(impact * 4), 60 + impact * 60);
+          sounds.play("land", { gain: gain * (0.3 + 0.7 * impact), pan });
+          if (p.surface === "belt" || p.surface === "ice" || p.surface === "glue") sounds.play(p.surface, { gain: gain * 0.6, pan });
         } else if (p.vy < a.vy - 12 && p.vy < 0) {
           a.s = p.vy <= -30 ? 1.35 : 1.23;
           a.ds = 0;
           if (a.grounded || p.vy <= -30) dust(p.x + 12, feet, 4, 50);
+          const lift = p.vy <= -30 ? "spring" : p.vy === -18 ? "vent" : p.lock > 0 ? "kick" : "jump";
+          sounds.play(lift, { gain: gain * 0.7, pan });
         }
       }
       const moved = p.x - a.x;
@@ -93,6 +106,7 @@ export const animator = () => {
         a.tumble = 0;
       }
       a.sliding = !p.grounded && p.vy === 4 && p.vx !== 0 && moved === 0;
+      sounds.slide(p.id, a.sliding && p.status === "running", gain * 0.5, pan);
       if (p.vx) a.face = Math.sign(p.vx) * (a.sliding ? -1 : 1);
       if (p.grounded) a.stride = p.vx ? a.stride + Math.abs(moved) : 0;
       if (p.status === "running" && (Math.abs(p.vx) >= 10 || Math.abs(p.vy) >= 18)) a.trail.unshift([p.x, p.y]);
