@@ -1,0 +1,111 @@
+import type { Player } from "./protocol";
+
+type Mote = { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number; fill: string; fall: number };
+export type Pose = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grounded: boolean;
+  status: Player["status"];
+  s: number;
+  ds: number;
+  face: number;
+  stride: number;
+  trail: [number, number][];
+};
+
+const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
+
+export const animator = () => {
+  const poses = new Map<string, Pose>();
+  let motes: Mote[] = [];
+  let shake = 0;
+  let last = performance.now();
+  let clock = 0;
+
+  const burst = (x: number, y: number, n: number, speed: number, fill: string, fall: number, life: number, r: number) => {
+    for (let i = 0; i < n; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const v = speed * (0.4 + Math.random() * 0.6);
+      motes.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v - speed * 0.3, r: r * (0.6 + Math.random() * 0.6), age: 0, life: life * (0.7 + Math.random() * 0.6), fill, fall });
+    }
+  };
+
+  const dust = (x: number, y: number, n: number, spread: number) => {
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : -1;
+      motes.push({ x: x + side * 6, y, vx: side * spread * (0.5 + Math.random()), vy: -20 - Math.random() * 30, r: 2.5 + Math.random() * 2.5, age: 0, life: 0.28 + Math.random() * 0.15, fill: "#fff7e2", fall: 0 });
+    }
+  };
+
+  const update = (players: Player[], you: string, paint: (index: number) => string) => {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    clock += dt;
+    players.forEach((p, i) => {
+      let a = poses.get(p.id);
+      const feet = p.y + 32;
+      if (!a || Math.hypot(a.x - p.x, a.y - p.y) > 96) {
+        a = { x: p.x, y: p.y, vx: p.vx, vy: p.vy, grounded: p.grounded, status: p.status, s: 1, ds: 0, face: 1, stride: 0, trail: [] };
+        poses.set(p.id, a);
+      }
+      if (a.status === "running" && p.status === "out") {
+        burst(p.x + 12, p.y + 16, 18, 260, paint(i), 600, 0.6, 4);
+        burst(p.x + 12, p.y + 16, 10, 340, "#ed3826", 500, 0.45, 3);
+        if (p.id === you) shake = 0.22;
+      }
+      if (a.status === "running" && p.status === "clear") burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
+      if (p.status === "running") {
+        if (!a.grounded && p.grounded) {
+          const impact = clamp(a.vy / 24, 0.25, 1);
+          a.s = 1 - 0.38 * impact;
+          a.ds = 0;
+          dust(p.x + 12, feet, 4 + Math.round(impact * 4), 60 + impact * 60);
+        } else if (p.vy < a.vy - 12 && p.vy < 0) {
+          a.s = p.vy <= -30 ? 1.5 : 1.32;
+          a.ds = 0;
+          if (a.grounded || p.vy <= -30) dust(p.x + 12, feet, 4, 50);
+        }
+      }
+      const moved = p.x - a.x;
+      if (p.vx) a.face = clamp(a.face + Math.sign(p.vx) * dt * 16, -1, 1);
+      if (p.grounded) a.stride += Math.abs(moved) * 0.17;
+      if (p.status === "running" && (Math.abs(p.vx) >= 10 || Math.abs(p.vy) >= 18)) a.trail.unshift([p.x, p.y]);
+      else a.trail.pop();
+      a.trail.length = Math.min(a.trail.length, 5);
+      const air = p.grounded ? 0 : clamp(Math.abs(p.vy) / 24, 0, 1) * 0.12;
+      const breathe = p.grounded && !p.vx ? Math.sin(clock * 4 + i) * 0.025 : 0;
+      a.ds += ((1 + air + breathe - a.s) * 900 - a.ds * 22) * dt;
+      a.s += a.ds * dt;
+      Object.assign(a, { x: p.x, y: p.y, vx: p.vx, vy: p.vy, grounded: p.grounded, status: p.status });
+    });
+    for (const m of motes) {
+      m.age += dt;
+      m.vy += m.fall * dt;
+      m.vx *= 1 - dt * 3;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+    }
+    motes = motes.filter((m) => m.age < m.life);
+    shake = Math.max(0, shake - dt);
+  };
+
+  const paint = (c: CanvasRenderingContext2D) => {
+    for (const m of motes) {
+      c.globalAlpha = 1 - m.age / m.life;
+      c.fillStyle = m.fill;
+      c.beginPath();
+      c.arc(m.x, m.y, m.r * (m.fall ? 1 : 1 + m.age * 3), 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  };
+
+  const offset = () => (shake > 0 ? [(Math.random() - 0.5) * shake * 40, (Math.random() - 0.5) * shake * 40] : [0, 0]);
+
+  return { update, paint, offset, pose: (id: string) => poses.get(id) };
+};
+
+export type Animator = ReturnType<typeof animator>;

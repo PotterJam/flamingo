@@ -1,0 +1,247 @@
+defmodule Flamingo.GameModes.HorseTest do
+  use ExUnit.Case, async: true
+
+  alias Flamingo.GameModes.Horse
+  alias Flamingo.GameModes.Horse.{Course, Rules}
+
+  defp draft do
+    players = %{a: %{name: "a"}, b: %{name: "b"}}
+    context = %{roster: %{players: players, player_order: [:a, :b]}}
+    {:ok, %{state: state}} = Horse.start(Horse.new(), %{}, context)
+    state
+  end
+
+  defp ticks(state, n) do
+    Enum.reduce(1..n, state, fn _, state ->
+      {:continue, state} = Horse.tick(state)
+      state
+    end)
+  end
+
+  defp until(state, phase) do
+    case Horse.tick(state) do
+      {_, %{phase: ^phase} = state} -> state
+      {:continue, state} -> until(state, phase)
+    end
+  end
+
+  defp start, do: until(draft(), :run)
+
+  defp run(state, inputs) do
+    inputs
+    |> Enum.with_index(state.players.a.seq + 1)
+    |> Enum.reduce(state, fn {input, seq}, state ->
+      {:continue, state} = state |> Horse.input(:a, Map.put(input, :seq, seq)) |> Horse.tick()
+      state
+    end)
+  end
+
+  @idle %{x: 0, jump: false, jump_pressed: false}
+
+  test "the last coyote tick allows a jump and a buffered press launches on landing" do
+    press = %{@idle | jump: true, jump_pressed: true}
+    ledge = %{Rules.spawn(0) | x: 180}
+    off = Enum.reduce(1..3, ledge, fn _, p -> Rules.step(p, %{@idle | x: 1}, Course.bases()) end)
+    assert Rules.step(off, press, Course.bases()).vy < 0
+    late = Rules.step(off, @idle, Course.bases())
+    assert Rules.step(late, press, Course.bases()).vy > 0
+    falling = %{ledge | y: 269, grounded: false, vy: 3}
+
+    landed =
+      falling
+      |> Rules.step(press, Course.bases())
+      |> Rules.step(@idle, Course.bases())
+      |> Rules.step(@idle, Course.bases())
+
+    assert %{y: 288, grounded: true} = landed
+    assert %{vy: -22, y: 266} = Rules.step(landed, @idle, Course.bases())
+  end
+
+  test "a wall slide caps the fall and the kick resists held input for three ticks" do
+    wall = [%{kind: :beam, x: 384, y: 96, w: 32, h: 192}]
+    input = %{@idle | x: 1, jump: true}
+    slide = Rules.step(%{Rules.spawn(0) | x: 360, y: 180, vy: 16, grounded: false}, input, wall)
+    assert slide.vy == 4
+    kick = Rules.step(slide, %{input | jump_pressed: true}, wall)
+    assert %{vx: -12, vy: -22} = kick
+    locked = Enum.reduce(1..3, kick, fn _, p -> Rules.step(p, input, wall) end)
+    assert locked.x == 312
+    assert Rules.step(locked, input, wall).vx > -12
+  end
+
+  test "a four pixel ceiling graze clears, five stops the ascent" do
+    beam = [%{kind: :beam, x: 384, y: 192, w: 192, h: 32}]
+    rising = %{Rules.spawn(0) | x: 364, y: 230, vy: -14, grounded: false}
+    hold = %{@idle | jump: true}
+    assert %{x: 360, vy: -12} = Rules.step(rising, hold, beam)
+    assert %{x: 365, vy: 0} = Rules.step(%{rising | x: 365}, hold, beam)
+  end
+
+  test "a pulse only hits in its active window and leaves a near miss alone" do
+    gate = %{kind: :pulse, x: 384, y: 288, w: 96, h: 32}
+    p = %{Rules.spawn(0) | x: 365}
+    refute Course.hit(p, [gate], 59)
+    assert ^gate = Course.hit(p, [gate], 60)
+    refute Course.hit(%{p | x: 364}, [gate], 89)
+    refute Course.hit(p, [gate], 90)
+
+    saw = %{kind: :saw, x: 384, y: 288, w: 128, h: 32}
+    refute Course.hit(%{p | x: 470}, [saw], 0)
+    assert ^saw = Course.hit(%{p | x: 470}, [saw], 24)
+    assert ^saw = Course.hit(%{p | x: 470}, [saw], 24 + 48)
+  end
+
+  test "a charge clears every part under its blast and needs a target" do
+    near = %{kind: :beam, x: 320, y: 128, w: 192, h: 32, owner: :a}
+    wall = %{kind: :beam, x: 416, y: 160, w: 32, h: 192, owner: :a}
+    far = %{kind: :spikes, x: 512, y: 288, w: 64, h: 32, owner: :b}
+    charge = %{slot: 0, kind: :charge, w: 96}
+    assert {:ok, [^far]} = Course.place([near, wall, far], charge, :b, 384, 96, false)
+    assert :invalid = Course.place([far], charge, :b, 384, 96, false)
+  end
+
+  test "the sixth result ends the match and stays available on reconnect" do
+    final = until(draft(), :ended)
+    assert {{:finished, _}, _} = Horse.tick(final)
+
+    assert %{phase: :ended, final: %{round: 6, verdict: :wipeout}} =
+             Horse.view(final, :a, %{host_id: :a})
+  end
+
+  test "a held jump rises higher than a tapped one and both land back on the floor" do
+    state = start()
+    floor = state.players.a.y
+    press = %{@idle | jump: true, jump_pressed: true}
+
+    peak = fn hold ->
+      inputs =
+        [press | List.duplicate(%{press | jump_pressed: false}, hold)] ++
+          List.duplicate(@idle, 40)
+
+      {top, landed} =
+        Enum.reduce(inputs, {floor, state}, fn input, {top, state} ->
+          state = run(state, [input])
+          {min(top, state.players.a.y), state}
+        end)
+
+      assert %{y: ^floor, vy: 0, grounded: true} = landed.players.a
+      floor - top
+    end
+
+    assert peak.(20) > peak.(0)
+  end
+
+  test "pressing jump in the air does nothing and a platform stops a fall" do
+    state = start() |> update_in([:players, :a], &%{&1 | x: 100, y: 160, grounded: false})
+
+    state = run(state, [%{@idle | jump: true, jump_pressed: true}])
+    assert state.players.a.vy > 0
+
+    state = run(state, List.duplicate(@idle, 30))
+    assert %{y: 288, vy: 0, grounded: true, seq: 31} = state.players.a
+  end
+
+  test "every acknowledged input is one step and a burst drains two per tick" do
+    state = start()
+    inputs = for seq <- 1..3, do: %{seq: seq, x: 1, jump: true, jump_pressed: seq == 1}
+    expected = Enum.reduce(inputs, state.players.a, &Rules.step(&2, &1, Course.bases()))
+    state = Enum.reduce(inputs, state, &Horse.input(&2, :a, &1))
+
+    {:continue, once} = Horse.tick(state)
+    assert once.players.a.seq == 2
+    {:continue, twice} = Horse.tick(once)
+    assert Map.take(expected, [:x, :y, :vx, :vy]) == Map.take(twice.players.a, [:x, :y, :vx, :vy])
+    assert twice.players.a.seq == 3
+  end
+
+  test "a racer who goes silent leaves the race and cannot hand out points" do
+    state = start() |> put_in([:players, :a, :x], 828)
+    state = run(state, [%{@idle | x: 1}])
+    assert %{phase: :run, players: %{a: %{status: :clear}, b: %{status: :running}}} = state
+
+    assert %{phase: :score, verdict: :easy, players: %{a: %{score: 0}, b: %{status: :gone}}} =
+             ticks(state, 30)
+  end
+
+  test "walls stop horizontal movement" do
+    state = run(start(), List.duplicate(%{@idle | x: -1}, 30))
+    assert state.players.a.x == 0
+  end
+
+  test "the first pick owns a single legal placement and the route survives a solo clear" do
+    state = draft()
+    beam = Enum.find(state.cards, &(&1.kind == :beam))
+    danger = Enum.find(state.cards, &(&1.kind in [:pulse, :spikes, :saw]))
+    state = Horse.input(state, :a, {:pick, 1, beam.slot})
+    assert ^state = Horse.input(state, :b, {:pick, 1, beam.slot})
+    assert ^state = Horse.input(state, :a, {:pick, 1, danger.slot})
+    assert ^state = Horse.input(state, :a, {:place, 1, 384, 320, false})
+    state = Horse.input(state, :b, {:pick, 1, danger.slot}) |> ticks(1)
+    assert %{phase: :build, cards: []} = state
+
+    for x <- [224, 385, 544] do
+      assert ^state = Horse.input(state, :a, {:place, 1, x, 320, false})
+    end
+
+    state = Horse.input(state, :a, {:place, 1, 384, 320, false})
+    assert ^state = Horse.input(state, :a, {:place, 1, 256, 320, false})
+    assert ^state = Horse.input(state, :b, {:place, 1, 384, 320, false})
+    state = Horse.input(state, :b, {:place, 1, 384, 64, false}) |> ticks(61)
+    assert state.phase == :run
+    right = %{@idle | x: 1}
+    state = Enum.reduce(1..30, state, &Horse.input(&2, :b, Map.put(right, :seq, &1)))
+    inputs = for i <- 1..66, do: %{right | jump: true, jump_pressed: i in [11, 43]}
+    state = run(state, inputs)
+
+    assert %{
+             phase: :score,
+             verdict: :solo,
+             players: %{a: %{score: 3}, b: %{cause: :fall, score: 0}}
+           } = state
+
+    pieces = state.pieces
+    assert %{phase: :pick, round: 2, pieces: ^pieces, ghost: [_ | _]} = next = ticks(state, 150)
+    tool = Enum.find(next.cards, &(&1.kind in [:remove, :charge]))
+    other = Enum.find(next.cards, &(&1 != tool))
+
+    next =
+      Horse.input(next, :a, {:pick, 2, tool.slot})
+      |> Horse.input(:b, {:pick, 2, other.slot})
+      |> ticks(1)
+      |> Horse.input(:a, {:place, 2, 416, 64, false})
+
+    assert [%{kind: :beam}] = next.pieces
+  end
+
+  test "timeouts and unanimous clears award nothing, including bonuses" do
+    assert %{phase: :score, verdict: :wipeout, players: %{a: %{cause: :time, score: 0}}} =
+             run(start(), List.duplicate(@idle, 600))
+
+    state = start()
+    players = Map.new(state.players, fn {id, p} -> {id, %{p | x: 840, coin: true}} end)
+    state = %{state | players: players}
+    state = Enum.reduce([:a, :b], state, &Horse.input(&2, &1, Map.put(@idle, :seq, 1)))
+
+    assert %{verdict: :easy, players: %{a: %{score: 0}, b: %{score: 0}}} = ticks(state, 1)
+  end
+
+  test "traps credit a surviving owner and duplicate packets never grant extra steps" do
+    state = start()
+
+    state =
+      put_in(state.players.a.x, 828)
+      |> put_in([:players, :a, :coin], true)
+      |> put_in([:players, :b, :x], 192)
+
+    spikes = %{kind: :spikes, owner: :a, x: 192, y: 288, w: 64, h: 32}
+    state = %{state | pieces: [spikes]}
+
+    state =
+      Enum.reduce(1..5, state, fn _, s ->
+        Horse.input(s, :a, Map.merge(@idle, %{seq: 1, x: 1}))
+      end)
+      |> Horse.input(:b, Map.put(@idle, :seq, 1))
+
+    assert %{players: %{a: %{x: 840, score: 5, kills: 1}, b: %{cause: :spikes}}} = ticks(state, 1)
+  end
+end

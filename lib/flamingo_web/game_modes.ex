@@ -4,13 +4,15 @@ defmodule FlamingoWeb.GameModes do
   alias FlamingoWeb.GameModes.{
     Arena,
     Classic,
+    Horse,
     Roulette,
     Spellslingers,
     Teams,
     Telephone
   }
 
-  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena]
+  @modes [Classic, Roulette, Telephone, Teams, Spellslingers, Arena] ++
+           if(Application.compile_env(:flamingo, :dev_routes), do: [Horse], else: [])
 
   def all, do: @modes
 
