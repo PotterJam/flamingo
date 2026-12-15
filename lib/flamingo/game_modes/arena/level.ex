@@ -4,17 +4,19 @@ defmodule Flamingo.GameModes.Arena.Level do
   @catalog "priv/static/images/arena/catalog.json"
   @external_resource @catalog
   @props (@catalog |> File.read!() |> Jason.decode!())["props"]
-  @maps ~w(twilight_tower santas_grotto)
+  @maps [{"twilight_tower", 8}, {"santas_grotto", 16}]
+  @ids Enum.map(@maps, &elem(&1, 0))
 
-  def options, do: Enum.map(@maps, &{layout(&1).name, &1})
-  def select(id) when id in @maps, do: id
-  def select(_), do: hd(@maps)
+  def options, do: Enum.map(@ids, &{layout(&1).name, &1})
+  def select(id) when id in @ids, do: id
+  def select(_), do: hd(@ids)
 
-  for id <- @maps do
+  for {id, limit} <- @maps do
     file = "priv/arena/levels/#{id}.json"
     @external_resource file
     map = file |> File.read!() |> Jason.decode!()
     pieces = Geometry.pieces(map, @props)
+    spawns = for %{"kind" => "player", "at" => [x, y]} <- map["markers"], do: %{x: x, y: y}
 
     decals =
       for %{"sprite" => name} = decal <- map["decals"],
@@ -31,7 +33,8 @@ defmodule Flamingo.GameModes.Arena.Level do
       pieces: pieces,
       cells: pieces |> Enum.with_index() |> Map.new(fn {p, i} -> {i, Geometry.cells(p)} end),
       pickups: for(%{"kind" => "pickup", "at" => [x, y]} <- map["markers"], do: %{x: x, y: y}),
-      spawns: for(%{"kind" => "player", "at" => [x, y]} <- map["markers"], do: %{x: x, y: y})
+      spawns: spawns,
+      capacity: min(limit, length(spawns))
     }
 
     def layout(unquote(id)), do: unquote(Macro.escape(layout))
@@ -40,7 +43,7 @@ defmodule Flamingo.GameModes.Arena.Level do
   def cell_of(point), do: {floor(point.x / 30), floor(point.y / 30)}
   def centre({x, y}), do: %{x: x * 30 + 15, y: y * 30 + 15}
 
-  def fresh(id \\ hd(@maps)) do
+  def fresh(id \\ hd(@ids)) do
     layout = layout(id)
     walls = Enum.with_index(layout.pieces)
 

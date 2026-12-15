@@ -529,17 +529,20 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "bots share the eight player limit even when the map has spare starts" do
-    state = start(%{map: "twilight_tower", bots: Arena.max_bots()})
+    state = start(%{map: "twilight_tower", bots: 7})
+
     assert map_size(state.bots) == 6
     assert map_size(state.players) == 8
     assert {:error, :arena_full} = Arena.admit_member(state, %{id: :c, name: "c"}, %{})
   end
 
   test "bots fill only vacant grotto starts and players spawn out of sight each round" do
-    state = start(%{map: "santas_grotto", bots: Arena.max_bots()})
+    state = start(%{map: "santas_grotto", bots: 15})
     {:continue, reset} = Arena.tick(%{state | phase: :round_over, resume_at: state.tick})
     starts = Level.layout("santas_grotto").spawns
 
+    assert map_size(state.bots) == 14
+    assert map_size(state.players) == 16
     assert Map.take(state.players.b, [:x, :y]) == hd(starts)
     assert Map.take(reset.players.b, [:x, :y]) == Enum.at(starts, 1)
 
@@ -551,9 +554,12 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Map.take(joined.players.c, [:x, :y]) == Enum.at(starts, 2)
 
     for round <- [state, reset] do
-      assert length(Arena.frame(round).pickups) == 2
       positions = for {_, player} <- round.players, do: Map.take(player, [:x, :y])
-      assert Enum.sort(positions) == Enum.sort(starts)
+
+      assert length(Arena.frame(round).pickups) == 2
+      assert length(Enum.uniq(positions)) == 16
+      assert positions -- starts == []
+
       for a <- positions, b <- positions, a < b, do: refute(Rules.sees?(a, b, round.level.walls))
     end
   end

@@ -1,16 +1,12 @@
 defmodule Flamingo.GameModes.Arena do
   alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Pickups, Rules, Shots, Spawns}
 
-  @max_players 8
-  @max_bots @max_players - 1
   @impact_ms 600
   @first_mark_ms 2000
   @mark_interval_ms 180
   @hold_ms 5000
   @exit_ms 500
   @wins_needed 3
-
-  def max_bots, do: @max_bots
 
   def new,
     do: %{
@@ -37,9 +33,6 @@ defmodule Flamingo.GameModes.Arena do
 
   def admit_member(%{phase: :lobby} = state, _member, _context), do: ok(state)
 
-  def admit_member(state, _member, _context) when map_size(state.players) >= @max_players,
-    do: {:error, :arena_full}
-
   def admit_member(state, %{id: id, name: name}, context) do
     case Spawns.vacant(state.level.layout, state.players) do
       nil -> {:error, :arena_full}
@@ -62,11 +55,11 @@ defmodule Flamingo.GameModes.Arena do
     bots = Map.get(settings, :bots, 0)
     level = Level.fresh(Level.select(settings[:map]))
     order = context.roster.player_order
-    capacity = min(@max_players, length(level.layout.spawns))
+    capacity = level.layout.capacity
     vacancies = capacity - length(order)
 
     cond do
-      bots not in 0..@max_bots ->
+      bots not in 0..(capacity - 1) ->
         {:error, :invalid_bots}
 
       vacancies < 0 ->

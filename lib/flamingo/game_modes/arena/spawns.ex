@@ -1,11 +1,11 @@
 defmodule Flamingo.GameModes.Arena.Spawns do
   alias Flamingo.GameModes.Arena.Rules
 
-  def vacant(%{spawns: points} = layout, players) when map_size(players) < length(points) do
+  def vacant(layout, players) when map_size(players) < layout.capacity do
     diameter = 2 * Rules.radius()
 
     point =
-      Enum.find(points, fn point ->
+      Enum.find(layout.spawns, fn point ->
         Enum.all?(players, fn {_, p} ->
           not p.alive or (point.x - p.x) ** 2 + (point.y - p.y) ** 2 >= diameter ** 2
         end)

@@ -79,6 +79,18 @@
   z-index: 1;
 }
 
+#arena-roster:has(li:nth-child(9)) {
+  li {
+    grid-template-columns: 3.4em auto 1.2em;
+    grid-template-rows: 3.4em;
+    width: auto;
+  }
+
+  img { grid-column: 1; }
+  span { grid-area: 1 / 2; }
+  b { grid-area: 1 / 3; }
+}
+
 #arena-roster button:enabled {
   pointer-events: auto;
   cursor: pointer;
@@ -154,6 +166,18 @@
 .arena-board ol {
   border-top: .13em solid var(--arena-amber);
   padding-top: .5em;
+}
+
+.arena-board #arena-scores:has(li:nth-child(9)) {
+  display: block;
+  columns: 2;
+  column-gap: 1.5em;
+  font-size: .84em;
+
+  li {
+    break-inside: avoid;
+    padding-block: .18em;
+  }
 }
 
 .arena-board :is(button, p) { margin-top: 1.5em; }

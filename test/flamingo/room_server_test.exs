@@ -1260,18 +1260,20 @@ defmodule Flamingo.RoomServerTest do
 
   test "an oversized lobby can retry Arena after a player leaves", %{room_id: room_id} do
     tokens =
-      for n <- 1..9 do
+      for n <- 1..17 do
         {:ok, token, _} = join_connected(room_id, "Player #{n}")
         token
       end
 
-    for map <- ["santas_grotto", "twilight_tower"] do
-      assert {:error, {:arena_capacity, 8}} =
-               start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: map})
-    end
+    assert {:error, {:arena_capacity, 16}} =
+             start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "santas_grotto"})
 
     :ok = leave_as(room_id, List.last(tokens))
-    assert :ok = start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "twilight_tower"})
+
+    assert {:error, {:arena_capacity, 8}} =
+             start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "twilight_tower"})
+
+    assert :ok = start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "santas_grotto"})
     assert {:error, :arena_full} = Rooms.join(room_id, "Late")
   end
 

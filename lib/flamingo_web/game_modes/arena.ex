@@ -23,8 +23,6 @@ defmodule FlamingoWeb.GameModes.Arena do
   def live_view, do: FlamingoWeb.ArenaLive
   def path(room_id, token), do: ~p"/game/#{room_id}/arena?resume_token=#{token}"
 
-  @bot_range 0..Flamingo.GameModes.Arena.max_bots()
-
   def preload(assigns) do
     assigns = assign(assigns, :level, Level.select(assigns.map))
 
@@ -53,7 +51,7 @@ defmodule FlamingoWeb.GameModes.Arena do
         field={@form[:bots]}
         type="select"
         label="Bots"
-        options={bot_options()}
+        options={bot_range(@form[:map].value)}
         id="arena-bots-select"
       />
       <.input
@@ -73,12 +71,12 @@ defmodule FlamingoWeb.GameModes.Arena do
     """
   end
 
-  defp bot_options, do: Enum.map(@bot_range, &{"#{&1}", "#{&1}"})
+  defp bot_range(map), do: 0..(Level.layout(Level.select(map)).capacity - 1)
 
   def parse_settings(params) do
     bots =
       case Integer.parse(to_string(params["bots"])) do
-        {n, ""} when n in @bot_range -> n
+        {n, ""} -> if n in bot_range(params["map"]), do: n, else: 0
         _ -> 0
       end
 
