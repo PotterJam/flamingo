@@ -270,7 +270,8 @@ defmodule FlamingoWeb.ScribbleLiveTest do
              :single_stroke,
              :straight_lines,
              :rotating_canvas,
-             :mirror
+             :mirror,
+             :wrapped_present
            ]
 
     view = enter_scribble(conn, view, room_id, p1_token)

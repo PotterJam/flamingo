@@ -1,5 +1,18 @@
 [
   {
+    "date": "2026-12-14",
+    "entries": [
+      {"type": "feature", "text": "Christmas has come to Flamingo. Enjoy festive avatars and snowfall, optional presents and Teams jumper rounds, plus wrapped-present Roulette drawings."},
+      {"type": "feature", "text": "Arena now has animated animal avatars, Twilight Tower and Santa's Grotto maps, destructible cover, grenades, medkits and spectator controls."}
+    ]
+  },
+  {
+    "date": "2026-12-11",
+    "entries": [
+      {"type": "feature", "text": "Newly saved Classic, Roulette and Teams games now keep score-history charts to revisit later."}
+    ]
+  },
+  {
     "date": "2026-12-08",
     "entries": [
       {"type": "new_mode", "text": "Arena: battle in a top-down shootout, with last-player-standing rounds, optional bots and fog of war."}
