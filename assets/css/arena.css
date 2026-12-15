@@ -15,6 +15,20 @@
   font-family: var(--arena-face);
 }
 
+#arena-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #11102580;
+  font: italic 900 34vmin/1 var(--arena-face);
+  color: var(--arena-amber);
+}
+
+#arena-countdown:empty { opacity: 0; }
+#arena-countdown:not(:empty) ~ #arena-crosshair { visibility: hidden; }
+
 .arena-test-action {
   cursor: pointer;
   background: var(--arena-ink);
@@ -148,6 +162,7 @@
 @keyframes arena-appear { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: no-preference) {
+  #arena-countdown:empty { transition: opacity 300ms linear; }
   .arena-result { animation: arena-open .48s linear both; }
   .arena-plate { animation: arena-slide .6s ease-out both; }
   .arena-strip img { animation: arena-portrait .6s ease-out both; }

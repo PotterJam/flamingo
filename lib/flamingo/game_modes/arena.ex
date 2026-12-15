@@ -1,6 +1,7 @@
 defmodule Flamingo.GameModes.Arena do
   alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Pickups, Rules, Shots, Spawns}
 
+  @load_wait_seconds 15
   @impact_ms 600
   @first_mark_ms 2000
   @mark_interval_ms 180
@@ -11,6 +12,7 @@ defmodule Flamingo.GameModes.Arena do
   def new,
     do: %{
       phase: :lobby,
+      loading: [],
       settings: %{fog: true, bots_fire: false},
       round: 1,
       wins: %{},
@@ -40,12 +42,16 @@ defmodule Flamingo.GameModes.Arena do
     end
   end
 
+  def connection_changed(%{phase: :loading} = state, id, :offline, _context),
+    do: ok(%{state | loading: List.delete(state.loading, id)})
+
   def connection_changed(state, _id, _status, _context), do: ok(state)
 
   def remove_member(state, id, _removed, _context) do
     ok(%{
       state
       | players: Map.delete(state.players, id),
+        loading: List.delete(state.loading, id),
         player_order: List.delete(state.player_order, id),
         inputs: Map.delete(state.inputs, id)
     })
@@ -70,7 +76,10 @@ defmodule Flamingo.GameModes.Arena do
 
         state = %{
           state
-          | level: level,
+          | phase: :loading,
+            loading: Enum.filter(order, &context.roster.players[&1].connected),
+            resume_at: @load_wait_seconds * Rules.tick_rate(),
+            level: level,
             pickups: Pickups.fresh(level.layout.pickups),
             bots: Map.new(hunters),
             settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire]))
@@ -86,7 +95,7 @@ defmodule Flamingo.GameModes.Arena do
             add_player(state, id, "Bot " <> number, bot_animal(state))
           end)
 
-        ok(%{state | phase: :playing}, [{:start_ticking, Rules.tick_rate()}])
+        ok(state, [{:start_ticking, Rules.tick_rate()}])
     end
   end
 
@@ -159,6 +168,8 @@ defmodule Flamingo.GameModes.Arena do
     Map.put(state.winner, :elapsed, elapsed)
   end
 
+  def input(state, id, :ready), do: %{state | loading: List.delete(state.loading, id)}
+
   def input(state, id, input) when is_map_key(state.players, id),
     do: %{state | inputs: Map.update(state.inputs, id, [input], &[input | &1])}
 
@@ -169,7 +180,8 @@ defmodule Flamingo.GameModes.Arena do
     {status(state), state}
   end
 
-  defp simulate(%{phase: phase} = state) when phase in [:impact, :round_over] do
+  defp simulate(%{phase: phase} = state)
+       when phase in [:loading, :countdown, :impact, :round_over] do
     players =
       Enum.reduce(state.inputs, state.players, fn {id, [latest | _]}, players ->
         put_in(players[id].seq, latest.seq)
@@ -269,6 +281,10 @@ defmodule Flamingo.GameModes.Arena do
       round: state.round,
       wins: state.wins,
       phase: state.phase,
+      countdown:
+        if(state.phase == :countdown,
+          do: ceil((state.resume_at - state.tick) / Rules.tick_rate())
+        ),
       winner: state.winner && state.winner.id,
       pickups: state.pickups.active,
       grenades: state.grenades,
@@ -294,6 +310,13 @@ defmodule Flamingo.GameModes.Arena do
       shots: state.shots
     }
   end
+
+  defp advance(%{phase: :loading} = state)
+       when state.loading == [] or state.tick >= state.resume_at,
+       do: countdown(%{state | loading: []})
+
+  defp advance(%{phase: :countdown} = state) when state.tick >= state.resume_at,
+    do: %{state | phase: :playing, resume_at: nil}
 
   defp advance(%{phase: :playing} = state) do
     case for({id, %{alive: true}} <- state.players, do: id) do
@@ -357,13 +380,14 @@ defmodule Flamingo.GameModes.Arena do
     end)
   end
 
+  defp countdown(state),
+    do: %{state | phase: :countdown, resume_at: state.tick + 3 * Rules.tick_rate()}
+
   defp next_round(state) do
     %{
       state
-      | phase: :playing,
-        round: state.round + 1,
+      | round: state.round + 1,
         winner: nil,
-        resume_at: nil,
         players: spawn_players(state),
         bots: Map.new(state.bots, fn {id, _} -> {id, Bots.hunter()} end),
         inputs: %{},
@@ -374,6 +398,7 @@ defmodule Flamingo.GameModes.Arena do
         blasts: [],
         shots: []
     }
+    |> countdown()
   end
 
   defp bot_animal(state) do

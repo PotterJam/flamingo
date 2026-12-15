@@ -14,6 +14,11 @@ defmodule FlamingoWeb.ArenaChannel do
     end
   end
 
+  def handle_in("ready", _, socket) do
+    Rooms.input(socket.assigns.room_id, :ready)
+    {:noreply, socket}
+  end
+
   def handle_in(
         "input",
         %{

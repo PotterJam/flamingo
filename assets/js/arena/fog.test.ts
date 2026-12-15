@@ -187,7 +187,7 @@ test("only movement after the breaking input crosses the pane during replay", ()
 test("a pickup stays visible until the remote player reaches the collection tick", () => {
   const remote = interpolate(world);
   const frame: Frame = {
-    tick: 10, round: 1, phase: "playing", players: [{ ...cat, grenades: 0 }], winner: null, wins: {},
+    tick: 10, round: 1, phase: "playing", countdown: null, players: [{ ...cat, grenades: 0 }], winner: null, wins: {},
     shots: [], broken: [], damage: {}, pickups: [{ kind: "grenade", x: 234, y: 108 }], grenades: [], blasts: [],
   };
   remote.push(frame);
@@ -211,7 +211,7 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
   cover.receive({ round: 1, broken: [], damage: {}, blasts: [] }, 0);
   const shot = { shooter: cat.id, hit: "victim", lethal: true, damage: 34, x1: 200, y1: 108, x2: 60, y2: 108 };
   const frame: Frame = {
-    tick: 10, round: 1, phase: "playing", players: [cat], winner: null, wins: {},
+    tick: 10, round: 1, phase: "playing", countdown: null, players: [cat], winner: null, wins: {},
     shots: [shot], broken: [[0, 180]], damage: {}, pickups: [], grenades: [], blasts: [],
   };
   remote.push(frame);

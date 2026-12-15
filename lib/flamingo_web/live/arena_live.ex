@@ -54,6 +54,7 @@ defmodule FlamingoWeb.ArenaLive do
         <div :if={!@result} id="arena-roster">
           <.scores scores={@streams.scores} viewer={@viewer_id} roster={true} />
         </div>
+        <output id="arena-countdown" phx-update="ignore" aria-label="Seconds to start"></output>
         <canvas
           id="arena-crosshair"
           phx-update="ignore"

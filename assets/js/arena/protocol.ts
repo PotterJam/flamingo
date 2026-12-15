@@ -70,7 +70,8 @@ export type Frame = {
   tick: number;
   round: number;
   wins: Record<string, number>;
-  phase: "playing" | "impact" | "round_over" | "ended";
+  phase: "loading" | "countdown" | "playing" | "impact" | "round_over" | "ended";
+  countdown: number | null;
   winner: string | null;
   players: Player[];
   pickups: Pickup[];

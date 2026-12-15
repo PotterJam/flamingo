@@ -104,6 +104,9 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   };
 
   return {
+    get ready() {
+      return !!textures && lighting.revision > 0;
+    },
     furniture: (ctx: CanvasRenderingContext2D) => props.draw(ctx, broken, "furniture"),
     partitions: (ctx: CanvasRenderingContext2D) => props.draw(ctx, broken, "partitions"),
     update, drawShadows, drawDebris: debris.draw,

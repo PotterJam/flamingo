@@ -26,6 +26,7 @@ interface ArenaGameHook {
 const ArenaGame = {
   mounted(this: ArenaGameHook) {
     const canvas = this.el;
+    const countdown = document.querySelector<HTMLOutputElement>("#arena-countdown")!;
     const respawn = document.querySelector<HTMLButtonElement>("#arena-respawn");
     const fogged = canvas.dataset.fog === "true";
     const ctx = canvas.getContext("2d")!;
@@ -54,6 +55,7 @@ const ArenaGame = {
     let world: World | null = null;
     let destruction: ReturnType<typeof createDestruction>;
     let frame: Frame | null = null;
+    let ready = false;
     let prediction: ReturnType<typeof predict> | null = null;
     let fog: ReturnType<typeof createFog> | null = null;
     let others: ReturnType<typeof interpolate> | null = null;
@@ -100,6 +102,7 @@ const ArenaGame = {
         world = joined;
         destruction = createDestruction(joined);
         frame = null;
+        ready = false;
         prediction = predict(joined, destruction.before);
         others = interpolate(joined);
         resize();
@@ -108,6 +111,8 @@ const ArenaGame = {
         preload = undefined;
       },
       onFrame: (next) => {
+        if (next.countdown !== frame?.countdown) countdown.value = next.countdown?.toString() ?? "";
+
         if (next.round !== frame?.round) {
           camera = createCamera();
           input.reset();
@@ -120,6 +125,7 @@ const ArenaGame = {
         const server = next.players.find((player) => player.id === world?.you);
         const hits = next.shots.concat(next.blasts.flatMap((blast) => blast.hits));
         if (server) {
+          if (frame?.phase === "countdown" && next.phase === "playing") input.sample(server);
           if (refill) refill.hidden = !server.alive || server.grenades > 0 || next.phase !== "playing";
           updateCover(destruction.receive(next, server.seq));
           prediction?.reconcile(server, next.phase);
@@ -253,7 +259,7 @@ const ArenaGame = {
 
       input.setView(own, offset);
       canvas.toggleAttribute("data-spectating", spectating);
-      if (frame.phase === "playing" || frame.phase === "impact") {
+      if (frame.phase === "countdown" || frame.phase === "playing" || frame.phase === "impact") {
         for (const { id, alive } of frame.players) {
           const button = document.getElementById(`watch-${id}`) as HTMLButtonElement | null;
           if (!button) continue;
@@ -301,6 +307,11 @@ const ArenaGame = {
         snapshot.pickups,
         seen,
       );
+
+      if (frame.phase === "loading" && !ready && renderer?.ready(own.animal)) {
+        ready = true;
+        net.ready();
+      }
     };
 
     let raf = requestAnimationFrame(render);

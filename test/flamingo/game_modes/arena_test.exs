@@ -6,7 +6,9 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   defp start(settings) do
     players =
-      for id <- [:b, :a], into: %{}, do: {id, %{name: to_string(id), avatar: %{"head" => 0}}}
+      for id <- [:b, :a],
+          into: %{},
+          do: {id, %{name: to_string(id), avatar: %{"head" => 0}, connected: true}}
 
     context = %{roster: %{players: players, player_order: [:b, :a]}}
     {:ok, %{state: state}} = Arena.start(Arena.new(), settings, context)
@@ -15,6 +17,7 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   defp game(a, b, settings \\ %{}) do
     start(settings)
+    |> Map.merge(%{phase: :playing, loading: [], resume_at: nil})
     |> Map.put(:pickups, Pickups.fresh([]))
     |> update_in([:players, :a], &Map.merge(&1, Level.centre(a)))
     |> update_in([:players, :b], &Map.merge(&1, Level.centre(b)))
@@ -43,6 +46,50 @@ defmodule Flamingo.GameModes.ArenaTest do
   defp finish_impact(state) do
     {:continue, state} = Arena.tick(%{state | tick: state.tick + 17})
     state
+  end
+
+  test "a missing player stops holding up the first countdown on disconnect or after 15 seconds" do
+    state = start(%{}) |> Arena.input(:a, :ready)
+    {:ok, %{state: offline}} = Arena.connection_changed(state, :b, :offline, %{})
+    assert {:continue, %{phase: :countdown}} = Arena.tick(offline)
+
+    {:continue, waiting} = Arena.tick(%{state | tick: 448})
+    assert %{phase: :loading, countdown: nil} = Arena.frame(waiting)
+    {:continue, countdown} = Arena.tick(waiting)
+    assert %{phase: :countdown, countdown: 3} = Arena.frame(countdown)
+    assert Arena.input(countdown, :b, :ready) == countdown
+  end
+
+  test "both maps count down three seconds without running bots or banking player actions" do
+    for {_, map} <- Level.options() do
+      state = start(%{map: map, bots: 1, bots_fire: true})
+      input = %{move: {1, 0}, aim: 0, fire: true, throw: true, reload: false, view_tick: 0}
+
+      waiting = state |> Arena.input(:a, :ready) |> Arena.input(:a, :ready)
+      {:continue, waiting} = waiting |> Arena.input(:a, Map.put(input, :seq, 0)) |> Arena.tick()
+      assert %{phase: :loading, countdown: nil} = Arena.frame(waiting)
+      assert waiting.players == state.players
+      assert waiting.bots == state.bots
+
+      {:continue, initial} = waiting |> Arena.input(:b, :ready) |> Arena.tick()
+
+      ready =
+        Enum.reduce(1..90, initial, fn seq, state ->
+          seconds = 3 - div(seq - 1, 30)
+          assert %{phase: :countdown, countdown: ^seconds} = Arena.frame(state)
+          {:continue, next} = state |> Arena.input(:a, Map.put(input, :seq, seq)) |> Arena.tick()
+
+          assert next.players == put_in(initial.players.a.seq, seq).players
+          assert next.bots == initial.bots
+          assert %{shots: [], grenades: []} = next
+          next
+        end)
+
+      assert %{phase: :playing, countdown: nil} = Arena.frame(ready)
+      {:continue, live} = Arena.tick(ready)
+      assert live.players.a == ready.players.a
+      refute live.bots == initial.bots
+    end
   end
 
   test "batched clicks cannot shorten the interval and idle ticks count toward it" do
@@ -153,6 +200,11 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   test "Twilight Tower stocks its markers again after both pickups are taken" do
     state = start(%{map: "twilight_tower"})
+
+    {:continue, state} =
+      state |> Arena.input(:a, :ready) |> Arena.input(:b, :ready) |> Arena.tick()
+
+    {:continue, state} = Arena.tick(%{state | tick: state.resume_at - 1})
     assert [first, second] = Arena.frame(state).pickups
 
     players =
@@ -382,8 +434,14 @@ defmodule Flamingo.GameModes.ArenaTest do
 
   test "a solo self-elimination resets the round even with multiple passive bots left" do
     for bots <- [0, 2] do
-      roster = %{players: %{a: %{name: "a", avatar: %{"head" => 0}}}, player_order: [:a]}
+      roster = %{
+        players: %{a: %{name: "a", avatar: %{"head" => 0}, connected: true}},
+        player_order: [:a]
+      }
+
       {:ok, %{state: state}} = Arena.start(Arena.new(), %{bots: bots}, %{roster: roster})
+      {:continue, state} = state |> Arena.input(:a, :ready) |> Arena.tick()
+      {:continue, state} = Arena.tick(%{state | tick: state.resume_at - 1})
       g = %{shooter: :a, x: state.players.a.x, y: state.players.a.y, vx: 0, vy: 0, fuse: 1}
       {:continue, state} = Arena.tick(%{state | grenades: [g]})
       assert %{phase: :round_over, winner: nil, wins: %{}} = state
@@ -420,6 +478,8 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert [%{id: :b, alive: true, wins: 0}, %{id: :a, alive: true, wins: 1}] = scores
     assert scores == Arena.view(next, :b, roster).scores
 
+    assert %{phase: :countdown, countdown: 3, winner: nil} = Arena.frame(next)
+    {:continue, next} = Arena.tick(%{next | tick: next.tick + 89})
     {:continue, next} = Arena.tick(put_in(next.players.b.alive, false))
 
     assert %{kills: 0, marks: [], duration: 7500, match: false} =
@@ -449,7 +509,7 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     {:continue, held} = Arena.tick(%{state | tick: state.tick + 229})
     assert held.phase == :round_over
-    assert {:continue, %{phase: :playing, round: 2}} = Arena.tick(held)
+    assert {:continue, %{phase: :countdown, round: 2}} = Arena.tick(held)
   end
 
   test "the deciding round keeps its result after the match ends and the winner leaves" do
@@ -516,6 +576,16 @@ defmodule Flamingo.GameModes.ArenaTest do
              Arena.view(finish_impact(state), first, %{host_id: first}).result
   end
 
+  test "all starts are out of sight of each other, including spare starts" do
+    for {_, map} <- Level.options() do
+      %{walls: walls, layout: %{spawns: starts}} = Level.fresh(map)
+
+      for a <- starts, b <- starts, a < b do
+        refute Rules.sees?(a, b, walls)
+      end
+    end
+  end
+
   test "every player start and pickup spot has room for the full player radius" do
     for {_, map} <- Level.options() do
       %{walls: walls, layout: %{spawns: starts, pickups: pickups}} = Level.fresh(map)
@@ -531,6 +601,9 @@ defmodule Flamingo.GameModes.ArenaTest do
   test "bots share the eight player limit even when the map has spare starts" do
     state = start(%{map: "twilight_tower", bots: 7})
 
+    starts = state.level.layout.spawns
+    assert length(starts) == 13
+    assert Enum.uniq(starts) == starts
     assert map_size(state.bots) == 6
     assert map_size(state.players) == 8
     assert {:error, :arena_full} = Arena.admit_member(state, %{id: :c, name: "c"}, %{})
@@ -573,8 +646,6 @@ defmodule Flamingo.GameModes.ArenaTest do
       assert length(Arena.frame(round).pickups) == 2
       assert length(Enum.uniq(positions)) == 16
       assert positions -- starts == []
-
-      for a <- positions, b <- positions, a < b, do: refute(Rules.sees?(a, b, round.level.walls))
     end
   end
 

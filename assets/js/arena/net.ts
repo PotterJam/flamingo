@@ -12,6 +12,7 @@ export const connect = (room: string, token: string, on: Handlers) => {
   channel.on("frame", on.onFrame);
 
   return {
+    ready: () => channel.push("ready", {}),
     send: (input: Input) => channel.push("input", input),
     stop: () => socket.disconnect(),
   };

@@ -1284,7 +1284,14 @@ defmodule Flamingo.RoomServerTest do
     :ok = start_game_as(room_id, token, %{game_mode: :arena, map: "santas_grotto"})
 
     {:ok, %{map: "santas_grotto"}} = Rooms.open_channel(room_id, token)
-    assert_receive {:frame, %{players: [%{x: start, animal: "axolotl"}]}}
+    assert_receive {:frame, %{phase: :loading, countdown: nil}}, 1_000
+    Rooms.input(room_id, :ready)
+
+    assert_receive {:frame,
+                    %{phase: :countdown, countdown: 3, players: [%{x: start, animal: "axolotl"}]}},
+                   1_000
+
+    assert_receive {:frame, %{phase: :playing, players: [%{x: ^start}]}}, 4_000
 
     for seq <- 1..3,
         do:
