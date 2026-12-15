@@ -156,12 +156,16 @@ const ArenaGame = {
       if (!world || !prediction || !others || !at || !server) return;
       const { shotAim, ...sampled } = input.sample(at);
       if (frame?.phase !== "playing" || !server.alive || server.stun) return;
+      const held = prediction.gun()!;
       const { input: next, event } = prediction.apply({
         ...sampled,
         fire: !!shotAim,
         view_tick: others.renderTick(),
       });
-      if (next.toss && server.weapon === "shotgun") sounds.toss();
+      if (next.toss && held.weapon === "shotgun") {
+        others.toss(prediction.position()!, next, held.ammo);
+        sounds.toss();
+      }
       if (next.throw && server.grenades && server.seq >= thrown) {
         thrown = next.seq;
         sounds.toss();

@@ -21,6 +21,7 @@ const world: World = {
   max_health: 100,
   speed: 240,
   tick_rate: 30,
+  toss: { step: 42, flight: 6, radius: 6 },
   pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10, range: 1e9, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, spread: [-0.3, 0, 0.3] },
 };
@@ -209,6 +210,33 @@ test("only movement after the breaking input crosses the pane during replay", ()
     prediction.reconcile({ ...player, seq }, "playing");
     expect(prediction.position()?.x).toBe(126);
   }
+});
+
+test("a local throw moves before acknowledgement, stops at cover and yields to the confirmed drop", () => {
+  const view = interpolate(world);
+  const me = { ...cat, id: world.you, x: 30, y: 108 };
+  const frame: Frame = {
+    tick: 10, round: 1, phase: "playing", players: [me], winner: null, wins: {},
+    shots: [], broken: [], damage: {}, pickups: [], grenades: [], blasts: [],
+  };
+  view.push(frame);
+  const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, reload: false, view_tick: 10 };
+  view.toss(me, input, 0);
+  expect(view.snapshot(10).pickups).toMatchObject([{ x: 50, ammo: 0 }]);
+  expect(view.snapshot(10.5).pickups[0].x).toBeGreaterThan(50);
+
+  const gun = { kind: "shotgun" as const, owner: me.id, seq: 1, ammo: 0, x: 72, y: 108 };
+  const ack = { ...frame, tick: 11, players: [{ ...me, seq: 1 }], pickups: [{ ...gun, flight: 5 }] };
+  view.push(ack);
+  expect(view.snapshot(12).pickups).toMatchObject([{ x: 114, flight: 0 }]);
+  const landed = { ...ack, tick: 13, pickups: [{ ...gun, x: 107 }] };
+  view.push(landed);
+  expect(view.snapshot(13).pickups).toEqual(landed.pickups);
+
+  const spectator = interpolate({ ...world, you: cat.id });
+  spectator.push(ack);
+  spectator.push({ ...ack, tick: 12, pickups: [{ ...gun, flight: 4, x: 114 }] });
+  expect(spectator.snapshot(11.5).pickups).toMatchObject([{ x: 93, flight: 4.5 }]);
 });
 
 test("a pickup stays visible until the remote player reaches the collection tick", () => {

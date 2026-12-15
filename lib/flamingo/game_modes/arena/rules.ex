@@ -5,6 +5,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @view %{width: 1056, height: 594}
   @radius 14
   @speed 240
+  @toss %{step: 42, flight: 6, radius: 6}
   @max_health 100
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
@@ -29,6 +30,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   def radius, do: @radius
   def pistol, do: @pistol
   def shotgun, do: @shotgun
+  def toss, do: @toss
   def max_health, do: @max_health
 
   def world(map) do
@@ -44,6 +46,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       tick_rate: @tick_rate,
       pistol: @pistol,
       shotgun: @shotgun,
+      toss: @toss,
       max_health: @max_health,
       vision: @vision,
       floors: layout.floors,

@@ -27,16 +27,18 @@ export const move = (at: Position, input: Input, world: World): Position => {
   return settle({ x: at.x + input.x * step, y: at.y + input.y * step }, world);
 };
 
-export const distance = (from: Position, dx: number, dy: number, p: Piece) => {
+export const distance = (from: Position, dx: number, dy: number, p: Piece, padding = 0) => {
   const x = (from.x - p.x) * p.c + (from.y - p.y) * p.s;
   const y = (from.y - p.y) * p.c - (from.x - p.x) * p.s;
   const u = dx * p.c + dy * p.s;
   const v = dy * p.c - dx * p.s;
-  if ((!u && Math.abs(x) > p.w / 2) || (!v && Math.abs(y) > p.h / 2)) return FAR;
-  const a = u ? (-p.w / 2 - x) / u : -FAR;
-  const b = u ? (p.w / 2 - x) / u : FAR;
-  const c = v ? (-p.h / 2 - y) / v : -FAR;
-  const d = v ? (p.h / 2 - y) / v : FAR;
+  const w = p.w / 2 + padding;
+  const h = p.h / 2 + padding;
+  if ((!u && Math.abs(x) > w) || (!v && Math.abs(y) > h)) return FAR;
+  const a = u ? (-w - x) / u : -FAR;
+  const b = u ? (w - x) / u : FAR;
+  const c = v ? (-h - y) / v : -FAR;
+  const d = v ? (h - y) / v : FAR;
   const enter = Math.max(0, Math.min(a, b), Math.min(c, d));
   return enter <= Math.min(Math.max(a, b), Math.max(c, d)) ? enter : FAR;
 };

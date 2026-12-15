@@ -1,4 +1,6 @@
-import type { Frame, World } from "./protocol";
+import type { Frame, Input, World } from "./protocol";
+import type { Position } from "./rules";
+import { predictToss } from "./toss";
 
 const DELAY_TICKS = 2;
 const KEEP_SHOT_TICKS = 10;
@@ -13,6 +15,7 @@ export const interpolate = (world: World) => {
   const frames: Frame[] = [];
   let presented = -1;
   let origin = Infinity;
+  let local: ReturnType<typeof predictToss> | undefined;
 
   const renderTick = () => (performance.now() - origin) / tickMs - DELAY_TICKS;
 
@@ -20,6 +23,7 @@ export const interpolate = (world: World) => {
     if (frames.at(-1)?.round !== frame.round) {
       frames.length = 0;
       presented = -1;
+      local = undefined;
     }
     origin = Math.min(origin, performance.now() - frame.tick * tickMs);
     frames.push(frame);
@@ -27,10 +31,32 @@ export const interpolate = (world: World) => {
     while (frames.length > 2 && frames[0].tick <= oldest) frames.shift();
   };
 
-  const snapshot = (at = renderTick()) => {
+  const pickups = (at: number, a: Frame, b?: Frame, t = 0) => {
+    if (!local && !a.pickups.some((p) => p.kind === "shotgun" && p.flight)) return a.pickups;
+
+    const items = a.pickups.map((item) => {
+      if (item.kind !== "shotgun" || !item.flight || !b) return item;
+      const to = b.pickups.find((p) => p.kind === "shotgun" && p.owner === item.owner && p.seq === item.seq);
+      if (!to) return item;
+      return { ...item, x: lerp(item.x, to.x, t), y: lerp(item.y, to.y, t), flight: item.flight - t };
+    });
+
+    if (!local) return items;
+    const { seq } = local;
+    const index = items.findIndex((p) => p.kind === "shotgun" && p.owner === world.you && p.seq === seq && p.flight);
+    if (index >= 0) items[index] = local.draw(at);
+    else if (a.phase === "playing" && a.players.some((p) => p.id === world.you && p.seq < seq)) items.push(local.draw(at));
+    else local = undefined;
+    return items;
+  };
+
+  const snapshot = (at = renderTick()): Pick<Frame, "players" | "pickups"> & { phase?: Frame["phase"] } => {
     const next = frames.findIndex((frame) => frame.tick > at);
-    if (next === -1) return frames.at(-1) ?? { players: [], pickups: [], phase: undefined };
-    if (next === 0) return frames[0];
+    if (next <= 0) {
+      const frame = frames.at(next);
+      if (!frame) return { players: [], pickups: [], phase: undefined };
+      return { players: frame.players, pickups: pickups(at, frame), phase: frame.phase };
+    }
     const a = frames[next - 1];
     const b = frames[next];
     const t = (at - a.tick) / (b.tick - a.tick);
@@ -45,7 +71,11 @@ export const interpolate = (world: World) => {
         aim: lerpAngle(from.aim, player.aim, t),
       };
     });
-    return { players, pickups: a.pickups, phase: a.phase };
+    return { players, pickups: pickups(at, a, b, t), phase: a.phase };
+  };
+
+  const toss = (from: Position, input: Input, ammo: number) => {
+    local = predictToss(world, from, input, ammo, snapshot(input.view_tick).players);
   };
 
   const shots = (at = renderTick()) => {
@@ -69,5 +99,5 @@ export const interpolate = (world: World) => {
     }) ?? [];
   };
 
-  return { push, snapshot, shots, grenades, renderTick };
+  return { push, snapshot, shots, grenades, renderTick, toss };
 };

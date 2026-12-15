@@ -124,10 +124,10 @@ defmodule Flamingo.GameModes.ArenaTest do
     toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
     {:continue, flying} = state |> Arena.input(:a, toss) |> Arena.tick()
     assert %{weapon: :pistol, grenades: 1} = flying.players.a
-    assert [%{flight: 11, ammo: 4}] = Arena.frame(flying).pickups
+    assert [%{flight: 5, ammo: 4, x: x}] = Arena.frame(flying).pickups
+    assert x == state.players.a.x + 42
 
-    {:continue, hit} =
-      Enum.reduce(1..3, {:continue, flying}, fn _, {:continue, s} -> Arena.tick(s) end)
+    {:continue, hit} = Arena.tick(flying)
 
     assert %{stun: 24, health: 100, weapon: :pistol, x: x} = hit.players.b
     assert [%{ammo: 4}] = Arena.frame(hit).pickups
