@@ -14,10 +14,12 @@ import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 import { drawPickup } from "./pickups";
 import { createStrides } from "./stride";
 import { createGroundLights } from "./groundLights";
+import { createWorld } from "./gpu";
+import type { Sight } from "./webgl";
 
 const YOU = "#f472b6";
 
-export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene) => {
+export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene, host?: HTMLElement) => {
   const { room, cover } = scene;
   const fog = createFogMask();
   const groundLights = createGroundLights(world.decals);
@@ -25,7 +27,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   const study = document.querySelector("#arena-respawn") && location.hash;
   const models = prepareModels(scene.art, world.level);
   const compare = study === "#compare" ? compareModels(ctx, world, room.lighting) : null;
-  const film = createFilm(ctx.canvas.width, ctx.canvas.height);
+  const output = host && createWorld(host, world, scene);
+  const film = host ? null : createFilm(ctx.canvas.width, ctx.canvas.height);
   const strides = createStrides(world.speed);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
@@ -45,7 +48,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     effects: Effects,
     grenades: Grenade[],
     pickups: Pickup[],
-    seen: { polygons: Position[][]; sensed: Player[]; strength: number } | null,
+    seen: Sight | null,
   ) => {
     const { impact, reduced } = effects;
     const victim = impact && (players.find((p) => p.id === impact.id) ?? seen?.sensed.find((p) => p.id === impact.id));
@@ -58,18 +61,23 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     drawing = true;
     heldSize = hold ? { width, height } : null;
     let showPair = false;
+    const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects);
+    let masked = !!seen;
+    const strike = (x: number, y: number) => {
+      if (!impact) return;
+      if (gpu) return gpu.strike(x, y, impact);
+      ctx.save();
+      ctx.translate(x, y);
+      drawImpact(ctx, impact);
+      ctx.restore();
+    };
     const drawPlayer = (player: Player) => {
       const x = player.x - camera.x,
         y = player.y - camera.y;
       if (x < -48 || y < -48 || x > camera.width + 48 || y > camera.height + 48) return;
       const own = player.id === world.you;
       const angle = own && player.alive ? ownAim : player.aim;
-      if (impact?.id === player.id) {
-        ctx.save();
-        ctx.translate(player.x, player.y);
-        drawImpact(ctx, impact);
-        ctx.restore();
-      }
+      if (impact?.id === player.id) strike(player.x, player.y);
       const cel = models(player.animal);
       const model = cel?.draw;
       const step = strides.step(player.id);
@@ -101,6 +109,13 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
 
         const silhouette = player.id === target?.id;
         const marked = !posed && !silhouette;
+        if (gpu) {
+          if (silhouette) gpu.silhouette(true);
+          gpu.body(body.canvas, player.x, player.y, marked ? 0.52 : 1);
+          if (silhouette) gpu.silhouette(false);
+          if (marked) gpu.paint(player.x, player.y, 12, c => markBody(c, player, own));
+          return;
+        }
         ctx.save();
         if (silhouette) ctx.filter = "brightness(0)";
         if (marked) ctx.globalAlpha = 0.52;
@@ -114,6 +129,16 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         motion = { x: player.x, y: player.y, time, angle };
         motions.set(player.id, motion);
       }
+      const held = scene.held[player.weapon]();
+      if (gpu) {
+        if (own && !target) gpu.ring(player.x, player.y);
+        if (target) gpu.silhouette(true);
+        if (cel && held) gpu.cels(camera, masked, player, angle, time, motion, step, cel.sheet, held);
+        else gpu.paint(player.x, player.y, 56, c => drawCharacter(c, player, angle, time, world, room.lighting, motion, step, model, held));
+        if (target) gpu.silhouette(false);
+        motion.time = time;
+        return;
+      }
       if (own && !target) {
         ctx.strokeStyle = `${YOU}bb`;
         ctx.lineWidth = 2;
@@ -122,62 +147,81 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.stroke();
       }
       if (target) ctx.filter = "brightness(0)";
-      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, scene.held[player.weapon]());
+      drawCharacter(ctx, player, angle, time, world, room.lighting, motion, step, model, held);
       if (target) ctx.filter = "none";
       motion.time = time;
     };
     ctx.save();
     ctx.scale(width / camera.width, height / camera.height);
     ctx.translate(-camera.x, -camera.y);
-    room.floor(ctx);
-    groundLights?.(ctx, camera, reduced ? null : time);
-    cover.drawShadows(ctx);
-    const fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
-
-    for (const blast of effects.blasts) drawScorch(ctx, blast);
-    cover.drawDebris(ctx);
-    drawStains(ctx, effects.splats);
+    let fade: HTMLCanvasElement | null = null;
+    if (gpu) {
+      ctx.clearRect(camera.x, camera.y, camera.width, camera.height);
+    } else {
+      room.floor(ctx);
+      groundLights?.(ctx, camera, reduced ? null : time);
+      cover.drawShadows(ctx);
+      fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
+      for (const blast of effects.blasts) drawScorch(ctx, blast);
+      cover.drawDebris(ctx);
+      drawStains(ctx, effects.splats);
+    }
     if (!target) {
-      for (const item of pickups) drawPickup(ctx, item, scene, reduced ? 0 : time);
+      for (const item of pickups) {
+        if (gpu) gpu.paint(item.x, item.y, 36, c => drawPickup(c, item, scene, reduced ? 0 : time));
+        else drawPickup(ctx, item, scene, reduced ? 0 : time);
+      }
     }
     if (target) {
       const palette = death ? "death" : ownAnimal;
-      drawImpactFrame(ctx, camera, target.x - camera.x, target.y - camera.y, target.cel === "strike", palette);
+      if (gpu) gpu.impactFrame(target, palette);
+      else drawImpactFrame(ctx, camera, target.x - camera.x, target.y - camera.y, target.cel === "strike", palette);
     }
-    if (impact && !victim) {
-      ctx.save();
-      ctx.translate(impact.x, impact.y);
-      drawImpact(ctx, impact);
-      ctx.restore();
-    }
+    if (impact && !victim) strike(impact.x, impact.y);
     if (!target || !death) {
-      for (const shot of tracers) drawTracer(ctx, shot, Math.max(0, shot.age * 1000 / world.tick_rate), reduced);
+      for (const shot of tracers) {
+        const ms = Math.max(0, shot.age * 1000 / world.tick_rate);
+        if (gpu) gpu.tracer(shot, ms, reduced);
+        else drawTracer(ctx, shot, ms, reduced);
+      }
     }
     players.forEach(drawPlayer);
-    drawSpray(ctx, effects.specks, !!target);
-    if (!target) {
-      for (const g of grenades) drawGrenade(ctx, g, reduced, scene);
-      for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, reduced, scene.blast);
+    if (gpu) {
+      for (const drop of effects.specks) {
+        gpu.paint(drop.x, drop.y, drop.tail > 20 ? 64 : 28, c => drawSpray(c, [drop], !!target));
+      }
+      if (!target) {
+        for (const g of grenades) gpu.paint(g.x, g.y, 64, c => drawGrenade(c, g, reduced, scene));
+        gpu.blasts(time, effects);
+      }
+      gpu.furniture(!!target);
+      masked = false;
+      seen?.sensed.forEach(drawPlayer);
+      gpu.finish(seen, time, effects);
+    } else {
+      drawSpray(ctx, effects.specks, !!target);
+      if (!target) {
+        for (const g of grenades) drawGrenade(ctx, g, reduced, scene);
+        for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, reduced, scene.blast);
+      }
+      if (fade) fog.mask(ctx, !!target);
+      ctx.save();
+      if (target) ctx.filter = "brightness(0)";
+      cover.furniture(ctx);
+      ctx.restore();
+      seen?.sensed.forEach(drawPlayer);
+      if (target) ctx.filter = "brightness(0)";
+      room.walls(ctx);
+      cover.partitions(ctx);
     }
-    if (fade) fog.mask(ctx, !!target);
-
-    ctx.save();
-    if (target) ctx.filter = "brightness(0)";
-    cover.furniture(ctx);
     ctx.restore();
 
-    seen?.sensed.forEach(drawPlayer);
-    if (target) ctx.filter = "brightness(0)";
-    room.walls(ctx);
-    cover.partitions(ctx);
-    ctx.restore();
-
-    if (!target) {
+    if (!gpu && !target) {
       const filtered = room.glow && film?.apply(ctx, room.glow, camera, time, fade);
       if (fade && !filtered) fog.shade(ctx);
     }
 
-    if (impact?.cel === "release") {
+    if (!gpu && impact?.cel === "release") {
       ctx.save();
       ctx.globalAlpha = impact.strength;
       ctx.filter = "brightness(1.55) saturate(0.8)";
@@ -188,12 +232,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     ctx.scale(width / view.width, height / view.height);
     drawHud(hud, ownAim, mouse, view, camera);
     ctx.restore();
-    if (effects.grayscale > 0) {
-      ctx.save();
-      ctx.filter = `grayscale(${effects.grayscale})`;
-      ctx.drawImage(ctx.canvas, 0, 0);
-      ctx.restore();
-    }
+    ctx.canvas.style.filter = effects.grayscale > 0 ? `grayscale(${effects.grayscale})` : "";
     if (showPair) compare?.show();
     drawing = false;
   };
@@ -211,7 +250,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       bodies.clear();
     },
     stop() {
+      ctx.canvas.style.filter = "";
       scene.art.stop();
+      output?.stop();
       film?.stop();
     },
   };

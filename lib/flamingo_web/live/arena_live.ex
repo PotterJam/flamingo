@@ -41,6 +41,13 @@ defmodule FlamingoWeb.ArenaLive do
     ~H"""
     <Layouts.app flash={@flash} background="" show_logo={false} show_sound_controls={false}>
       <main id="arena-game" class="arena-ui fixed inset-0">
+        <div
+          id="arena-world"
+          phx-update="ignore"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0"
+        >
+        </div>
         <canvas
           :if={@resume_token}
           id="arena-game-canvas"
@@ -49,7 +56,7 @@ defmodule FlamingoWeb.ArenaLive do
           data-room={@room_id}
           data-token={@resume_token}
           data-fog={to_string(@fog)}
-          class="size-full cursor-none"
+          class="relative size-full cursor-none"
         />
         <div :if={!@result} id="arena-roster">
           <.scores scores={@streams.scores} viewer={@viewer_id} roster={true} />

@@ -107,7 +107,7 @@ const ArenaGame = {
         others = interpolate(joined);
         resize();
         renderer?.stop();
-        renderer = createRenderer(ctx, destruction.displayed, startScene(joined, preload));
+        renderer = createRenderer(ctx, destruction.displayed, startScene(joined, preload), document.getElementById("arena-world")!);
         preload = undefined;
       },
       onFrame: (next) => {
