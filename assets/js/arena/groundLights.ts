@@ -45,7 +45,7 @@ export const createGroundLights = (decals: World["decals"]) => {
     });
   }
 
-  return (ctx: CanvasRenderingContext2D, camera: World["view"] & { x: number; y: number }, time: number | null) => {
+  const draw = (ctx: CanvasRenderingContext2D, camera: World["view"] & { x: number; y: number }, time: number | null) => {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     for (const { x, y, halo, brightness } of bulbs) {
@@ -56,4 +56,5 @@ export const createGroundLights = (decals: World["decals"]) => {
     }
     ctx.restore();
   };
+  return Object.assign(draw, { bulbs });
 };

@@ -14,9 +14,11 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   let damage: Record<number, number> = {};
   let broken = new Map<number, number>();
   let textures: Record<string, ImageBitmap | undefined> | undefined;
+  let revision = 0;
 
   const paint = (recast = true) => {
     if (!textures) return;
+    revision++;
     props.paint(textures, damage);
     contact.clearRect(0, 0, width, height);
     props.draw(contact, broken, "furniture");
@@ -104,6 +106,9 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   };
 
   return {
+    props, casts: casts.canvas, contact: contact.canvas,
+    get revision() { return revision; },
+    get broken() { return broken; },
     get ready() {
       return !!textures && lighting.revision > 0;
     },

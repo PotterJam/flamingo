@@ -118,5 +118,5 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
     }
   };
 
-  return { paint, draw };
+  return { paint, draw, tiles, sheet: sheet.canvas, scale };
 };

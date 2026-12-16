@@ -382,7 +382,10 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
     bursts.push(burst(id, direction, animate));
   };
 
-  const draw = (ctx: CanvasRenderingContext2D) => {
+  const draw = (ctx: CanvasRenderingContext2D | {
+    fragment: (image: ImageBitmap, sprite: number, x: number, y: number, size: number, angle: number, tilt: number, bright: boolean, glint: boolean) => void;
+    settled: (canvas: HTMLCanvasElement, left: number, top: number, scale: number, remaining: number) => void;
+  }) => {
     const image = sheet;
     if (!image) return;
     const now = performance.now();
@@ -401,10 +404,18 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
         const z = 4 * arc * (1 - arc) * part.lift * (bounce ? 0.14 : 1);
         const worldX = p.x + x * p.c - y * p.s;
         const worldY = p.y + x * p.s + y * p.c;
-        const target = t === 1 ? floor : ctx;
+        const angle = Math.atan2(p.s, p.c) + part.angle + part.spin * (1 - travel);
+        const tilt = glass ? 0.2 + 0.8 * Math.abs(Math.cos(t * Math.PI * 3)) : 1;
+        const bright = glass && Math.abs(t - 0.33) < 0.06;
+        const glint = glass && sprite === atlas.glint[0];
+        if (t < 1 && "fragment" in ctx) {
+          ctx.fragment(image, sprite, worldX, worldY - z, size, angle, tilt, bright, glint);
+          return true;
+        }
+        const target = t === 1 || "fragment" in ctx ? floor : ctx;
         target.save();
         target.translate(worldX, worldY - z);
-        target.rotate(Math.atan2(p.s, p.c) + part.angle + part.spin * (1 - travel));
+        target.rotate(angle);
         if (t === 1) {
           const light = lighting.at(worldX, worldY).level;
           target.globalAlpha = (glass ? 0.64 : 0.73) + light * 0.26;
@@ -412,13 +423,13 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
           target.shadowOffsetY = (size > 12 ? 2 : 1) * scale;
           target.shadowBlur = size > 12 ? 2 * scale : 0;
         } else if (glass) {
-          target.scale(1, 0.2 + 0.8 * Math.abs(Math.cos(t * Math.PI * 3)));
-          if (Math.abs(t - 0.33) < 0.06) target.globalCompositeOperation = "lighter";
+          target.scale(1, tilt);
+          if (bright) target.globalCompositeOperation = "lighter";
         }
         const w = image.width / 4, h = w * 0.75;
         const high = (size * h) / w;
         target.drawImage(image, (sprite % 4) * w, Math.floor(sprite / 4) * h, w, h, -size / 2, -high / 2, size, high);
-        if (glass && sprite === atlas.glint[0]) {
+        if (glint) {
           target.globalCompositeOperation = "lighter";
           target.fillStyle = "#b7f5ff";
           target.fillRect(-size * 0.21, -0.5, size * 0.38, 1);
@@ -427,8 +438,9 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
         return t < 1;
       });
     }
-    for (const { floor: { canvas }, left, top } of bursts) {
-      ctx.drawImage(canvas, left, top, canvas.width / scale, canvas.height / scale);
+    for (const { floor: { canvas }, left, top, parts } of bursts) {
+      if ("settled" in ctx) ctx.settled(canvas, left, top, scale, parts.length);
+      else ctx.drawImage(canvas, left, top, canvas.width / scale, canvas.height / scale);
     }
   };
 
