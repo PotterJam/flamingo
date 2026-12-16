@@ -149,6 +149,25 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{ammo: 7, grenades: 0} = free.players.b
   end
 
+  test "a thrower must leave and re-enter a close drop even with batched movement" do
+    state = game({10, 3}, {11, 3})
+    state = put_in(state.players.a.weapon, :shotgun)
+    state = put_in(state.players.b.x, state.players.a.x + 28)
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+    {:continue, hit} = state |> Arena.input(:a, toss) |> Arena.tick()
+    back = %{toss | seq: 2, move: {-1, 0}, toss: false}
+    away = hit |> Arena.input(:a, back) |> Arena.input(:a, %{back | seq: 3})
+    {:continue, outside} = Arena.tick(away)
+    assert outside.players.a.weapon == :pistol
+
+    for state <- [away, outside] do
+      {:continue, returned} =
+        state |> Arena.input(:a, %{back | seq: 4, move: {1, 0}}) |> Arena.tick()
+
+      assert returned.players.a.weapon == :shotgun
+    end
+  end
+
   test "a throw travels ten tiles and leaves room for the pickup beside a wall" do
     state = game({10, 7}, {10, 10})
     state = put_in(state.players.a.weapon, :shotgun)
@@ -768,6 +787,20 @@ defmodule Flamingo.GameModes.ArenaTest do
       for point <- starts ++ pickups do
         assert Rules.clear?(point, point, walls, :movement)
         assert Rules.settle(point, walls) == point
+      end
+
+      player = %{start(%{map: map}).players.a | grenades: 0}
+      players = Map.new(starts, &{&1, Map.merge(player, &1)})
+
+      for spot <- pickups, kind <- [:grenade, :shotgun] do
+        pool = pickup(kind, spot)
+        assert {^pool, ^players} = Pickups.step(pool, players, 1)
+        {_, %{a: equipped}} = Pickups.step(pool, %{a: Map.merge(player, spot)}, 2)
+
+        case kind do
+          :grenade -> assert equipped.grenades == 1
+          :shotgun -> assert %{weapon: :shotgun, ammo: 4} = equipped
+        end
       end
     end
   end

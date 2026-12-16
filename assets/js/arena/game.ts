@@ -134,7 +134,8 @@ const ArenaGame = {
 
           const listener = camera.listener() ?? server;
           for (const player of next.players) {
-            if (player.stun === 1) sounds.nearby(destruction.displayed, listener, player, "smack");
+            if (player.stun !== 1 || frame?.players.some((p) => p.id === player.id && p.stun === 1)) continue;
+            sounds.nearby(destruction.displayed, listener, player, "smack");
           }
         }
         frame = next;

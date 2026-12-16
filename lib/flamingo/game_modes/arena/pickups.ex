@@ -14,21 +14,12 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   end
 
   def step(pool, players, tick, paths \\ %{}) do
-    active =
-      Enum.map(pool.active, fn
-        %{owner: id} = drop ->
-          if players[id] && Geometry.distance(players[id], drop) <= @drop_reach,
-            do: drop,
-            else: Map.delete(drop, :owner)
-
-        item ->
-          item
-      end)
-
-    pool = stock(%{pool | active: active}, tick)
+    active = pool.active
+    pool = stock(pool, tick)
 
     Enum.reduce(pool.active, {pool, players}, fn item, {pool, players} ->
       paths = if item in active, do: paths, else: %{}
+      {item, paths, pool} = release(item, paths, players, pool)
 
       case collector(item, players, paths) do
         nil ->
@@ -48,6 +39,29 @@ defmodule Flamingo.GameModes.Arena.Pickups do
       end
     end)
   end
+
+  defp release(%{owner: id} = drop, paths, players, pool) do
+    path =
+      Map.get(paths, id, [])
+      |> Enum.reverse()
+      |> Enum.drop_while(&(Geometry.distance(&1, drop) <= @drop_reach))
+
+    if path == [] && players[id] && Geometry.distance(players[id], drop) <= @drop_reach do
+      {drop, paths, pool}
+    else
+      item = Map.delete(drop, :owner)
+
+      active =
+        Enum.map(pool.active, fn
+          ^drop -> item
+          other -> other
+        end)
+
+      {item, Map.put(paths, id, path), %{pool | active: active}}
+    end
+  end
+
+  defp release(item, paths, _players, pool), do: {item, paths, pool}
 
   defp stock(%{due: []} = pool, _tick), do: pool
   defp stock(%{due: [next | _]} = pool, tick) when next > tick, do: pool
