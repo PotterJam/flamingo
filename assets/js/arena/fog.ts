@@ -72,7 +72,7 @@ export const createFog = (world: World) => {
       );
       if (exposed) visible.push(other);
     }
-    return { polygons, sensed, visible };
+    return { origins, polygons, sensed, visible };
   };
   return { view, polygon };
 };

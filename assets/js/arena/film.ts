@@ -17,7 +17,7 @@ export function createFilm(width: number, height: number) {
   }
 }
 
-function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
+export function linkProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const program = gl.createProgram();
   if (!program) throw Error("Cannot create film program");
   const shader = (type: number, src: string) => {
@@ -29,16 +29,22 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     gl.attachShader(program, s);
     gl.deleteShader(s);
   };
-  shader(
-    gl.VERTEX_SHADER,
+  shader(gl.VERTEX_SHADER, vertex);
+  shader(gl.FRAGMENT_SHADER, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)!);
+  return program;
+}
+
+export function filmProgram(gl: WebGL2RenderingContext) {
+  return linkProgram(
+    gl,
     `out vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}`,
-  );
-  shader(
-    gl.FRAGMENT_SHADER,
     `precision highp float;
  precision highp int;
  in vec2 uv;out vec4 result;uniform sampler2D scene,lights,visibility;
- uniform bool fogged;
+ uniform bool fogged,impact;
+ uniform float release, grayscale;
  const vec3 weights=vec3(.2126,.7152,.0722);
  uniform uint tick;
  uniform vec4 camera;
@@ -64,6 +70,10 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  vec2 px=1./vec2(textureSize(scene,0));
  vec2 d=uv-.5;
  vec3 centre=sampleScene(uv);
+ if(impact){
+   result=vec4(mix(centre,vec3(dot(centre,weights)),grayscale),1.);
+   return;
+ }
  vec3 neighbours=(sampleScene(uv+px)+sampleScene(uv-px)
                  +sampleScene(uv+vec2(px.x,-px.y))+sampleScene(uv+vec2(-px.x,px.y)))*.25;
  vec3 col=centre+clamp((centre-neighbours)*.40,-.045,.045);
@@ -88,10 +98,15 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
  luma=mix(grey,luma,seen);
  float response=mix(1.,4.*luma*(1.-luma),grain.y);
  col+=.08*.29*response*emulsion((gl_FragCoord.xy-.5)/grain.x);
- result=vec4(col,1.);}`,
+ col=clamp(col,0.,1.);
+ vec3 flash=clamp(1.55*mix(vec3(dot(col,weights)),col,.8),0.,1.);
+ col=mix(col,flash,release);
+ result=vec4(mix(col,vec3(dot(col,weights)),grayscale),1.);}`,
   );
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)!);
+}
+
+function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
+  const program = filmProgram(gl);
   gl.useProgram(program);
   for (const [i, key] of ["scene", "lights", "visibility"].entries()) {
     gl.activeTexture(gl.TEXTURE0 + i);
