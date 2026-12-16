@@ -6,8 +6,8 @@ import type { Scene } from "./scene";
 
 const MARGIN = 16;
 const HUD_SCALE = 4;
-const CROSSHAIR = 13;
-const CROSSHAIR_GAP = 6;
+const CROSSHAIR = 11.5;
+const CROSSHAIR_GAP = 4.5;
 const MAGAZINE_HEIGHT = 58;
 
 const bullet = new Path2D("M0 -3V-8Q0 -11 3 -13Q6 -11 6 -8V-3ZM0 -2H6V0H0Z");
@@ -29,7 +29,6 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
     warning: token("warning"),
     empty: token("empty"),
     wall: token("wall"),
-    cursor: token("cursor"),
     count,
     countScale,
   };
@@ -70,7 +69,7 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
 
 const createCrosshair = (style: Style) => {
   const cursor = document.querySelector<HTMLCanvasElement>("#arena-crosshair")!;
-  const centre = CROSSHAIR + 3;
+  const centre = CROSSHAIR + 1;
   cursor.width = cursor.height = centre * 2 * HUD_SCALE;
   const ctx = cursor.getContext("2d")!;
   ctx.scale(HUD_SCALE, HUD_SCALE);
@@ -85,13 +84,10 @@ const createCrosshair = (style: Style) => {
     ctx.moveTo(dx * CROSSHAIR_GAP, dy * CROSSHAIR_GAP);
     ctx.lineTo(dx * CROSSHAIR, dy * CROSSHAIR);
   }
-  ctx.lineCap = "square";
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = style.ink;
-  ctx.stroke();
-  ctx.lineCap = "butt";
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = style.cursor;
+
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = style.amber;
   ctx.stroke();
 
   return (mouse: Position, spectating: boolean, view: World["view"]) => {
