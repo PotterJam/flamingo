@@ -99,7 +99,9 @@ defmodule Flamingo.GameModes.Horse.Rules do
 
     x =
       Enum.reduce(solids, x, fn s, x ->
-        if touches?(%{p | x: x}, s), do: if(dx > 0, do: s.x - 24, else: s.x + s.w), else: x
+        if touches?(%{p | x: x}, s) and not touches?(p, s),
+          do: if(dx > 0, do: s.x - 24, else: s.x + s.w),
+          else: x
       end)
 
     at = %{
@@ -121,7 +123,12 @@ defmodule Flamingo.GameModes.Horse.Rules do
           end
     }
 
-    case Enum.find(solids, &touches?(at, &1)) do
+    entered =
+      Enum.find(solids, fn s ->
+        touches?(at, s) and if(vy < 0, do: s.y + s.h <= p.y + 16, else: s.y >= p.y + 16)
+      end)
+
+    case entered do
       nil ->
         if body and p.surface == :belt, do: %{at | vx: x - p.x}, else: at
 

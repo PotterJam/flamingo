@@ -37,7 +37,7 @@ export const step = (from: Body, control: Input | "body", everything: Platform[]
   const dx = vx + (p.surface === "belt" ? 5 : 0);
   let x = clamp(p.x + dx, 0, 936);
   const touches = (s: Platform, x: number, y: number) => x < s.x + s.w && x + 24 > s.x && y < s.y + s.h && y + 32 > s.y;
-  for (const s of solids) if (touches(s, x, p.y)) x = dx > 0 ? s.x - 24 : s.x + s.w;
+  for (const s of solids) if (touches(s, x, p.y) && !touches(s, p.x, p.y)) x = dx > 0 ? s.x - 24 : s.x + s.w;
   const at: Body = {
     x,
     y: Math.max(0, p.y + vy),
@@ -50,7 +50,7 @@ export const step = (from: Body, control: Input | "body", everything: Platform[]
     buffer: jump ? 0 : Math.max(0, buffer - 1),
     coyote: jump ? 0 : p.grounded ? 3 : Math.max(0, p.coyote - 1),
   };
-  const s = solids.find((s) => touches(s, x, at.y));
+  const s = solids.find((s) => touches(s, x, at.y) && (vy < 0 ? s.y + s.h <= p.y + 16 : s.y >= p.y + 16));
   if (!s) return body && p.surface === "belt" ? { ...at, vx: x - p.x } : at;
   if (vy < 0) {
     const edge = x < s.x ? s.x - 24 : s.x + s.w;

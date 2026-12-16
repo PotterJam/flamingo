@@ -69,6 +69,19 @@ defmodule Flamingo.GameModes.HorseTest do
     assert Rules.step(locked, input, wall).vx > -12
   end
 
+  test "a lift beside the finish platform carries its rider up instead of through the wall" do
+    lift = %{id: 1, kind: :lift, x: 640, y: 352, w: 64, h: 32, owner: :b}
+    rider = %{Rules.spawn(0) | x: 660, y: 320, surface: :lift}
+
+    ridden =
+      Enum.reduce(1..40, rider, fn t, p ->
+        Rules.step(p, @idle, Course.solids(:station, [lift], t, %{}))
+      end)
+
+    expected = %{x: 660, y: 352 - Course.lift(40) - 32, grounded: true, surface: :lift}
+    assert expected == Map.take(ridden, [:x, :y, :grounded, :surface])
+  end
+
   test "a four pixel ceiling graze clears, five stops the ascent" do
     beam = [%{kind: :beam, x: 384, y: 192, w: 192, h: 32}]
     rising = %{Rules.spawn(0) | x: 364, y: 230, vy: -14, grounded: false}
