@@ -147,7 +147,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
     ox = target.x - shot.x
     oy = target.y - shot.y
     t = ox * dx + oy * dy
-    radius = Rules.radius()
+    radius = Rules.hit_radius()
     if t > 0 and ox * ox + oy * oy - t * t <= radius * radius, do: t
   end
 end

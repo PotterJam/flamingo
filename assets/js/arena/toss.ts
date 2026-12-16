@@ -3,7 +3,7 @@ import { distance, settle, type Position } from "./rules";
 
 export const predictToss = (world: World, from: Position, input: Input, ammo: number, players: Player[]) => {
   const { step, flight, radius, rebound, clearance } = world.toss;
-  const contact = world.radius + radius;
+  const contact = world.hit_radius + world.toss.hit_radius;
   let dx = Math.cos(input.aim);
   let dy = Math.sin(input.aim);
   const path = [from];

@@ -149,6 +149,22 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{ammo: 7, grenades: 0} = free.players.b
   end
 
+  test "grazing shots and thrown guns hit up to their respective edges" do
+    state = game({10, 3}, {13, 3})
+    state = put_in(state.level.walls, [])
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+
+    for {offset, health, stun} <- [{15, 66, 30}, {15.1, 100, 30}, {25, 100, 30}, {25.1, 100, 0}] do
+      target = put_in(state.players.b.y, state.players.a.y + offset)
+      assert fire(target).players.b.health == health
+
+      armed = put_in(target.players.a.weapon, :shotgun)
+      {:continue, flying} = armed |> Arena.input(:a, toss) |> Arena.tick()
+      {:continue, next} = Arena.tick(flying)
+      assert next.players.b.stun == stun
+    end
+  end
+
   test "a thrower must leave and re-enter a close drop even with batched movement" do
     state = game({10, 3}, {11, 3})
     state = put_in(state.players.a.weapon, :shotgun)

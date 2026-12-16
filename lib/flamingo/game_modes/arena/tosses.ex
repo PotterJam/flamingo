@@ -20,8 +20,8 @@ defmodule Flamingo.GameModes.Arena.Tosses do
   end
 
   def step(tosses, walls, players, pool) do
-    %{radius: padding, clearance: clearance} = Rules.toss()
-    radius = Rules.radius() + padding
+    %{radius: padding, hit_radius: hit_radius, clearance: clearance} = Rules.toss()
+    radius = Rules.hit_radius() + hit_radius
 
     Enum.reduce(tosses, {[], players, pool}, fn gun, {flying, players, pool} ->
       step = if gun.bounced, do: Rules.toss().rebound, else: Rules.toss().step

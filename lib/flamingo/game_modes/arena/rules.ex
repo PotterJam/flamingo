@@ -4,8 +4,9 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @tick_rate 30
   @view %{width: 1056, height: 594}
   @radius 14
+  @hit_radius 15
   @speed 240
-  @toss %{step: 50, flight: 6, radius: 6, rebound: 25, clearance: 24}
+  @toss %{step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24}
   @max_health 100
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
@@ -28,6 +29,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
 
   def tick_rate, do: @tick_rate
   def radius, do: @radius
+  def hit_radius, do: @hit_radius
   def pistol, do: @pistol
   def shotgun, do: @shotgun
   def toss, do: @toss
@@ -42,6 +44,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       height: layout.height,
       view: @view,
       radius: @radius,
+      hit_radius: @hit_radius,
       speed: @speed,
       tick_rate: @tick_rate,
       pistol: @pistol,

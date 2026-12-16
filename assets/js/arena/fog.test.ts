@@ -17,11 +17,12 @@ const world: World = {
   pieces: [{ x: 150, y: 135, w: 60, h: 90, c: 1, s: 0, material: "concrete", hits: null, blocks_view: true }],
   vision: { eyes: 8, reach: 0.85, sense: 90 },
   radius: 14,
+  hit_radius: 15,
   you: "observer",
   max_health: 100,
   speed: 240,
   tick_rate: 30,
-  toss: { step: 50, flight: 6, radius: 6, rebound: 25, clearance: 24 },
+  toss: { step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24 },
   pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10, range: 1e9, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, spread: [-0.3, 0, 0.3] },
 };
@@ -222,8 +223,8 @@ test("a local throw predicts the rebound before acknowledgement and yields to th
   view.push(frame);
   const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, reload: false, view_tick: 10 };
   view.toss(me, input, 0);
-  expect(view.snapshot(10).pickups).toMatchObject([{ x: 50, ammo: 0 }]);
-  expect(view.snapshot(10.5).pickups[0].x).toBeGreaterThan(50);
+  expect(view.snapshot(10).pickups).toMatchObject([{ x: 55, ammo: 0 }]);
+  expect(view.snapshot(10.5).pickups[0].x).toBeGreaterThan(55);
 
   const gun = { kind: "shotgun" as const, owner: me.id, seq: 1, ammo: 0, x: 80, y: 108 };
   const ack = { ...frame, tick: 11, players: [{ ...me, seq: 1 }], pickups: [{ ...gun, flight: 5 }] };

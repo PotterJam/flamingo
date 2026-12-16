@@ -25,11 +25,12 @@ type Weapon = { magazine: number; cooldown: number; damage: number; range: numbe
 export type World = Level & {
   view: { width: number; height: number };
   radius: number;
+  hit_radius: number;
   speed: number;
   tick_rate: number;
   pistol: Weapon & { reload: number; knockback: number };
   shotgun: Weapon;
-  toss: { step: number; flight: number; radius: number; rebound: number; clearance: number };
+  toss: { step: number; flight: number; radius: number; hit_radius: number; rebound: number; clearance: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
   you: string;

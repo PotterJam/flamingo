@@ -118,7 +118,7 @@ const ray = (from: Position, aim: number, targets: Player[], world: World, range
     const ox = target.x - from.x;
     const oy = target.y - from.y;
     const t = ox * dx + oy * dy;
-    const crosses = t > 0 && t < wall && ox * ox + oy * oy - t * t <= world.radius * world.radius;
+    const crosses = t > 0 && t < wall && ox * ox + oy * oy - t * t <= world.hit_radius ** 2;
     return crosses ? [{ target, t }] : [];
   });
   const nearest = hits.sort((a, b) => a.t - b.t)[0];
