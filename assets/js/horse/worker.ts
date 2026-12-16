@@ -96,10 +96,10 @@ function frame(p: Player, a: Pose) {
   return p.vy > 4 ? "fall" : "tuck";
 }
 
+export const stamp = (c: CanvasRenderingContext2D, suit: string, cell: keyof typeof frames) =>
+  c.drawImage(sheets.get(suit)!, cells.indexOf(cell) * size, 0, size, size, -32, -51, 64, 64);
+
 export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: Pose) {
-  const sheet = sheets.get(suit)!;
-  const stamp = (cell: keyof typeof frames) =>
-    c.drawImage(sheet, cells.indexOf(cell) * size, 0, size, size, -32, -51, 64, 64);
   c.save();
   c.scale(a.face, 1);
   if (p.cause) {
@@ -110,7 +110,7 @@ export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: 
       c.rotate(-17 * t);
       const hat = Math.min(1, (0.34 - t) * 12);
       c.scale(hat, hat);
-      stamp("hat");
+      stamp(c, suit, "hat");
       c.restore();
     }
     const travel = Math.min(1, t * 18);
@@ -124,6 +124,6 @@ export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: 
   } else {
     c.scale(2 - a.s, a.s);
   }
-  stamp(frame(p, a));
+  stamp(c, suit, frame(p, a));
   c.restore();
 }

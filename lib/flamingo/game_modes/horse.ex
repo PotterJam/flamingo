@@ -1,7 +1,7 @@
 defmodule Flamingo.GameModes.Horse do
   alias Flamingo.GameModes.Horse.{Course, Level, Rules}
 
-  @rounds 6
+  @goal 12
   @silence 30
   @capacity 12
   @rewind 15
@@ -118,7 +118,7 @@ defmodule Flamingo.GameModes.Horse do
       :fired
     ])
     |> Map.merge(%{
-      rounds: @rounds,
+      goal: @goal,
       players: for(id <- state.player_order, do: Map.drop(state.players[id], [:path, :heard]))
     })
   end
@@ -138,6 +138,7 @@ defmodule Flamingo.GameModes.Horse do
       coin: false,
       kills: 0,
       cause: nil,
+      finish: nil,
       heard: 0,
       path: []
     }
@@ -179,6 +180,7 @@ defmodule Flamingo.GameModes.Horse do
              coin: false,
              kills: 0,
              cause: nil,
+             finish: nil,
              path: []
          }}
       end)
@@ -284,8 +286,8 @@ defmodule Flamingo.GameModes.Horse do
           seen = clock(p.seq + 1, t)
           own = Course.solids(state.level, state.pieces, seen, state.fired)
           at = Level.shove(level, Rules.step(p, :body, own), seen, state.fired, own)
-          status = if finished?(at, level), do: :clear, else: :out
-          {id, %{at | status: status, seq: p.seq + 1, path: trail(at, state.tick)}}
+          at = if finished?(at, level), do: %{at | status: :clear, finish: seen}, else: at
+          {id, %{at | seq: p.seq + 1, path: trail(at, state.tick)}}
 
         {id, %{status: :running} = p} when state.tick - p.heard >= @silence ->
           {id, %{p | status: :gone}}
@@ -373,7 +375,7 @@ defmodule Flamingo.GameModes.Horse do
           %{at | status: :out, cause: :fall}
 
         finished?(at, level) ->
-          %{at | status: :clear}
+          %{at | status: :clear, finish: seen}
 
         true ->
           at
@@ -418,11 +420,13 @@ defmodule Flamingo.GameModes.Horse do
         true -> :split
       end
 
+    first = clears |> Enum.map(&state.players[&1].finish) |> Enum.min(fn -> nil end)
+
     players =
       Map.new(state.players, fn {id, p} ->
         gain =
           if p.status == :clear and verdict != :easy do
-            2 + p.kills + if(p.coin, do: 1, else: 0) + if(verdict == :solo, do: 1, else: 0)
+            if(p.finish == first, do: 3, else: 2) + p.kills + if(p.coin, do: 1, else: 0)
           else
             0
           end
@@ -436,7 +440,7 @@ defmodule Flamingo.GameModes.Horse do
         [id | _] -> players[id].path
       end
 
-    phase = if state.round == @rounds, do: :ended, else: :score
+    phase = if Enum.any?(players, fn {_, p} -> p.score >= @goal end), do: :ended, else: :score
     %{state | phase: phase, remaining: 150, verdict: verdict, players: players, ghost: ghost}
   end
 

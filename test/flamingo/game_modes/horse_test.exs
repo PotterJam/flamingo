@@ -160,11 +160,35 @@ defmodule Flamingo.GameModes.HorseTest do
     assert :invalid = Course.place(:station, [far], charge, :b, 384, 96, false)
   end
 
-  test "the sixth result ends the match and stays available on reconnect" do
-    final = until(draft(), :ended)
+  test "the first finisher outscores later ones and reaching the winning score ends the match" do
+    players = %{a: %{name: "a"}, b: %{name: "b"}, c: %{name: "c"}}
+    context = %{roster: %{players: players, player_order: [:a, :b, :c]}}
+    {:ok, %{state: state}} = Horse.start(Horse.new(), %{}, context)
+    state = until(state, :run)
+
+    state =
+      Enum.reduce([:a, :b], state, fn id, state ->
+        update_in(state.players[id], &%{&1 | x: 828, y: 224})
+      end)
+
+    right = Map.merge(@idle, %{seq: 1, x: 1})
+
+    later =
+      state
+      |> Horse.input(:b, right)
+      |> ticks(1)
+      |> Horse.input(:a, %{right | seq: 2})
+      |> ticks(1)
+
+    later = update_in(later.players.c, &%{&1 | status: :out, cause: :fall, y: 448})
+
+    assert %{phase: :score, players: %{a: %{gain: 2}, b: %{gain: 3}, c: %{gain: 0}}} =
+             until(later, :score)
+
+    final = later |> put_in([:players, :a, :score], 10) |> until(:ended)
     assert {{:finished, _}, _} = Horse.tick(final)
 
-    assert %{phase: :ended, final: %{round: 6, verdict: :wipeout}} =
+    assert %{phase: :ended, final: %{goal: 12, players: [%{id: :a, score: 12}, _, _]}} =
              Horse.view(final, :a, %{host_id: :a})
   end
 

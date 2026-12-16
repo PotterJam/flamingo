@@ -5,6 +5,7 @@ import { connect } from "./net";
 import { predict } from "./prediction";
 import { color, draw, factory, piece } from "./draw";
 import { createSounds } from "./sound";
+import { stamp } from "./worker";
 import type { Card, Frame, Platform, Player, World } from "./protocol";
 
 interface HorseGameHook {
@@ -84,28 +85,64 @@ const verdicts = { easy: "Too easy", wipeout: "Wipeout", solo: "Solo clear", spl
 function scoreboard(f: Frame) {
   const sheet = document.createElement("article");
   const title = document.createElement("h2");
-  const ranking = [...f.players].sort((a, b) => b.score - a.score);
-  const winners = ranking.filter((p) => p.score === ranking[0].score);
+  const top = Math.max(...f.players.map((p) => p.score));
+  const winners = f.players.filter((p) => p.score === top);
   title.textContent =
     f.phase === "ended" ? (winners.length === 1 ? `${winners[0].name} wins` : "Final tie") : verdicts[f.verdict!];
-  sheet.append(title);
-  for (const p of ranking) {
+  const first = Math.min(...f.players.flatMap((p) => (p.status === "clear" ? [p.finish!] : [])));
+  const at = (score: number) => `calc(${Math.min(score, f.goal) / f.goal} * (100% - 36px))`;
+  const posts = [3, 6, 9, f.goal].filter((k) => k <= f.goal);
+  const ruler = document.createElement("p");
+  const marks = document.createElement("div");
+  for (const k of posts) {
+    const mark = document.createElement("i");
+    mark.style.left = `calc(${at(k)} + 18px)`;
+    mark.textContent = String(k);
+    marks.append(mark);
+  }
+  ruler.append(document.createElement("span"), marks);
+  sheet.append(title, ruler);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  f.players.forEach((p, i) => {
     const row = document.createElement("p");
     const name = document.createElement("b");
-    name.style.borderColor = color(f.players.indexOf(p));
+    name.style.borderColor = color(i);
     name.textContent = p.name;
     const detail = document.createElement("small");
-    const result = p.status === "clear" && p.cause ? "Posthumous finish" : p.status === "gone" ? "left" : (p.cause ?? p.status);
-    detail.textContent = [result, p.coin && "coin", p.kills && `${p.kills} trapped`]
+    const lead = f.verdict !== "easy" && p.finish === first;
+    const result = p.status === "clear" ? (lead ? "first" : "finished") : p.status === "gone" ? "left" : (p.cause ?? p.status);
+    detail.textContent = [result, p.status === "clear" && p.cause && "posthumous", p.coin && "coin", p.kills && `${p.kills} trapped`]
       .filter(Boolean)
       .join(" · ");
+    name.append(detail);
+    const track = document.createElement("div");
+    for (const k of posts) {
+      const post = document.createElement("i");
+      post.style.left = `calc(${at(k)} + 18px)`;
+      track.append(post);
+    }
+    const runner = document.createElement("canvas");
+    runner.width = 72;
+    runner.height = 80;
+    const pen = runner.getContext("2d")!;
+    pen.setTransform(1.6, 0, 0, 1.6, 36, 74);
+    stamp(pen, color(i), p.gain ? "flight" : "idle");
+    runner.style.left = at(p.score);
+    track.append(runner);
+    if (p.gain && !still)
+      runner.animate([{ left: at(p.score - p.gain) }, { left: at(p.score) }], {
+        duration: 300 + p.gain * 100,
+        delay: 250,
+        easing: "ease-out",
+        fill: "backwards",
+      });
     const gain = document.createElement("span");
-    gain.textContent = `+${p.gain}`;
+    gain.textContent = p.gain ? `+${p.gain}` : "";
     const score = document.createElement("strong");
     score.textContent = String(p.score);
-    row.append(name, detail, gain, score);
+    row.append(name, track, gain, score);
     sheet.append(row);
-  }
+  });
   return sheet;
 }
 
@@ -151,7 +188,7 @@ const HorseGame = {
         score: "Scores",
         ended: "Final scores",
       }[f.phase];
-      round.textContent = `Round ${f.round} / ${f.rounds}`;
+      round.textContent = `Round ${f.round}`;
       results.hidden = f.phase !== "score" && f.phase !== "ended";
       picker.hidden = f.phase !== "pick" || me.status === "waiting";
       if (f.phase === "run" && actions.querySelector("[data-move]") && me.status === "running") return;
@@ -166,7 +203,7 @@ const HorseGame = {
               ? "Everyone finished. No points."
               : f.verdict === "wipeout"
                 ? "Nobody finished. No points."
-                : "Finish +2 · Solo +1 · Coin +1 · Each trap kill +1";
+                : "First +3 · Finish +2 · Coin +1 · Each trap kill +1";
       } else if (me.status === "waiting") {
         hint.textContent = "Joining next round";
       } else if (f.phase === "pick") {

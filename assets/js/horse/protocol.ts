@@ -58,6 +58,7 @@ export type Player = Body & {
   coin: boolean;
   kills: number;
   cause: string | null;
+  finish: number | null;
   status: "building" | "ready" | "running" | "out" | "clear" | "waiting" | "gone";
 };
 export type Frame = {
@@ -69,7 +70,7 @@ export type Frame = {
   phase: "pick" | "build" | "ready" | "run" | "score" | "ended";
   remaining: number;
   round: number;
-  rounds: number;
+  goal: number;
   ghost: [number, number][];
   fired: Fired;
   verdict: "easy" | "wipeout" | "solo" | "split" | null;

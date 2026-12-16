@@ -224,11 +224,12 @@ body:has(#horse-game) .snowfall {
 }
 #horse-results article {
   background: var(--paper);
-  width: min(530px, 95%);
+  width: min(760px, 95%);
   border: 3px solid var(--ink);
   outline: 1px solid var(--ink);
   outline-offset: -8px;
   box-shadow: 6px 6px var(--ink);
+  padding-bottom: 0.6em;
 }
 #horse-results h2 {
   background: var(--yellow);
@@ -239,21 +240,62 @@ body:has(#horse-game) .snowfall {
 }
 #horse-results p {
   display: grid;
-  grid-template-columns: 1fr 1.6fr 3em 2em;
+  grid-template-columns: 7.5em 1fr 2.2em 1.8em;
   align-items: center;
-  gap: 5px;
-  padding: 0.4em 1em;
-  border-top: 2px solid var(--ink);
+  gap: 8px;
+  padding: 0 1em;
 }
 #horse-results b {
+  display: grid;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
   border-left: 8px solid;
   padding-left: 8px;
 }
 #horse-results small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.75em;
+  font-weight: 400;
   text-transform: capitalize;
+}
+#horse-results div {
+  position: relative;
+  height: 42px;
+  border-bottom: 2px solid var(--ink);
+}
+#horse-results p:nth-of-type(1) div {
+  height: 1.6em;
+  border: 0;
+}
+#horse-results i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px dashed #20161166;
+}
+#horse-results i:last-of-type {
+  border-left: 6px double var(--ink);
+}
+#horse-results p:nth-of-type(1) i {
+  border: 0;
+  translate: -50%;
+  font: 900 1em var(--display);
+}
+#horse-results p:nth-of-type(1) i:last-of-type {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0 0.35em;
+}
+#horse-results canvas {
+  position: absolute;
+  bottom: 0;
+  width: 36px;
+  height: 40px;
+}
+#horse-results span {
+  text-align: right;
 }
 #horse-results strong {
   text-align: right;
