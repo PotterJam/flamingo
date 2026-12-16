@@ -12,7 +12,7 @@ export const characterLayer = () => {
   return image;
 };
 
-const c = characterLayer();
+const character = characterLayer();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const breakfall = [2, 2, 2, 2, 12, 2, 2, 2, 2, 2].flatMap((ticks, pose) => Array<number>(ticks).fill(pose));
 const grip = [0.32, 0.71, 1, 0.96, 1, 0.945, 0.8, 0.56, 0.3, 0.06];
@@ -72,7 +72,9 @@ export function drawCharacter(
   step: number,
   drawModel?: DrawModel,
   held?: Equipment,
+  compose?: () => void,
 ) {
+  const c = compose ? scene : character;
   const { x, y } = player;
   const id = Math.max(0, animals.indexOf(player.animal));
   const light = lighting.at(x, y);
@@ -697,6 +699,11 @@ export function drawCharacter(
   }
 
   function drawHeld() {
+    if (compose) {
+      compose();
+      c.restore();
+      return;
+    }
     const sprite = held?.lit(c, light);
     if (sprite) {
       if (player.weapon === "shotgun") c.drawImage(sprite, -7, 10, 14, 32);

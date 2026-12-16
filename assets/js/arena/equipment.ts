@@ -3,7 +3,7 @@ import { layer } from "./office";
 import type { Textures } from "./textures";
 
 const ink = 0x19152c;
-const palette = inkPalette([
+export const equipmentPalette = inkPalette([
   [ink, ink, ink],
   [0x17142b, 0x37304d, 0x706687],
   [0x353555, 0x697790, 0xc5e1ea],
@@ -18,7 +18,7 @@ const palette = inkPalette([
 const prepare = (image: ImageData) => {
   const { width, height } = image;
   const cel = layer(width, height);
-  const normals = decodeSurface(image, palette.length);
+  const normals = decodeSurface(image, equipmentPalette.length);
   const output = cel.createImageData(width, height);
   const pixels = new Uint32Array(output.data.buffer);
   let icon: HTMLCanvasElement | undefined;
@@ -32,11 +32,12 @@ const prepare = (image: ImageData) => {
       const index = normals[i + 2];
       if (!index) continue;
       const dot = (normals[i] - normal) * x + (normals[i + 1] - normal) * y + normals[i + 3] * elevation;
-      pixels[i >> 2] = palette[index][dot < cut ? 0 : dot > glint ? 2 : 1];
+      pixels[i >> 2] = equipmentPalette[index][dot < cut ? 0 : dot > glint ? 2 : 1];
     }
   };
 
   return {
+    image,
     get icon() {
       if (!icon) {
         shade(-0.65, -0.76, 0.72, 0.5);

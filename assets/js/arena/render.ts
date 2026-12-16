@@ -70,7 +70,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         drawImpact(ctx, impact);
         ctx.restore();
       }
-      const model = models(player.animal);
+      const cel = models(player.animal);
+      const model = cel?.draw;
       const step = strides.step(player.id);
       if (compare && own && model && !impact) {
         compare.capture(player, angle, player.alive ? time : 0, step, model);

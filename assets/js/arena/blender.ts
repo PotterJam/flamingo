@@ -26,7 +26,7 @@ type Cel = {
 };
 
 export const prepareModels = (art: Textures, level: string) => {
-  const models = new Map<string, DrawModel | undefined>();
+  const models = new Map<string, ReturnType<typeof prepare> | undefined>();
   const grotto = level === "santas_grotto";
   return (animal: string) => {
     if (!paints[animal]) return;
@@ -41,13 +41,19 @@ export const prepareModels = (art: Textures, level: string) => {
   };
 };
 
-const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
+export const modelPalette = (animal: string, grotto: boolean) => {
   const paint = paints[animal];
   const { ink } = paint;
   const colours = [[ink, ink, ink], ...paint.colours, blood, fresh];
   const brim = colours.length;
   if (grotto) colours.push(...hat);
   const head = colours.map((_, i) => paint.head.includes(i));
+  const palette = inkPalette(colours, ink, animal === "flamingo" ? 0x34182f : ink);
+  return { paint, colours, brim, head, palette };
+};
+
+const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
+  const { paint, colours, brim, head, palette } = modelPalette(animal, grotto);
   const flamingo = animal === "flamingo";
   const bunny = animal === "bunny";
   const axolotl = animal === "axolotl";
@@ -56,8 +62,6 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
   const output = new ImageData(size, size);
   const pixels = new Uint32Array(output.data.buffer);
   const frames: Uint8ClampedArray[] = [];
-
-  const palette = inkPalette(colours, ink, flamingo ? 0x34182f : ink);
 
   const shade = (frame: number, width: number, x: number, y: number, elevation: number, level: number) => {
     const normals = (frames[frame] ??= decodeSurface(sheet, palette.length, frame, size, size));
@@ -142,7 +146,7 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
     ctx.drawImage(cached.surface.canvas, -width / 2, -width / 2, width, width);
   };
 
-  return draw;
+  return { draw, sheet };
 };
 
-export type DrawModel = ReturnType<typeof prepare>;
+export type DrawModel = ReturnType<typeof prepare>["draw"];
