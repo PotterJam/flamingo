@@ -56,6 +56,8 @@ export const animator = (sounds: Sounds) => {
     for (const [i, p] of players.entries()) {
       let a = poses.get(p.id);
       const feet = p.y + 32;
+      const warped = !!a && p.status === "running" && Math.hypot(a.x - p.x, a.y - p.y) > 96;
+      if (warped) sounds.play("tube", { gain: p.id === you ? 0.8 : 0.35, pan: ((p.x + 12) / 480 - 1) * 0.7 });
       if (!a || (p.status !== "out" && Math.hypot(a.x - p.x, a.y - p.y) > 96)) {
         a = {
           x: p.x, y: p.y, vy: p.vy, grounded: p.grounded, status: p.status,
@@ -95,7 +97,8 @@ export const animator = (sounds: Sounds) => {
           a.s = p.vy <= -30 ? 1.35 : 1.23;
           a.ds = 0;
           if (a.grounded || p.vy <= -30) dust(p.x + 12, feet, 4, 50);
-          const lift = p.vy <= -30 ? "spring" : p.vy === -18 ? "vent" : p.lock > 0 ? "kick" : "jump";
+          const lift =
+            p.vy <= -30 ? "spring" : p.lock > 0 ? "kick" : p.vy === -18 ? "vent" : !a.grounded && a.vy >= 6 ? "rubber" : "jump";
           sounds.play(lift, { gain: gain * 0.7, pan });
         }
       }

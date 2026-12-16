@@ -1,6 +1,7 @@
 import type { Animator } from "./animate";
-import { active, ball, bridge, lift, mulcher, target, train } from "./course";
+import { active, ball, beam, bridge, crush, lift, mulcher, target, train } from "./course";
 import type { Fired, Frame, Platform, Player, Rect, World } from "./protocol";
+import { stream } from "./rules";
 import { loadWorkers, sprite } from "./worker";
 
 type Pen = CanvasRenderingContext2D;
@@ -588,7 +589,15 @@ function wreck(c: Pen, px: number, py: number, b: Platform, r: number) {
   circle(c, b.x + b.w / 2 - r / 3, b.y + b.h / 2 - r / 3, r / 5, "rgba(255,255,255,.4)");
 }
 
-export function piece(c: Pen, p: Platform, elapsed: number, fired: Fired, tint: string | null, pieces: Platform[] = []) {
+export function piece(
+  c: Pen,
+  p: Platform,
+  elapsed: number,
+  fired: Fired,
+  tint: string | null,
+  pieces: Platform[] = [],
+  bases: Platform[] = [],
+) {
   const t = Math.max(0, elapsed);
   const { x, y } = p;
   const w = Math.max(p.w, p.h);
@@ -803,6 +812,140 @@ export function piece(c: Pen, p: Platform, elapsed: number, fired: Fired, tint: 
       c.restore();
       break;
     }
+    case "catwalk": {
+      for (let i = x + 12; i < x + p.w - 8; i += 32) line(c, [[i, y + 10], [i + 10, y + 26], [i + 20, y + 10]], tone.steelDark, 2);
+      solid(c, x, y, p.w, 10, "steel", true);
+      for (let i = x + 6; i < x + p.w - 4; i += 6) box(c, i, y + 2, 2, 6, ink);
+      brackets(c, x, y, p.w, 10, tint);
+      break;
+    }
+    case "ladder": {
+      for (const rx of [x + 3, x + 23]) solid(c, rx, y, 6, p.h, "wood", true);
+      for (let j = y + 10; j < y + p.h - 4; j += 14) {
+        box(c, x + 8, j - 1, 16, 6, ink);
+        box(c, x + 9, j, 14, 4, tone.wood);
+      }
+      if (tint) brackets(c, x, y + p.h - 10, 32, 10, tint);
+      break;
+    }
+    case "tube": {
+      const up = p.h > p.w;
+      c.save();
+      if (up) {
+        c.translate(x + 32, y);
+        c.rotate(Math.PI / 2);
+      } else c.translate(x, y);
+      const body = rounded(6, 5, w - 12, 22, 11);
+      c.save();
+      c.translate(5, 5);
+      c.fillStyle = shadow;
+      c.fill(body);
+      c.restore();
+      c.save();
+      c.clip(body);
+      box(c, 0, 0, w, 32, tone.steel);
+      box(c, 0, 7, w, 5, "rgba(255,246,220,.55)");
+      box(c, 0, 21, w, 6, "rgba(32,22,17,.25)");
+      for (let i = 40; i < w - 32; i += 32) box(c, i, 0, 3, 32, tone.steelDark);
+      c.restore();
+      c.strokeStyle = ink;
+      c.lineWidth = 3;
+      c.stroke(body);
+      for (const mx of [16, w - 16]) {
+        circle(c, mx, 16, 15, ink);
+        circle(c, mx, 16, 12.5, yellow);
+        circle(c, mx, 16, 8, "#1a100b");
+      }
+      const flow = (t * 6) % (w - 64);
+      if (elapsed >= 0) for (const f of [flow, (flow + (w - 64) / 2) % (w - 64)]) circle(c, 32 + f, 16, 3, yellow);
+      brackets(c, 0, 0, w, 32, tint);
+      c.restore();
+      break;
+    }
+    case "fan": {
+      const dir = p.dir ?? 1;
+      if (elapsed >= 0) {
+        const s = stream(p);
+        for (let k = 0; k < 3; k++) {
+          const o = (t * 6 + k * 40) % 120;
+          const from = dir > 0 ? s.x + o : s.x + s.w - o;
+          line(c, [[from, y + 8 + k * 8], [from + dir * 18, y + 8 + k * 8]], "rgba(32,22,17,.3)", 3);
+        }
+      } else line(c, [[x + 16 + dir * 24, y + 16], [x + 16 + dir * 60, y + 16]], "rgba(32,22,17,.35)", 3, [8, 6]);
+      solid(c, x, y, 32, 32, "steel");
+      ring(c, x + 16, y + 16, 12, tone.steelDark, 2);
+      c.save();
+      c.translate(x + 16, y + 16);
+      c.rotate(t * 0.9);
+      for (let k = 0; k < 3; k++) {
+        c.rotate((Math.PI * 2) / 3);
+        shape(c, yellow, 0, 0, 9, -3, 9, 3);
+      }
+      c.restore();
+      circle(c, x + 16, y + 16, 2.5);
+      shape(c, yellow, x + 16 + dir * 14, y + 10, x + 16 + dir * 20, y + 16, x + 16 + dir * 14, y + 22);
+      brackets(c, x, y, 32, 32, tint);
+      break;
+    }
+    case "rubber": {
+      solid(c, x, y + 14, p.w, 18, "steel", true);
+      c.fillStyle = ink;
+      c.fill(rounded(x + 2, y + 4, p.w - 4, 14, 7));
+      c.fillStyle = "#4a3a34";
+      c.fill(rounded(x + 4, y + 6, p.w - 8, 10, 5));
+      for (let i = x + 16; i < x + p.w - 8; i += 24) shape(c, yellow, i - 6, y + 13, i, y + 8, i + 6, y + 13, i, y + 11);
+      brackets(c, x, y + 18, p.w, 14, tint);
+      break;
+    }
+    case "laser": {
+      const dir = p.dir ?? 1;
+      const live = elapsed >= 0 && (t % 75 >= 50 || active(fired, p, t, 30));
+      const warn = elapsed >= 0 && !live && t % 75 >= 35;
+      const ray = elapsed >= 0 ? beam(p, pieces, bases) : { x: dir > 0 ? x + 32 : x - 64, y: y + 12, w: 64, h: 8 };
+      if (live) {
+        box(c, ray.x, ray.y - 2, ray.w, 12, "#ec251a55");
+        box(c, ray.x, ray.y + 1, ray.w, 6, red);
+        box(c, ray.x, ray.y + 3, ray.w, 2, paper);
+      } else line(c, [[ray.x, y + 16], [ray.x + ray.w, y + 16]], warn ? red : "rgba(236,37,26,.35)", warn ? 2 : 1.5, [4, 6]);
+      solid(c, x, y + 2, 32, 28, "steel");
+      box(c, dir > 0 ? x + 24 : x - 2, y + 8, 10, 16, ink);
+      box(c, dir > 0 ? x + 26 : x, y + 10, 6, 12, live || warn ? red : tone.steelDark);
+      brackets(c, x, y + 2, 32, 28, tint);
+      break;
+    }
+    case "crusher": {
+      const reach = elapsed >= 0 ? crush(p, t, fired) : 0;
+      for (const rx of [x + 18, x + p.w - 22]) {
+        box(c, rx, y + 20, 4, reach + 4, ink);
+        box(c, rx + 1, y + 20, 2, reach + 4, tone.steel);
+      }
+      const head = y + 16 + reach;
+      box(c, x + 3, head - 1, p.w - 6, 12, ink);
+      box(c, x + 5, head + 1, p.w - 10, 8, tone.steelDark);
+      for (let i = x + 4; i < x + p.w - 6; i += 8) shape(c, red, i, head + 10, i + 4, head + 17, i + 8, head + 10);
+      solid(c, x, y, p.w, 22, "steel");
+      c.save();
+      c.clip(rounded(x + 4, y + 4, p.w - 8, 10));
+      box(c, x, y, p.w, 22, yellow);
+      for (let i = x - 8; i < x + p.w; i += 12) shape(c, ink, i, y + 14, i + 8, y + 4, i + 14, y + 4, i + 6, y + 14);
+      c.restore();
+      brackets(c, x, y, p.w, 22, tint);
+      break;
+    }
+    case "weld":
+      c.save();
+      c.translate(x + 16, y + 16);
+      c.rotate(-Math.PI / 5);
+      box(c, -16, -5, 24, 10);
+      box(c, -14, -3, 20, 6, tone.steel);
+      box(c, 6, -3, 8, 6);
+      c.restore();
+      for (let k = 0; k < 6; k++) {
+        const a = k * 1.05;
+        line(c, [[x + 24, y + 6], [x + 24 + Math.cos(a) * 9, y + 6 + Math.sin(a) * 9]], yellow, 2.5);
+      }
+      circle(c, x + 24, y + 6, 4, paper);
+      break;
     case "remove":
       c.save();
       c.translate(x + w / 2, y + 16);
@@ -1008,7 +1151,7 @@ export function draw(
     const i = f.players.findIndex((q) => q.id === p.owner);
     return i >= 0 ? color(i) : null;
   };
-  for (const p of f.pieces) piece(c, p, run ? elapsed : -1, fired, owner(p), f.pieces);
+  for (const p of f.pieces) piece(c, p, run ? elapsed : -1, fired, owner(p), f.pieces, world.bases);
   machinery(c, world, t, fired, run);
   if (f.coin) {
     const { x, y } = f.coin;
@@ -1017,7 +1160,7 @@ export function draw(
     label(c, "1", x + 12, y + 17, 15, paper);
   }
   if (preview) {
-    const tool = preview.kind === "remove" || preview.kind === "charge";
+    const tool = preview.kind === "remove" || preview.kind === "charge" || preview.kind === "weld";
     const hits = f.pieces.some((p) => overlaps(preview, p));
     const valid = inside(preview, world.build) && (tool ? hits : !hits && !world.bases.some((b) => overlaps(preview, b)));
     c.globalAlpha = 0.7;

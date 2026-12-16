@@ -20,17 +20,27 @@ defmodule Flamingo.GameModes.Horse.Rules do
     }
   end
 
-  def step(p, control, solids, width) do
-    {fields, solids} = Enum.split_with(solids, &(&1.kind == :ball))
+  def step(p, control, everything, width) do
+    {fields, solids} = Enum.split_with(everything, &(&1.kind in [:ball, :ladder, :tube]))
+    {ledges, solids} = Enum.split_with(solids, &(&1.kind == :catwalk))
 
     p =
-      case Enum.find(fields, &touches?(p, &1)) do
+      case Enum.find(fields, &(&1.kind == :ball and touches?(p, &1))) do
         nil ->
           p
 
         ball ->
           %{p | vx: ball.dir * 14, vy: -12, lock: 8, grounded: false, coyote: 0, boosted: true}
       end
+
+    p =
+      Enum.find_value(fields, p, fn s ->
+        out = if s.kind == :tube, do: pipe(p, s)
+
+        if out && out.x in 0..(width - 24) && out.y >= 0 &&
+             not Enum.any?(solids, &touches?(out, &1)),
+           do: out
+      end)
 
     body = control == :body
     input = if body, do: %{x: 0, jump: true, jump_pressed: false}, else: control
@@ -46,6 +56,10 @@ defmodule Flamingo.GameModes.Horse.Rules do
     kick = buffer > 0 and not p.grounded and p.coyote == 0 and wall != 0
     jump = buffer > 0 and (p.grounded or p.coyote > 0 or kick)
     lift = Enum.any?(solids, &(&1.kind == :vent and across?(p, &1) and (&1.y - p.y) in 32..128))
+
+    climb =
+      not body and input.jump and Enum.any?(fields, &(&1.kind == :ladder and touches?(p, &1)))
+
     boost = lift or (p.boosted and p.vy < 0 and not jump)
 
     vx =
@@ -91,7 +105,14 @@ defmodule Flamingo.GameModes.Horse.Rules do
         true -> min(24, p.vy + 3)
       end
 
-    dx = vx + if(p.surface == :belt, do: 5, else: 0)
+    vy = if climb, do: min(vy, -8), else: vy
+
+    wind =
+      for %{kind: :fan} = f <- solids, touches?(p, stream(f)), reduce: 0 do
+        sum -> sum + f.dir * 6
+      end
+
+    dx = vx + wind + if(p.surface == :belt, do: 5, else: 0)
     x = clamp(p.x + dx, 0, width - 24)
 
     x =
@@ -120,8 +141,10 @@ defmodule Flamingo.GameModes.Horse.Rules do
           end
     }
 
+    floors = solids ++ Enum.filter(ledges, &(p.y + 32 <= &1.y))
+
     entered =
-      Enum.find(solids, fn s ->
+      Enum.find(floors, fn s ->
         touches?(at, s) and if(vy < 0, do: s.y + s.h <= p.y + 16, else: s.y >= p.y + 16)
       end)
 
@@ -141,6 +164,10 @@ defmodule Flamingo.GameModes.Horse.Rules do
       %{kind: :spring} = s ->
         %{at | y: s.y - 32, vy: -32, boosted: true, buffer: 0, coyote: 0}
 
+      %{kind: :rubber} = s when vy >= 9 ->
+        bounce = if buffer > 0, do: min(28, vy + 9), else: div(vy * 3, 4)
+        %{at | y: s.y - 32, vy: -bounce, boosted: true, buffer: 0, coyote: 0}
+
       s ->
         %{at | y: s.y - 32, vy: 0, grounded: true, surface: s.kind, coyote: 0, buffer: buffer}
     end
@@ -156,6 +183,24 @@ defmodule Flamingo.GameModes.Horse.Rules do
       end
     end)
   end
+
+  defp pipe(p, s) do
+    up = s.h > s.w
+    near = %{x: s.x, y: s.y, w: 32, h: 32}
+    far = %{x: s.x + s.w - 32, y: s.y + s.h - 32, w: 32, h: 32}
+    out = %{p | grounded: false, coyote: 0}
+
+    cond do
+      up and touches?(p, far) -> %{out | x: s.x + 4, y: s.y - 32, vy: -18, boosted: true}
+      up and touches?(p, near) -> %{out | x: s.x + 4, y: s.y + s.h, vy: 6}
+      up -> nil
+      touches?(p, near) -> %{out | x: s.x + s.w, y: s.y, vx: 12, vy: 0, lock: 4}
+      touches?(p, far) -> %{out | x: s.x - 24, y: s.y, vx: -12, vy: 0, lock: 4}
+      true -> nil
+    end
+  end
+
+  def stream(f), do: %{x: if(f.dir > 0, do: f.x + 32, else: f.x - 128), y: f.y, w: 128, h: 32}
 
   defp across?(p, s), do: p.x < s.x + s.w and p.x + 24 > s.x
   defp touches?(p, s), do: across?(p, s) and p.y < s.y + s.h and p.y + 32 > s.y

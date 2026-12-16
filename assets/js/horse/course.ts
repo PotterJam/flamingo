@@ -1,7 +1,7 @@
 import type { Body, Fired, Platform, Rect, World } from "./protocol";
 
 const open = ["spikes", "pulse", "saw", "flamer", "tripwire"];
-const wired = ["trapdoor", "pulse", "flamer"];
+const wired = ["trapdoor", "pulse", "flamer", "laser", "crusher"];
 
 export const lift = (t: number) => {
   const phase = t % 120;
@@ -54,6 +54,30 @@ const levelSolids = (world: World, t: number, fired: Fired): Platform[] => [
   ...world.balls.map((b) => ball(b.x, b.y, b.length, b.period, b.swing, t)),
 ];
 
+export const beam = (p: Platform, pieces: Platform[], bases: Platform[]) => {
+  const row = { x: p.x - 320, y: p.y + 12, w: 672, h: 8 };
+  const stops = [...bases, ...pieces.filter((s) => !open.includes(s.kind) && s.kind !== "ladder" && s.kind !== "tube")].filter(
+    (s) => s !== p && overlaps(row, s),
+  );
+  if (p.dir! > 0) {
+    const from = p.x + 32;
+    const to = Math.min(from + 320, ...stops.map((s) => s.x).filter((x) => x >= from));
+    return { ...row, x: from, w: Math.min(to, from + 320) - from };
+  }
+  const to = p.x;
+  const from = Math.max(to - 320, ...stops.map((s) => s.x + s.w).filter((x) => x <= to));
+  return { ...row, x: from, w: to - from };
+};
+
+export const crush = (p: Platform, t: number, fired: Fired) => {
+  const phase = t % 90;
+  if (active(fired, p, t, 30)) return 64;
+  if (phase >= 60 && phase <= 65) return Math.trunc(((phase - 59) * 64) / 6);
+  if (phase >= 66 && phase <= 74) return 64;
+  if (phase >= 75) return Math.trunc(((90 - phase) * 64) / 16);
+  return 0;
+};
+
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 const saw = (w: number, t: number) => {
@@ -73,6 +97,11 @@ export const hit = (world: World, pieces: Platform[], at: { x: number; y: number
     if (p.kind === "saw") return overlaps(hurt, { x: p.x + saw(p.w, t) + 4, y: p.y + 4, w: 24, h: 24 });
     if (p.kind === "flamer")
       return (t % 120 >= 90 || active(fired, p, t, 30)) && overlaps(hurt, { x: p.x + 6, y: p.y - 96, w: 20, h: 112 });
+    if (p.kind === "laser") return (t % 75 >= 50 || active(fired, p, t, 30)) && overlaps(hurt, beam(p, pieces, world.bases));
+    if (p.kind === "crusher") {
+      const reach = crush(p, t, fired);
+      return reach > 0 && overlaps(hurt, { x: p.x + 4, y: p.y + 16 + reach, w: p.w - 8, h: 16 });
+    }
     return false;
   });
   if (trap) return trap;

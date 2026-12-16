@@ -322,11 +322,8 @@ defmodule Flamingo.GameModes.Horse do
       train && Course.overlap?(%{x: p.x, y: p.y + 1, w: 24, h: 32}, train) ->
         true
 
-      p.surface == :belt ->
-        Rules.step(p, :body, solids, level.width).x != p.x
-
       p.grounded ->
-        false
+        Rules.step(p, :body, solids, level.width).x != p.x
 
       p.x < level.finish.x + level.finish.w and p.x + 24 > level.finish.x and
           p.y < level.finish.y + level.finish.h ->
@@ -357,7 +354,11 @@ defmodule Flamingo.GameModes.Horse do
     fired = Level.sense(level, at, t, Course.sense(state.pieces, state.fired, at, t))
     state = %{state | fired: fired}
     hurt = %{x: at.x + 4, y: at.y + 4, w: 16, h: 24}
-    hit = Course.hit(at, state.pieces, seen, fired) || Level.hazard(level, hurt, seen, fired)
+
+    hit =
+      Course.hit(at, state.pieces, seen, fired, level.bases) ||
+        Level.hazard(level, hurt, seen, fired)
+
     pickup = state.coin != nil and Course.overlap?(%{x: at.x, y: at.y, w: 24, h: 32}, state.coin)
     {state, at} = if pickup, do: {%{state | coin: nil}, %{at | coin: true}}, else: {state, at}
 

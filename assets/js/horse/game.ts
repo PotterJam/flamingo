@@ -33,7 +33,16 @@ const names = {
   panic: "Panic button",
   remove: "Dismantle",
   charge: "Charge",
+  catwalk: "Catwalk",
+  ladder: "Ladder",
+  tube: "Pneumatic tube",
+  fan: "Fan",
+  rubber: "Rubber pad",
+  laser: "Laser",
+  crusher: "Crusher",
+  weld: "Weld",
 };
+const turns = { beam: "Rotate (R)", tube: "Rotate (R)", fan: "Flip (R)", laser: "Flip (R)" } as Record<string, string>;
 const jitter = (k: number) => (((Math.sin(k) * 43758.5453) % 1) + 1) % 1;
 
 function claim(box: HTMLElement, f: Frame, me: Player) {
@@ -67,8 +76,8 @@ function crate(f: Frame, pick: (card: Card) => void) {
     const icon = document.createElement("canvas");
     icon.width = 280;
     icon.height = 140;
-    const h = card.kind === "charge" ? card.w : card.kind === "tripwire" ? 64 : 32;
-    const [top, tall] = ({ lift: [-140, 172], swing: [0, 116], saw: [-24, 56] } as Record<string, number[]>)[card.kind] ?? [0, h];
+    const h = card.kind === "charge" ? card.w : card.kind === "tripwire" ? 64 : card.kind === "ladder" ? 96 : 32;
+    const [top, tall] = ({ lift: [-140, 172], swing: [0, 116], saw: [-24, 56], crusher: [0, 96], fan: [0, 32], laser: [0, 32] } as Record<string, number[]>)[card.kind] ?? [0, h];
     const pen = icon.getContext("2d")!;
     const scale = Math.min(250 / card.w, 120 / tall, 3);
     pen.setTransform(scale, 0, 0, scale, 140 - (card.w * scale) / 2, 70 - ((top + tall / 2) * scale));
@@ -218,10 +227,12 @@ const HorseGame = {
         hint.textContent =
           me.card.kind === "remove"
             ? "Select a placed part to dismantle it."
-            : `Place ${names[me.card.kind].toLowerCase()} on the grid`;
-        if (me.card.kind === "beam") {
+            : me.card.kind === "weld"
+              ? "Select a placed part to weld it into a beam."
+              : `Place ${names[me.card.kind].toLowerCase()} on the grid`;
+        if (me.card.kind in turns) {
           const button = document.createElement("button");
-          button.textContent = "Rotate (R)";
+          button.textContent = turns[me.card.kind];
           button.onclick = rotate;
           actions.append(button);
         }
@@ -348,10 +359,11 @@ const HorseGame = {
       if (!pointer || !me?.card || me.status !== "building") return null;
       const { kind, w: size } = me.card;
       const at = { x: view.x + pointer.x / view.z, y: view.y + pointer.y / view.z };
-      const turn = vertical && kind === "beam";
+      const turn = vertical && (kind === "beam" || kind === "tube");
       const w = turn ? 32 : size,
-        h = turn || kind === "charge" ? size : kind === "tripwire" ? 64 : 32;
-      return { kind, w, h, x: Math.round((at.x - w / 2) / 32) * 32, y: Math.round((at.y - h / 2) / 32) * 32 };
+        h = turn || kind === "charge" ? size : kind === "tripwire" ? 64 : kind === "ladder" ? 96 : 32;
+      const dir = kind === "fan" || kind === "laser" ? (vertical ? -1 : 1) : undefined;
+      return { kind, w, h, dir, x: Math.round((at.x - w / 2) / 32) * 32, y: Math.round((at.y - h / 2) / 32) * 32 };
     }
     canvas.addEventListener("pointermove", aim, { signal });
     canvas.addEventListener("pointerleave", () => (pointer = null), { signal });
@@ -366,7 +378,7 @@ const HorseGame = {
     );
 
     const pan = (x: number) => ((2 * x) / world.width - 1) * 0.7;
-    const tripped = { plate: "plate", tripwire: "tripwire", trapdoor: "trapdoor", crumble: "crumble", pulse: "arm", flamer: "flamer" } as const;
+    const tripped = { plate: "plate", tripwire: "tripwire", trapdoor: "trapdoor", crumble: "crumble", pulse: "arm", flamer: "flamer", laser: "laser", crusher: "crusher" } as const;
     function cue(f: Frame, t: number) {
       for (const p of f.pieces) {
         const at = { pan: pan(p.x + p.w / 2) };
@@ -374,6 +386,9 @@ const HorseGame = {
         if (p.kind === "flamer" && t % 120 === 90) sounds.play("flamer", { ...at, gain: 0.35 });
         if (p.kind === "lift" && t % 60 === 0) sounds.play("lift", { ...at, gain: 0.25 });
         if (p.kind === "swing" && t % 30 === 0) sounds.play("swing", { ...at, gain: 0.25 });
+        if (p.kind === "laser" && t % 75 === 50) sounds.play("laser", { ...at, gain: 0.3 });
+        if (p.kind === "crusher" && t % 90 === 60) sounds.play("crusher", { ...at, gain: 0.35 });
+        if (p.kind === "fan" && t % 45 === 0) sounds.play("fan", { ...at, gain: 0.15 });
         if (p.kind in tripped && f.fired[String(p.id)] === t) sounds.play(tripped[p.kind as keyof typeof tripped], { ...at, gain: 0.7 });
       }
       if (f.fired.panic === t) sounds.play("panic", { gain: 0.7 });

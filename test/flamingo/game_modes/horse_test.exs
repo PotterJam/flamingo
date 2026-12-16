@@ -260,7 +260,13 @@ defmodule Flamingo.GameModes.HorseTest do
   test "the first pick owns a single legal placement and the route survives a solo clear" do
     state = draft()
     beam = Enum.find(state.cards, &(&1.kind == :beam))
-    danger = Enum.find(state.cards, &(&1.kind in [:pulse, :spikes, :saw, :flamer, :trapdoor]))
+
+    danger =
+      Enum.find(
+        state.cards,
+        &(&1.kind in [:pulse, :spikes, :saw, :flamer, :trapdoor, :laser, :crusher])
+      )
+
     state = Horse.input(state, :a, {:pick, 1, beam.slot})
     assert ^state = Horse.input(state, :b, {:pick, 1, beam.slot})
     assert ^state = Horse.input(state, :a, {:pick, 1, danger.slot})
@@ -299,7 +305,7 @@ defmodule Flamingo.GameModes.HorseTest do
 
     pieces = state.pieces
     assert %{phase: :pick, round: 2, pieces: ^pieces, ghost: [_ | _]} = next = ticks(state, 150)
-    tool = Enum.find(next.cards, &(&1.kind in [:remove, :charge]))
+    tool = Enum.find(next.cards, &(&1.kind in [:remove, :charge, :weld]))
     other = Enum.find(next.cards, &(&1 != tool))
 
     next =
@@ -308,7 +314,8 @@ defmodule Flamingo.GameModes.HorseTest do
       |> ticks(1)
       |> Horse.input(:a, {:place, 2, 384, 64, false})
 
-    assert [%{kind: :beam}] = next.pieces
+    left = if tool.kind == :weld, do: [:beam, :beam], else: [:beam]
+    assert left == Enum.map(next.pieces, & &1.kind)
   end
 
   test "the last runner can die mid-jump and still land a solo finish without more inputs" do
@@ -346,6 +353,58 @@ defmodule Flamingo.GameModes.HorseTest do
     assert %{vy: -18} = step.(%{body | x: 300, surface: nil}, :vent)
     assert %{vx: 12} = step.(%{body | vx: 12, surface: :ice}, :ice)
     assert %{vx: 0} = step.(%{body | vx: 12, surface: :glue}, :glue)
+  end
+
+  test "catwalks hold only from above, rubber bounces, fans push, tubes carry and ladders climb" do
+    air = %{Rules.spawn(0, @level) | x: 300, grounded: false, surface: nil}
+    hold = %{@idle | jump: true}
+    walk = %{kind: :catwalk, x: 256, y: 320, w: 128, h: 32}
+    assert %{y: 322, grounded: false} = Rules.step(%{air | y: 330, vy: -10}, hold, [walk], @w)
+    assert %{y: 288, grounded: true} = Rules.step(%{air | y: 286, vy: 6}, @idle, [walk], @w)
+
+    pad = %{walk | kind: :rubber}
+    assert %{y: 288, vy: -13} = Rules.step(%{air | y: 280, vy: 15}, @idle, [pad], @w)
+
+    assert %{vy: -27} =
+             Rules.step(%{air | y: 280, vy: 15}, %{@idle | jump_pressed: true}, [pad], @w)
+
+    right = %{kind: :fan, x: 256, y: 320, w: 32, h: 32, dir: 1}
+    left = %{right | x: 512, dir: -1}
+    assert %{x: 306} = Rules.step(%{air | y: 300}, @idle, [right], @w)
+    assert %{x: 394} = Rules.step(%{air | x: 400, y: 300}, @idle, [left], @w)
+
+    tube = %{kind: :tube, x: 256, y: 192, w: 160, h: 32}
+    assert %{x: 428, y: 195, lock: 3} = Rules.step(%{air | x: 260, y: 192}, @idle, [tube], @w)
+    plug = %{kind: :beam, x: 416, y: 192, w: 32, h: 32}
+    assert %{x: 260, y: 195} = Rules.step(%{air | x: 260, y: 192}, @idle, [tube, plug], @w)
+    assert %{x: 320, y: 163} = Rules.step(%{air | x: 320, y: 160}, @idle, [tube], @w)
+
+    ladder = %{kind: :ladder, x: 256, y: 224, w: 32, h: 96}
+    assert %{y: 252, vy: -8} = Rules.step(%{air | x: 260, y: 260, vy: 5}, hold, [ladder], @w)
+    assert %{y: 268} = Rules.step(%{air | x: 260, y: 260, vy: 5}, @idle, [ladder], @w)
+  end
+
+  test "lasers stop at the first part, crushers slam on a beat and a weld turns a trap into a beam" do
+    laser = %{id: 1, kind: :laser, x: 256, y: 288, w: 32, h: 32, dir: 1}
+    block = %{id: 2, kind: :beam, x: 384, y: 288, w: 32, h: 32}
+    at = fn x, t -> Course.hit(%{Rules.spawn(0, @level) | x: x, y: 288}, [laser, block], t) end
+    assert [nil, ^laser, nil] = [at.(330, 49), at.(330, 50), at.(430, 50)]
+
+    crusher = %{id: 3, kind: :crusher, x: 256, y: 192, w: 64, h: 32}
+    under = %{Rules.spawn(0, @level) | x: 270, y: 256}
+    assert [nil, ^crusher, nil] = Enum.map([30, 66, 89], &Course.hit(under, [crusher], &1))
+
+    saw = %{id: 4, kind: :saw, x: 320, y: 192, w: 128, h: 32, owner: :a}
+    weld = %{slot: 0, kind: :weld, w: 32}
+
+    assert {:ok, [%{saw | kind: :beam}]} ==
+             Course.place(@level, [saw], weld, :b, 352, 192, false)
+
+    assert :invalid = Course.place(@level, [saw], weld, :b, 352, 96, false)
+
+    crate = Course.box(2, 3, false, [saw], @level)
+    assert length(crate) == 8
+    assert crate |> Enum.frequencies_by(& &1.kind) |> Map.values() |> Enum.max() <= 2
   end
 
   test "timeouts and unanimous clears award nothing, including bonuses" do

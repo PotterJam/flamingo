@@ -2,7 +2,7 @@ const effects = [
   "jump", "kick", "land", "slide", "spring", "vent", "belt", "ice", "glue", "pulse", "arm", "spikes", "saw", "beam",
   "remove", "charge", "splat", "fall", "time", "finish", "coin", "pick", "tick", "go", "point", "win", "flat",
   "lift", "flamer", "trapdoor", "crumble", "swing", "plate", "tripwire", "panic", "train", "mulcher", "lever", "bridge",
-  "collapse",
+  "collapse", "catwalk", "ladder", "tube", "fan", "rubber", "laser", "crusher", "weld",
 ] as const;
 export type Effect = (typeof effects)[number];
 type Track = "show" | `run-${string}`;
@@ -87,7 +87,7 @@ export const createSounds = () => {
       const gain = own ? 1 : 0.5;
       if (cause === "fall" || cause === "time") return play(cause, { gain, pan });
       play("splat", { gain, pan });
-      if (cause === "spikes" || cause === "saw" || cause === "pulse" || cause === "flamer" || cause === "mulcher")
+      if (cause === "spikes" || cause === "saw" || cause === "pulse" || cause === "flamer" || cause === "mulcher" || cause === "laser" || cause === "crusher")
         play(cause, { gain: gain * 0.7, pan });
     },
     slide(id: string, on: boolean, gain: number, pan: number) {

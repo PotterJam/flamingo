@@ -17,7 +17,15 @@ export type Kind =
   | "tripwire"
   | "panic"
   | "remove"
-  | "charge";
+  | "charge"
+  | "catwalk"
+  | "ladder"
+  | "tube"
+  | "fan"
+  | "rubber"
+  | "laser"
+  | "crusher"
+  | "weld";
 export type Card = { slot: number; kind: Kind; w: number };
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Look =

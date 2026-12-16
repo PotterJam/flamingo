@@ -21,14 +21,23 @@ defmodule Flamingo.GameModes.Horse.Course do
     tripwire: 1,
     panic: 1,
     remove: 1,
-    charge: 3
+    charge: 3,
+    catwalk: 4,
+    ladder: 1,
+    tube: 5,
+    fan: 1,
+    rubber: 3,
+    laser: 1,
+    crusher: 2,
+    weld: 1
   }
-  @safe [:beam, :spring, :belt, :lift]
-  @danger [:spikes, :pulse, :saw, :flamer, :trapdoor]
-  @modifiers [:ice, :vent, :glue, :crumble, :swing, :plate, :tripwire]
-  @tools [:remove, :charge]
+  @safe [:beam, :spring, :belt, :lift, :catwalk, :ladder, :tube]
+  @danger [:spikes, :pulse, :saw, :flamer, :trapdoor, :laser, :crusher]
+  @modifiers [:ice, :vent, :glue, :crumble, :swing, :plate, :tripwire, :fan, :rubber]
+  @tools [:remove, :charge, :weld]
   @open [:spikes, :pulse, :saw, :flamer, :tripwire]
-  @wired [:trapdoor, :pulse, :flamer]
+  @wired [:trapdoor, :pulse, :flamer, :laser, :crusher]
+  @turns [:fan, :laser]
 
   def box(count, round, stalled, pieces, level) do
     weights = if round <= 2, do: [7, 2, 1], else: [2, 5, 3]
@@ -40,13 +49,23 @@ defmodule Flamingo.GameModes.Horse.Course do
 
     tools = if pieces == [], do: [], else: @tools
     pool = if stalled and tools != [], do: pool ++ List.duplicate(tools, 4), else: pool
-    guaranteed = [:beam, Enum.random(@danger)] ++ Enum.take_random(tools, 1)
 
-    extras =
-      for _ <- 1..(max(count + 3, 6) - length(guaranteed)),
-          do: pool |> Enum.random() |> Enum.random()
+    guaranteed =
+      [:beam, Enum.random(@danger), Enum.random(@modifiers)] ++ Enum.take_random(tools, 1)
 
-    (guaranteed ++ extras)
+    size = max(count + 4, 8)
+
+    crate =
+      Stream.repeatedly(fn -> pool |> Enum.random() |> Enum.random() end)
+      |> Enum.reduce_while(guaranteed, fn kind, crate ->
+        cond do
+          length(crate) >= size -> {:halt, crate}
+          Enum.count(crate, &(&1 == kind)) >= 2 -> {:cont, crate}
+          true -> {:cont, [kind | crate]}
+        end
+      end)
+
+    crate
     |> Enum.shuffle()
     |> Enum.with_index(fn kind, slot -> %{slot: slot, kind: kind, w: @sizes[kind] * @grid} end)
   end
@@ -55,22 +74,40 @@ defmodule Flamingo.GameModes.Horse.Course do
       when rem(x, @grid) == 0 and rem(y, @grid) == 0 do
     {w, h} =
       case card.kind do
-        :beam when vertical -> {@grid, card.w}
+        kind when kind in [:beam, :tube] and vertical -> {@grid, card.w}
         :charge -> {card.w, card.w}
         :tripwire -> {@grid, 2 * @grid}
+        :ladder -> {@grid, 3 * @grid}
+        :crusher -> {card.w, @grid}
         _ -> {card.w, @grid}
       end
 
     id = Enum.reduce(pieces, 0, &max(Map.get(&1, :id, 0), &2)) + 1
     piece = %{id: id, x: x, y: y, w: w, h: h, kind: card.kind, owner: owner}
+
+    piece =
+      if card.kind in @turns, do: Map.put(piece, :dir, if(vertical, do: -1, else: 1)), else: piece
+
     {targets, rest} = Enum.split_with(pieces, &overlap?(&1, piece))
 
     cond do
-      not inside?(piece, level.build) -> :invalid
-      card.kind not in @tools and Enum.any?(level.bases, &overlap?(&1, piece)) -> :invalid
-      card.kind in @tools and targets != [] -> {:ok, rest}
-      card.kind in @tools or targets != [] -> :invalid
-      true -> {:ok, [piece | pieces]}
+      not inside?(piece, level.build) ->
+        :invalid
+
+      card.kind not in @tools and Enum.any?(level.bases, &overlap?(&1, piece)) ->
+        :invalid
+
+      card.kind == :weld and targets != [] ->
+        {:ok, Enum.map(targets, &%{&1 | kind: :beam}) ++ rest}
+
+      card.kind in @tools and targets != [] ->
+        {:ok, rest}
+
+      card.kind in @tools or targets != [] ->
+        :invalid
+
+      true ->
+        {:ok, [piece | pieces]}
     end
   end
 
@@ -102,7 +139,7 @@ defmodule Flamingo.GameModes.Horse.Course do
     if phase < 60, do: div(phase * 32, 15), else: div((120 - phase) * 32, 15)
   end
 
-  def hit(player, pieces, elapsed, fired \\ %{}) do
+  def hit(player, pieces, elapsed, fired \\ %{}, bases \\ []) do
     hurt = %{x: player.x + 4, y: player.y + 4, w: 16, h: 24}
 
     Enum.find(pieces, fn p ->
@@ -119,6 +156,14 @@ defmodule Flamingo.GameModes.Horse.Course do
         :flamer ->
           (rem(elapsed, 120) >= 90 or active?(fired, p, elapsed, 30)) and
             overlap?(hurt, %{x: p.x + 6, y: p.y - 96, w: 20, h: 112})
+
+        :laser ->
+          (rem(elapsed, 75) >= 50 or active?(fired, p, elapsed, 30)) and
+            overlap?(hurt, beam(p, pieces, bases))
+
+        :crusher ->
+          reach = crush(p, elapsed, fired)
+          reach > 0 and overlap?(hurt, %{x: p.x + 4, y: p.y + 16 + reach, w: p.w - 8, h: 16})
 
         _ ->
           false
@@ -164,6 +209,43 @@ defmodule Flamingo.GameModes.Horse.Course do
   defp fire(fired, target, t) do
     at = fired[key(target)]
     if at != nil and at <= t and t < at + 45, do: fired, else: Map.put(fired, key(target), t)
+  end
+
+  def beam(p, pieces, bases) do
+    row = %{x: p.x - 320, y: p.y + 12, w: 672, h: 8}
+
+    stops =
+      (bases ++ Enum.reject(pieces, &(&1.kind in @open or &1.kind in [:ladder, :tube])))
+      |> Enum.filter(&(&1 != p and overlap?(row, &1)))
+
+    if p.dir > 0 do
+      from = p.x + 32
+
+      to =
+        stops |> Enum.map(& &1.x) |> Enum.filter(&(&1 >= from)) |> Enum.min(fn -> from + 320 end)
+
+      %{row | x: from, w: min(to, from + 320) - from}
+    else
+      to = p.x
+
+      from =
+        stops |> Enum.map(&(&1.x + &1.w)) |> Enum.filter(&(&1 <= to)) |> Enum.max(fn -> 0 end)
+
+      from = max(from, to - 320)
+      %{row | x: from, w: to - from}
+    end
+  end
+
+  def crush(p, t, fired) do
+    phase = rem(t, 90)
+
+    cond do
+      active?(fired, p, t, 30) -> 64
+      phase in 60..65 -> ((phase - 59) * 64) |> div(6)
+      phase in 66..74 -> 64
+      phase in 75..89 -> div((90 - phase) * 64, 16)
+      true -> 0
+    end
   end
 
   defp distance(a, b) do

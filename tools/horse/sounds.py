@@ -320,6 +320,61 @@ def collapse():
     return mix((0, boom), (0, 0.6 * osc(sweep(80, 30, d), d) * decay(d, 3)), (0, 0.6 * debris))
 
 
+def catwalk():
+    d = 0.22
+    rattle = mix(*[(i * 0.035, band(noise(0.025), 1800, 7000) * decay(0.025, 90)) for i in range(5)])
+    return mix((0, 0.7 * rattle), (0, 0.6 * beam()[: int(d * RATE)]))
+
+
+def ladder():
+    knocks = [(i * 0.09, osc(sweep(420, 300, 0.06), 0.06, "triangle") * decay(0.06, 45)) for i in range(3)]
+    return mix(*knocks, (0, 0.3 * band(noise(0.25), 300, 1500) * decay(0.25, 14)))
+
+
+def tube():
+    d = 0.45
+    t = span(d)
+    whoosh = moving(noise(d), 300, 3200) * np.sin(np.pi * t / d) ** 1.2
+    pop = osc(sweep(260, 620, 0.06), 0.06) * decay(0.06, 40)
+    return mix((0, 1.3 * whoosh), (0.38, 0.8 * pop))
+
+
+def fan():
+    d = 0.5
+    t = span(d)
+    chop = 0.6 + 0.4 * np.sin(2 * np.pi * 24 * t)
+    return band(noise(d), 200, 1400) * chop * np.sin(np.pi * t / d) + 0.3 * osc(120, d, "triangle") * np.sin(np.pi * t / d)
+
+
+def rubber():
+    d = 0.3
+    t = span(d)
+    boing = osc(sweep(110, 330, d) * (1 + 0.08 * np.sin(2 * np.pi * 18 * t)), d, "sine") * decay(d, 8)
+    return mix((0, boing), (0, 0.6 * osc(sweep(90, 50, 0.08), 0.08) * decay(0.08, 40)))
+
+
+def laser():
+    d = 0.35
+    t = span(d)
+    zap = osc(sweep(2400, 900, 0.08), 0.08, "square") * decay(0.08, 30)
+    hum = osc(440 + 20 * np.sin(2 * np.pi * 50 * t), d, "saw") * decay(d, 6, 0.01)
+    return mix((0, 0.6 * zap), (0.03, 0.5 * band(hum, 200, 4000)))
+
+
+def crusher():
+    hiss = band(noise(0.12), 2000, 8000) * decay(0.12, 25)
+    slam = 1.3 * osc(sweep(120, 40, 0.25), 0.25) * decay(0.25, 14) + band(noise(0.25), 60, 1200) * decay(0.25, 18)
+    return mix((0, 0.5 * hiss), (0.1, slam), (0.1, 0.5 * beam()[: int(0.2 * RATE)]))
+
+
+def weld():
+    d = 0.5
+    t = span(d)
+    crackle = band(noise(d), 1500, 9000) * (rng.uniform(0, 1, len(t)) > 0.8) * np.minimum(1, (d - t) * 6)
+    buzz = band(osc(100, d, "saw"), 80, 1500) * np.minimum(1, t * 20) * np.minimum(1, (d - t) * 6)
+    return mix((0, 0.9 * crackle), (0, 0.4 * buzz))
+
+
 def write(name, x, bitrate):
     OUT.mkdir(parents=True, exist_ok=True)
     pcm = (x * 32767).astype("<i2").tobytes()
@@ -332,7 +387,8 @@ def write(name, x, bitrate):
 
 EFFECTS = [jump, kick, land, slide, spring, vent, belt, ice, glue, pulse, arm, spikes, saw, beam, remove, charge,
            splat, fall, time, finish, coin, pick, tick, go, point, flat, lift, flamer, trapdoor, crumble, swing,
-           plate, tripwire, panic, train, mulcher, lever, bridge, collapse]
+           plate, tripwire, panic, train, mulcher, lever, bridge, collapse, catwalk, ladder, tube, fan, rubber, laser,
+           crusher, weld]
 
 for effect in EFFECTS:
     x = effect()
