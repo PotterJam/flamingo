@@ -18,12 +18,10 @@ const atlas = {
   paint: [49, "scatter"], teal: [50, "heavy"], ivory: [51, "heavy"], plaster: [52, "scatter"], board: [53, "heavy"],
   bough: [56, "heavy"], star: [57, "heavy"], bauble: [58, "scatter"], bow: [59, "flutter"],
   wrapping: [60, "flutter"], teddy: [61, "heavy"], quilt: [62, "heavy"], turkey: [63, "heavy"],
-  casing: [64, "heavy"], cog: [65, "heavy"], rollers: [67, "heavy"],
+  casing: [64, "heavy"],
   runner: [70, "heavy"], sack: [71, "heavy"],
-  straw: [74, "flutter"], carrots: [75, "heavy"],
   steel: [76, "heavy"], biscuit: [78, "scatter"], saucepan: [79, "heavy"],
-  parcel: [83, "heavy"],
-  car: [84, "heavy"], tyre: [85, "scatter"],
+  car: [84, "heavy"],
   velvet: [88, "heavy"], present: [89, "heavy"], lacquer: [90, "heavy"], lacquerChip: [91, "scatter"],
   bedPillow: [92, "heavy"], bedRail: [93, "heavy"], down: [94, "flutter"], walnutChip: [95, "scatter"],
   conveyorRoller: [96, "heavy"], conveyorRail: [97, "heavy"], vinyl: [98, "heavy"], toneArm: [99, "heavy"],
@@ -53,12 +51,18 @@ const atlas = {
   wrapperPanel: [192, "heavy"], wrapperParcel: [193, "heavy"], wrapperSheet: [194, "flutter"], wrapperChip: [195, "scatter"],
   benchTop: [196, "heavy"], benchChunk: [197, "heavy"], roll: [198, "heavy"], halfWrapped: [199, "heavy"],
   ribbonSpool: [200, "heavy"], wrapSheet: [201, "flutter"], ribbon: [202, "flutter"], wrapSplinter: [203, "scatter"],
+  beltRoller: [204, "heavy"], beltRail: [205, "heavy"], beltButton: [206, "heavy"], beltChip: [207, "scatter"],
+  carBlank: [208, "heavy"], carShell: [209, "heavy"], racer: [210, "heavy"], tyre: [211, "heavy"],
   tornBear: [212, "heavy"], bearSkin: [213, "heavy"], bearHead: [214, "heavy"], bearBody: [215, "heavy"],
   bearArm: [216, "heavy"], stuffing: [217, "heavy"], stuffingTuft: [218, "scatter"],
   plane: [220, "heavy"], wing: [221, "heavy"], fuselage: [222, "heavy"], propeller: [223, "heavy"],
   airframe: [224, "heavy"],
+  rackRail: [228, "heavy"], rackBracket: [229, "heavy"], rackToy: [230, "heavy"], rackRed: [231, "heavy"],
+  rackTeal: [232, "heavy"], rackParcel: [233, "heavy"], rackPaper: [234, "flutter"], rackChip: [235, "scatter"],
   reins: [236, "heavy"], bells: [237, "heavy"], tackBoard: [238, "heavy"], horseshoe: [239, "heavy"],
   jingle: [240, "scatter"], pineChip: [241, "scatter"],
+  hayBale: [244, "heavy"], hayEnd: [245, "heavy"], hayTear: [246, "heavy"], pitchfork: [247, "heavy"],
+  carrotBunch: [248, "heavy"], strawWisp: [249, "flutter"], hayTwine: [250, "flutter"], strawTuft: [251, "scatter"],
 } as const;
 
 type Fragment = keyof typeof atlas;
@@ -71,8 +75,8 @@ const desk: Placement[] = [
 const bowl: Placement[] = [["rim", -9, 6, 23, 0.4], ["china", 9, 3, 18, -0.7]];
 
 const belt: Placement[] = [
-  ["rollers", -78, -9, 58, 0.2], ["rollers", 62, 18, 52, -0.7], ["casing", 95, -17, 30, 2],
-  ["steel", -30, 26, 67, 0.1], ["cog", -1, -22, 24, 0.6],
+  ["beltRail", -63, -24, 75, 0.12], ["beltButton", -99, 4, 17, -0.5], ["beltRoller", -31, 0, 46, 1.2],
+  ["beltRail", 4, 26, 64, 3], ["beltRoller", 53, 19, 46, -0.5], ["beltRoller", 93, -9, 45, 1.3],
 ];
 
 const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
@@ -89,7 +93,10 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
   bistro: [["laptop", 14, -12, 28, 0.4], ["plank", -12, 8, 30, -0.2], ["mug", -19, -11, 15, 0.7]],
   beanbag: [["teal", -8, 6, 33, 0.3], ["foam", 15, -8, 24, -0.5]],
   pouf: [["cushion", 8, -6, 33, 0.2], ["foam", -17, 10, 24, -0.4]],
-  cars: [...belt, ["car", 31, -11, 42, 0.7], ["tyre", -43, 5, 20, 1]],
+  cars: [
+    ...belt, ["carBlank", -70, 8, 46, -0.4], ["carShell", -3, -7, 42, 0.7],
+    ["racer", 50, -12, 51, -0.3], ["tyre", 77, 19, 17, 1],
+  ],
   bears: [
     ...belt, ["bearSkin", -70, 3, 46, 0.3], ["stuffing", -48, 18, 24, 0.3], ["bearHead", -8, -14, 39, -0.5],
     ["bearBody", 12, 10, 42, 0.4], ["tornBear", 70, -4, 51, 0.6], ["bearArm", 92, 15, 24, -1],
@@ -114,14 +121,19 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
     ["ribbonSpool", 64, 12, 29, 0.4],
   ],
   rack: [
-    ["casing", -39, -13, 62, 0.1], ["parcel", -52, 14, 34, 0.4], ["wrapping", 14, -20, 36, 2],
-    ["parcel", 41, 12, 40, -0.6], ["steel", 65, -14, 41, 1], ["bow", -7, 21, 22, 0.5],
+    ["rackRail", -26, -17, 49, 0.05], ["rackRail", 22, 18, 44, 3.08], ["rackRed", -48, 6, 40, 0.25],
+    ["rackTeal", -16, -4, 46, -0.12], ["rackParcel", 16, -2, 35, 0.15], ["rackToy", 44, 7, 31, -0.4],
+    ["rackBracket", 52, -12, 29, 0.6], ["rackPaper", 32, -13, 22, 1.1],
   ],
   tack: [
     ["tackBoard", -4, -13, 34, -0.15], ["reins", -20, -5, 30, 0.4], ["bells", 15, 0, 26, -0.5],
     ["horseshoe", 28, -9, 19, 0.9], ["jingle", 6, -11, 9, 0.3],
   ],
-  hay: [["straw", -17, -9, 38, 1], ["carrots", 16, 13, 33, 0.6], ["straw", 22, -16, 29, 0.4]],
+  hay: [
+    ["hayBale", -14, -6, 35, 0.12], ["hayEnd", 12, -7, 32, -0.2], ["hayTear", -8, 11, 23, 0.5],
+    ["strawTuft", 0, 14, 24, 0.3], ["hayTwine", 2, -14, 24, 0.15], ["pitchfork", -11, 2, 50, -0.65],
+    ["carrotBunch", 13, 12, 30, 0.4],
+  ],
   press: [
     ["pressFan", -6, -3, 54, 0.35], ["pressHazard", -36, 8, 46, 0.1], ["pressButton", -30, -17, 24, 0.6],
     ["pressPipe", -20, 20, 28, -0.5], ["pressPlate", 24, 13, 32, 2.6], ["pressVent", 22, -14, 34, 1.2],
@@ -255,10 +267,11 @@ const chipsByMaterial = {
   sofa: ["foam", "foam", "sliver"], banquette: ["foam", "sliver"], chair: ["keys"],
   desk: ["keys", "sliver", "chip", "splinter"], wood: ["paint", "plaster", "paint", "sliver"],
   plans: ["draftingChip", "planScrap", "draftingChip"], toolbox: ["toolChip"],
-  wrapping: ["wrapSplinter"], rack: ["steel", "wrapping", "bow"],
+  wrapping: ["wrapSplinter"], rack: ["rackChip", "rackBracket", "rackPaper"],
   "record-player": ["splinter", "vinylChip", "sliver", "chip"],
-  cars: ["tyre", "casing", "cog"], bears: ["stuffingTuft", "casing", "cog"], planes: ["wing", "casing", "cog"],
-  tack: ["pineChip"], hay: ["straw", "straw", "carrots"],
+  cars: ["oakSplinter", "beltChip", "lacquerChip"], bears: ["stuffingTuft", "beltChip"],
+  planes: ["oakSplinter", "beltChip", "wing"],
+  tack: ["pineChip"], hay: ["strawWisp", "strawTuft", "strawWisp"],
   press: ["pressChip"], baking: ["splinter", "chip", "biscuit"],
   fir: ["bauble", "bough", "splinter"], gifts: ["wrapping", "bow"], bed: ["down", "walnutChip", "quilt"],
   feast: ["china", "sliver", "chip"], conveyor: ["conveyorRail", "bow", "wrapping"],
