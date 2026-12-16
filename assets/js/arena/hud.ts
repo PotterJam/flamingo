@@ -24,6 +24,7 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 
   return {
     ink: token("ink"),
+    ivory: token("ivory"),
     amber: token("amber"),
     name: `900 12px ${token("face")}`,
     warning: token("warning"),
@@ -35,6 +36,27 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 };
 
 type Style = ReturnType<typeof readStyle>;
+
+const drawHint = (ctx: CanvasRenderingContext2D, style: Style, key: string, label: string, color = style.ivory) => {
+  ctx.save();
+  ctx.scale(2 / 3, 2 / 3);
+  ctx.font = style.name;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = style.ink;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.roundRect(-9, -17, 18, 17, 3);
+  ctx.stroke();
+  ctx.fill();
+  ctx.strokeText(label, 14, -4);
+  ctx.fillText(label, 14, -4);
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = style.ink;
+  ctx.textAlign = "center";
+  ctx.fillText(key, 0, -4);
+  ctx.restore();
+};
 
 const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, icon: HTMLImageElement | HTMLCanvasElement, style: Style) => {
   const { magazine } = world[own.weapon];
@@ -160,8 +182,23 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         drawMagazine(ctx, world, hud, scene[hud.weapon]()?.icon ?? pistol, style);
 
         const grenade = scene.grenade()?.icon ?? scene.fallbackGrenade;
+        const grenadeRight = MARGIN + 234;
         if (hud.grenades && grenade.width) {
-          ctx.drawImage(grenade, MARGIN + 189, -MARGIN - 55, 45, 54);
+          ctx.drawImage(grenade, grenadeRight - 45, -MARGIN - 55, 45, 54);
+        }
+
+        if (!hud.stun) {
+          ctx.translate(grenadeRight + 18, -MARGIN);
+          if (hud.grenades) {
+            drawHint(ctx, style, "F", "THROW GRENADE");
+            ctx.translate(0, -17);
+          }
+
+          if (hud.weapon === "shotgun") {
+            drawHint(ctx, style, "Q", "THROW GUN", hud.ammo ? style.ivory : style.warning);
+          } else if (!hud.reloading && hud.ammo < world.pistol.magazine) {
+            drawHint(ctx, style, "R", "RELOAD");
+          }
         }
         ctx.restore();
       }
