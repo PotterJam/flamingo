@@ -58,7 +58,7 @@ export const drawSpray = (c: Brush, drops: Effects["specks"], silhouette: boolea
   }
 };
 
-const washes: Record<string, [string, string]> = {
+export const washes: Record<string, [string, string]> = {
   flamingo: ["#ff3984", "#94043e"],
   penguin: ["#939aff", "#34278b"],
   axolotl: ["#36f5d7", "#006076"],
@@ -91,6 +91,11 @@ export const drawImpactFrame = (c: Brush, { width, height }: World["view"], x: n
   c.globalCompositeOperation = "source-over";
   c.translate(x, y);
   if (!strike) c.scale(0.54, 0.54);
+  drawRays(c);
+  c.restore();
+};
+
+export const drawRays = (c: Brush) => {
   let seed = 21;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   c.fillStyle = "#120919";
@@ -112,7 +117,6 @@ export const drawImpactFrame = (c: Brush, { width, height }: World["view"], x: n
     }
     c.restore();
   }
-  c.restore();
 };
 
 const remnants = new Path2D(`
@@ -122,7 +126,7 @@ const remnants = new Path2D(`
   M-42 68 Q-20 47 -16 34 L-24 45Z M34 -61 L51 -142 42 -88Z
 `);
 
-export const drawImpact = (c: Brush, { angle, cel }: NonNullable<Effects["impact"]>) => {
+export const drawImpact = (c: Brush, { angle, cel }: Pick<NonNullable<Effects["impact"]>, "angle" | "cel">) => {
   const scale = c.getTransform().a;
   c.save();
   c.rotate(angle);
