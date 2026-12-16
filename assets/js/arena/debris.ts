@@ -18,9 +18,7 @@ const atlas = {
   paint: [49, "scatter"], teal: [50, "heavy"], ivory: [51, "heavy"], plaster: [52, "scatter"], board: [53, "heavy"],
   bough: [56, "heavy"], star: [57, "heavy"], bauble: [58, "scatter"], bow: [59, "flutter"],
   wrapping: [60, "flutter"], teddy: [61, "heavy"], quilt: [62, "heavy"], turkey: [63, "heavy"],
-  casing: [64, "heavy"],
   runner: [70, "heavy"], sack: [71, "heavy"],
-  steel: [76, "heavy"], biscuit: [78, "scatter"], saucepan: [79, "heavy"],
   car: [84, "heavy"],
   velvet: [88, "heavy"], present: [89, "heavy"], lacquer: [90, "heavy"], lacquerChip: [91, "scatter"],
   bedPillow: [92, "heavy"], bedRail: [93, "heavy"], down: [94, "flutter"], walnutChip: [95, "scatter"],
@@ -63,6 +61,12 @@ const atlas = {
   jingle: [240, "scatter"], pineChip: [241, "scatter"],
   hayBale: [244, "heavy"], hayEnd: [245, "heavy"], hayTear: [246, "heavy"], pitchfork: [247, "heavy"],
   carrotBunch: [248, "heavy"], strawWisp: [249, "flutter"], hayTwine: [250, "flutter"], strawTuft: [251, "scatter"],
+  bakingCorner: [252, "heavy"], rollingPin: [253, "heavy"], gingerbread: [254, "heavy"], icedStar: [255, "heavy"],
+  bakingBoard: [256, "heavy"], icedTree: [257, "heavy"], bakingChip: [258, "scatter"], bowlShard: [259, "scatter"],
+  fuelLid: [260, "heavy"], fuelRim: [261, "heavy"], fuelPanel: [262, "heavy"], fuelCap: [263, "heavy"],
+  fuelLip: [264, "heavy"], fuelChip: [265, "scatter"], fuelFlake: [266, "scatter"], fuelShard: [267, "scatter"],
+  hiveBee: [268, "heavy"], hiveStripes: [269, "heavy"], hiveComb: [270, "heavy"], hiveRim: [271, "heavy"],
+  hiveCorner: [272, "heavy"], hiveWax: [273, "scatter"], hiveChip: [274, "scatter"], hiveSliver: [275, "scatter"],
 } as const;
 
 type Fragment = keyof typeof atlas;
@@ -140,8 +144,8 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
     ["pressMotor", 2, 21, 22, -0.4],
   ],
   baking: [
-    ["saucepan", -25, 8, 35, 0.34], ["biscuit", 8, -9, 25, -0.6], ["plank", 26, 20, 42, 0.3],
-    ["rail", -20, -22, 41, -0.25],
+    ["bakingCorner", 39, 24, 35, 2.8], ["bakingBoard", 27, 0, 38, 3.3], ["rollingPin", 7, 18, 44, -0.7],
+    ["gingerbread", -21, 19, 32, 2.8], ["icedStar", -23, -6, 24, -0.4], ["icedTree", -37, 8, 31, 3.4],
   ],
   fir: [
     ["bough", -28, -20, 50, 0.45], ["bough", 31, 9, 46, 2.5], ["bough", -12, 31, 38, 1.8],
@@ -159,13 +163,17 @@ const wreckage: Partial<Record<Piece["material"], Placement[]>> = {
     ["apple", 9, 31, 9, 0], ["goldenApple", -33, 5, 9, 1],
   ],
   beehive: [
-    ["palletSlat", -7, -12, 39, 0.2], ["plank", 9, 7, 35, 1.4], ["palletSlat", -12, 12, 24, -0.5],
+    ["hiveBee", -7, -10, 36, -0.23], ["hiveStripes", -9, 9, 29, 0.32],
+    ["hiveComb", 17, -8, 25, 1.8], ["hiveRim", 15, 13, 25, -0.64], ["hiveCorner", -23, 16, 21, 0.7],
   ],
   console: [
     ["launchLever", -18, 14, 92, 0.2], ["gauge", -42, -20, 34, 0.6], ["gauge", 6, -24, 30, -0.9],
     ["splinter", 30, 26, 22, -0.4],
   ],
-  fuel: [["casing", -19, 1, 36, 0.4], ["steel", 18, -6, 40, 2.1], ["gauge", 12, 14, 15, 0.8]],
+  fuel: [
+    ["fuelLid", -23, 6, 43, 0.34], ["fuelRim", -30, -15, 30, -0.3], ["fuelPanel", 20, -9, 36, -0.55],
+    ["fuelCap", 2, 11, 14, 0.9], ["fuelLip", 32, 13, 32, 0.32],
+  ],
   boosters: [
     ["rocket", -40, -18, 110, 0.12], ["rocket", 52, 20, 90, -0.3], ["cradle", -6, 30, 104, 0.05],
     ["cradle", 96, -24, 64, 1.7], ["splinter", -98, 10, 28, 0.9],
@@ -272,7 +280,7 @@ const chipsByMaterial = {
   cars: ["oakSplinter", "beltChip", "lacquerChip"], bears: ["stuffingTuft", "beltChip"],
   planes: ["oakSplinter", "beltChip", "wing"],
   tack: ["pineChip"], hay: ["strawWisp", "strawTuft", "strawWisp"],
-  press: ["pressChip"], baking: ["splinter", "chip", "biscuit"],
+  press: ["pressChip"], baking: ["bakingChip", "bowlShard", "bakingChip"],
   fir: ["bauble", "bough", "splinter"], gifts: ["wrapping", "bow"], bed: ["down", "walnutChip", "quilt"],
   feast: ["china", "sliver", "chip"], conveyor: ["conveyorRail", "bow", "wrapping"],
   toys: ["oakSplinter", "chip"], wrapper: ["wrapperChip", "wrapperSheet", "wrapperChip"],
@@ -281,9 +289,9 @@ const chipsByMaterial = {
   "show-jump": ["jumpSplinter", "jumpStub", "jumpSplinter", "jumpCup"],
   bales: ["wisp", "chaff", "tuft", "twine"],
   orchard: ["snow", "twig", "snow", "apple"],
-  beehive: ["splinter", "chip", "sliver"],
+  beehive: ["hiveWax", "hiveChip", "hiveSliver"],
   console: ["chip", "splinter", "sliver"], boosters: ["wrapping", "splinter", "chip"],
-  fuel: ["steel", "chip", "paint"],
+  fuel: ["fuelChip", "fuelFlake", "fuelShard"],
   winch: ["splinter", "chip", "sliver"], beacons: ["lanternGlass", "splinter", "lanternGlass"],
   pallet: ["kraftScrap", "splinter", "kraftScrap", "palletTwine"],
   snowman: ["snowClump"], "wicker-reindeer": ["willow", "splinter", "willow"],
