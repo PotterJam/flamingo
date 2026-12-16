@@ -239,6 +239,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
 
   return {
     draw,
+    models,
     ready: (animal: string) => cover.ready && !!models(animal),
     advance: strides.advance,
     cover: cover.update,
