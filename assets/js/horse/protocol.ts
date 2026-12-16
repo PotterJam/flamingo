@@ -20,7 +20,15 @@ export type Kind =
   | "charge";
 export type Card = { slot: number; kind: Kind; w: number };
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Platform = Rect & { kind: Kind | "base" | "bridge" | "landing" | "ball"; id?: number; owner?: string; dir?: number };
+export type Look =
+  | "platform" | "track" | "girder" | "wall" | "floor" | "ledge" | "roof" | "boat" | "step" | "steel" | "wood" | "bank" | "skip";
+export type Platform = Rect & {
+  kind: Kind | "base" | "bridge" | "landing" | "ball";
+  id?: number;
+  owner?: string;
+  dir?: number;
+  look?: Look;
+};
 export type LevelId = "station" | "tower" | "canal" | "demolition";
 export type Fired = Record<string, number>;
 export type World = {
@@ -28,11 +36,18 @@ export type World = {
   height: number;
   tick_rate: number;
   id: LevelId;
+  size: "small" | "medium" | "large";
+  time: number;
   bases: Platform[];
   finish: Rect;
   build: Rect;
   pit: number;
   levers: Rect[];
+  train: { y: number; every: number } | null;
+  mulcher: { x: number; w: number } | null;
+  bridges: { x: number; w: number; a: number; b: number }[];
+  landings: { x: number; y: number; w: number; at: number }[];
+  balls: { x: number; y: number; length: number; period: number; swing: number }[];
   you: string;
   final: Frame | null;
 };

@@ -15,10 +15,10 @@ export const predict = (world: World, pieces: Platform[]) => {
     if (from.status === "clear" || from.y >= world.pit) return from;
     const around = solids(world, pieces, input.seq, fired);
     if (from.status === "out") {
-      const at = shove(world, step(from, "body", around), input.seq, fired, around);
+      const at = shove(world, step(from, "body", around, world.width), input.seq, fired, around);
       return { ...at, status: finished(world, at) ? "clear" : "out", cause: from.cause };
     }
-    const at = step(from, input, around);
+    const at = step(from, input, around, world.width);
     const by = hit(world, pieces, at, input.seq, fired);
     if (by) return { ...shove(world, knock(at, by), input.seq, fired, around), status: "out", cause: by.kind };
     const cause = at.y >= world.pit ? "fall" : null;

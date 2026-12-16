@@ -1,4 +1,4 @@
-import type { Player } from "./protocol";
+import type { Player, World } from "./protocol";
 import type { Sounds } from "./sound";
 
 type Mote = { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number; fill: string; fall: number };
@@ -47,7 +47,7 @@ export const animator = (sounds: Sounds) => {
     }
   };
 
-  const update = (players: Player[], you: string, paint: (index: number) => string) => {
+  const update = (players: Player[], you: string, world: World) => {
     const now = performance.now();
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -68,16 +68,16 @@ export const animator = (sounds: Sounds) => {
       a.landing -= dt;
       a.blink = (clock + i) % 3.2 < 0.09;
       const own = p.id === you;
-      const pan = ((p.x + 12) / 480 - 1) * 0.7;
+      const pan = ((2 * (p.x + 12)) / world.width - 1) * 0.7;
       const gain = own ? 1 : 0.35;
       if (a.status === "running" && p.status === "out") {
         a.death = reduced.matches ? 1 : -0.04;
         a.hitX = p.x;
-        a.hitY = Math.min(410, p.y);
+        a.hitY = Math.min(world.pit - 38, p.y);
         if (own && !reduced.matches && p.cause !== "time") shake = 0.14;
         sounds.death(p.cause, own, pan);
       }
-      if (a.status === "out" && a.y < 448 && p.y >= 448) sounds.play("land", { gain, pan });
+      if (a.status === "out" && a.y < world.pit && p.y >= world.pit) sounds.play("land", { gain, pan });
       if (a.status !== "clear" && p.status === "clear") {
         burst(p.x + 12, p.y, 16, 220, "#ffbf26", 300, 0.7, 3);
         sounds.play("finish", { gain: own ? 0.8 : 0.4, pan });
@@ -100,7 +100,7 @@ export const animator = (sounds: Sounds) => {
         }
       }
       const moved = p.x - a.x;
-      if (p.cause && !p.grounded && p.y < 448 && !reduced.matches && a.death > 0) {
+      if (p.cause && !p.grounded && p.y < world.pit && !reduced.matches && a.death > 0) {
         a.tumble += Math.hypot(moved, p.y - a.y) / 40;
       } else {
         a.tumble = 0;

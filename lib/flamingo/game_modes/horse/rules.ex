@@ -1,13 +1,10 @@
 defmodule Flamingo.GameModes.Horse.Rules do
-  alias Flamingo.GameModes.Horse.Level
-
   def tick_rate, do: 30
 
-  def world(level \\ :station),
-    do: Map.merge(%{width: 960, height: 448, tick_rate: tick_rate()}, Level.get(level))
+  def world(level), do: Map.put(level, :tick_rate, tick_rate())
 
-  def spawn(i, level \\ :station) do
-    start = Level.get(level).spawn
+  def spawn(i, level) do
+    start = level.spawn
 
     %{
       x: start.x + 8 + rem(i, 4) * 36 + div(i, 4) * 12,
@@ -23,7 +20,7 @@ defmodule Flamingo.GameModes.Horse.Rules do
     }
   end
 
-  def step(p, control, solids) do
+  def step(p, control, solids, width) do
     {fields, solids} = Enum.split_with(solids, &(&1.kind == :ball))
 
     p =
@@ -95,7 +92,7 @@ defmodule Flamingo.GameModes.Horse.Rules do
       end
 
     dx = vx + if(p.surface == :belt, do: 5, else: 0)
-    x = clamp(p.x + dx, 0, 936)
+    x = clamp(p.x + dx, 0, width - 24)
 
     x =
       Enum.reduce(solids, x, fn s, x ->
@@ -136,7 +133,7 @@ defmodule Flamingo.GameModes.Horse.Rules do
         edge = if x < s.x, do: s.x - 24, else: s.x + s.w
         corrected = %{at | x: edge}
 
-        if abs(edge - x) <= 4 and edge in 0..936 and
+        if abs(edge - x) <= 4 and edge in 0..(width - 24) and
              not Enum.any?(solids, &touches?(corrected, &1)),
            do: corrected,
            else: %{at | y: s.y + s.h, vy: 0}

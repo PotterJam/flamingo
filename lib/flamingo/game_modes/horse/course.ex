@@ -30,11 +30,9 @@ defmodule Flamingo.GameModes.Horse.Course do
   @open [:spikes, :pulse, :saw, :flamer, :tripwire]
   @wired [:trapdoor, :pulse, :flamer]
 
-  def bases(level \\ :station), do: Level.get(level).bases
-
-  def box(count, round, stalled, pieces, level \\ :station) do
+  def box(count, round, stalled, pieces, level) do
     weights = if round <= 2, do: [7, 2, 1], else: [2, 5, 3]
-    modifiers = if level == :tower, do: [:panic | @modifiers], else: @modifiers
+    modifiers = if level.mulcher, do: [:panic | @modifiers], else: @modifiers
 
     pool =
       Enum.zip([@safe, @danger, modifiers], weights)
@@ -63,14 +61,13 @@ defmodule Flamingo.GameModes.Horse.Course do
         _ -> {card.w, @grid}
       end
 
-    zone = Level.get(level)
     id = Enum.reduce(pieces, 0, &max(Map.get(&1, :id, 0), &2)) + 1
     piece = %{id: id, x: x, y: y, w: w, h: h, kind: card.kind, owner: owner}
     {targets, rest} = Enum.split_with(pieces, &overlap?(&1, piece))
 
     cond do
-      not inside?(piece, zone.build) -> :invalid
-      card.kind not in @tools and Enum.any?(zone.bases, &overlap?(&1, piece)) -> :invalid
+      not inside?(piece, level.build) -> :invalid
+      card.kind not in @tools and Enum.any?(level.bases, &overlap?(&1, piece)) -> :invalid
       card.kind in @tools and targets != [] -> {:ok, rest}
       card.kind in @tools or targets != [] -> :invalid
       true -> {:ok, [piece | pieces]}
@@ -80,8 +77,8 @@ defmodule Flamingo.GameModes.Horse.Course do
   def place(_, _, _, _, _, _, _), do: :invalid
 
   def solids(level, pieces, t, fired) do
-    Level.solids(Level.get(level), t, fired) ++
-      Level.get(level).bases ++ Enum.flat_map(pieces, &solid(&1, t, fired))
+    Level.solids(level, t, fired) ++
+      level.bases ++ Enum.flat_map(pieces, &solid(&1, t, fired))
   end
 
   defp solid(%{kind: kind}, _, _) when kind in @open, do: []

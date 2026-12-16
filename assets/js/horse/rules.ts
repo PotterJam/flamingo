@@ -2,7 +2,7 @@ import type { Body, Input, Platform } from "./protocol";
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n, high));
 
-export const step = (from: Body, control: Input | "body", everything: Platform[]) => {
+export const step = (from: Body, control: Input | "body", everything: Platform[], width: number) => {
   const solids = everything.filter((s) => s.kind !== "ball");
   const knock = everything.find(
     (s) => s.kind === "ball" && from.x < s.x + s.w && from.x + 24 > s.x && from.y < s.y + s.h && from.y + 32 > s.y,
@@ -35,7 +35,7 @@ export const step = (from: Body, control: Input | "body", everything: Platform[]
   else if (wall && input.x === wall) vy = Math.min(4, vy);
 
   const dx = vx + (p.surface === "belt" ? 5 : 0);
-  let x = clamp(p.x + dx, 0, 936);
+  let x = clamp(p.x + dx, 0, width - 24);
   const touches = (s: Platform, x: number, y: number) => x < s.x + s.w && x + 24 > s.x && y < s.y + s.h && y + 32 > s.y;
   for (const s of solids) if (touches(s, x, p.y) && !touches(s, p.x, p.y)) x = dx > 0 ? s.x - 24 : s.x + s.w;
   const at: Body = {
@@ -54,7 +54,7 @@ export const step = (from: Body, control: Input | "body", everything: Platform[]
   if (!s) return body && p.surface === "belt" ? { ...at, vx: x - p.x } : at;
   if (vy < 0) {
     const edge = x < s.x ? s.x - 24 : s.x + s.w;
-    if (Math.abs(edge - x) <= 4 && edge >= 0 && edge <= 936 && !solids.some((b) => touches(b, edge, at.y)))
+    if (Math.abs(edge - x) <= 4 && edge >= 0 && edge <= width - 24 && !solids.some((b) => touches(b, edge, at.y)))
       return { ...at, x: edge };
     return { ...at, y: s.y + s.h, vy: 0 };
   }

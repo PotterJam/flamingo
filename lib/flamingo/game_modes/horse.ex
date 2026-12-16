@@ -20,7 +20,7 @@ defmodule Flamingo.GameModes.Horse do
       ghost: [],
       coin: nil,
       verdict: nil,
-      level: :station,
+      level: Level.get(:station, :small),
       fired: %{}
     }
   end
@@ -47,7 +47,8 @@ defmodule Flamingo.GameModes.Horse do
     do: {:error, {:horse_capacity, @capacity}}
 
   def start(state, settings, context) do
-    state = %{state | level: Map.get(settings, :level, :station)}
+    size = Level.size(length(context.roster.player_order))
+    state = %{state | level: Level.get(Map.get(settings, :level, :station), size)}
 
     state =
       Enum.reduce(context.roster.player_order, state, fn id, state ->
@@ -199,7 +200,7 @@ defmodule Flamingo.GameModes.Horse do
   end
 
   defp position_coin(state) do
-    spot = Level.get(state.level).coin
+    spot = state.level.coin
 
     coin =
       Enum.find_value(spot.ys, fn y ->
@@ -255,12 +256,12 @@ defmodule Flamingo.GameModes.Horse do
 
   defp advance(%{phase: :ready, remaining: 0} = state) do
     players = Map.new(state.players, fn {id, p} -> {id, %{p | heard: state.tick}} end)
-    %{state | phase: :run, remaining: 600, players: players, fired: %{}}
+    %{state | phase: :run, remaining: state.level.time, players: players, fired: %{}}
   end
 
   defp advance(%{phase: :run} = state) do
-    level = Level.get(state.level)
-    t = 600 - state.remaining
+    level = state.level
+    t = level.time - state.remaining
 
     {state, pending} =
       Enum.reduce(state.inputs, {state, %{}}, fn {id, queue}, {state, pending} ->
@@ -278,14 +279,14 @@ defmodule Flamingo.GameModes.Horse do
         {state, if(later == [], do: pending, else: Map.put(pending, id, later))}
       end)
 
-    solids = Course.solids(state.level, state.pieces, t, state.fired)
+    solids = Course.solids(level, state.pieces, t, state.fired)
 
     players =
       Map.new(state.players, fn
         {id, %{status: :out} = p} when p.y < level.pit and p.heard < state.tick ->
           seen = clock(p.seq + 1, t)
-          own = Course.solids(state.level, state.pieces, seen, state.fired)
-          at = Level.shove(level, Rules.step(p, :body, own), seen, state.fired, own)
+          own = Course.solids(level, state.pieces, seen, state.fired)
+          at = Level.shove(level, Rules.step(p, :body, own, level.width), seen, state.fired, own)
           at = if finished?(at, level), do: %{at | status: :clear, finish: seen}, else: at
           {id, %{at | seq: p.seq + 1, path: trail(at, state.tick)}}
 
@@ -312,7 +313,7 @@ defmodule Flamingo.GameModes.Horse do
   defp racing?(%{status: :running}, _, _, _), do: true
 
   defp racing?(%{status: :out, y: y} = p, solids, level, t) when y < level.pit do
-    train = level.id == :station && Level.train(t)
+    train = Level.train(level, t)
 
     cond do
       p.vx != 0 ->
@@ -322,7 +323,7 @@ defmodule Flamingo.GameModes.Horse do
         true
 
       p.surface == :belt ->
-        Rules.step(p, :body, solids).x != p.x
+        Rules.step(p, :body, solids, level.width).x != p.x
 
       p.grounded ->
         false
@@ -348,10 +349,10 @@ defmodule Flamingo.GameModes.Horse do
   end
 
   defp move(state, p, input, t) do
-    level = Level.get(state.level)
+    level = state.level
     seen = clock(input.seq, t)
-    solids = Course.solids(state.level, state.pieces, seen, state.fired)
-    at = Rules.step(p, input, solids)
+    solids = Course.solids(level, state.pieces, seen, state.fired)
+    at = Rules.step(p, input, solids, level.width)
     at = %{at | seq: input.seq, path: trail(at, input.seq), heard: state.tick}
     fired = Level.sense(level, at, t, Course.sense(state.pieces, state.fired, at, t))
     state = %{state | fired: fired}

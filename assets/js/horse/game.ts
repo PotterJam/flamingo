@@ -3,7 +3,7 @@ import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { connect } from "./net";
 import { predict } from "./prediction";
-import { color, draw, factory, piece } from "./draw";
+import { color, draw, factory, piece, type View } from "./draw";
 import { createSounds } from "./sound";
 import { stamp } from "./worker";
 import type { Card, Frame, Platform, Player, World } from "./protocol";
@@ -173,6 +173,8 @@ const HorseGame = {
     let last = 0;
     let vertical = false;
     let pointer: { x: number; y: number } | null = null;
+    let view: View = { x: 0, y: 0, z: 1 };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let hud = "";
     let cued = 0;
     const events = new AbortController();
@@ -318,6 +320,7 @@ const HorseGame = {
       onJoin: (joined) => {
         world = joined;
         bg = factory(joined);
+        view = { x: 0, y: 0, z: Math.min(960 / joined.width, 448 / joined.height) };
         frame = null;
         hud = "";
         others = interpolate(world);
@@ -344,10 +347,11 @@ const HorseGame = {
       const me = frame?.players.find((p) => p.id === world.you);
       if (!pointer || !me?.card || me.status !== "building") return null;
       const { kind, w: size } = me.card;
+      const at = { x: view.x + pointer.x / view.z, y: view.y + pointer.y / view.z };
       const turn = vertical && kind === "beam";
       const w = turn ? 32 : size,
         h = turn || kind === "charge" ? size : kind === "tripwire" ? 64 : 32;
-      return { kind, w, h, x: Math.round((pointer.x - w / 2) / 32) * 32, y: Math.round((pointer.y - h / 2) / 32) * 32 };
+      return { kind, w, h, x: Math.round((at.x - w / 2) / 32) * 32, y: Math.round((at.y - h / 2) / 32) * 32 };
     }
     canvas.addEventListener("pointermove", aim, { signal });
     canvas.addEventListener("pointerleave", () => (pointer = null), { signal });
@@ -361,7 +365,7 @@ const HorseGame = {
       { signal },
     );
 
-    const pan = (x: number) => (x / 480 - 1) * 0.7;
+    const pan = (x: number) => ((2 * x) / world.width - 1) * 0.7;
     const tripped = { plate: "plate", tripwire: "tripwire", trapdoor: "trapdoor", crumble: "crumble", pulse: "arm", flamer: "flamer" } as const;
     function cue(f: Frame, t: number) {
       for (const p of f.pieces) {
@@ -375,12 +379,47 @@ const HorseGame = {
       if (f.fired.panic === t) sounds.play("panic", { gain: 0.7 });
       if (f.fired.bridge === t) {
         sounds.play("lever", { gain: 0.7 });
-        sounds.play("bridge", { pan: pan(512), gain: 0.5, delay: 0.05 });
+        for (const b of world.bridges) sounds.play("bridge", { pan: pan(b.x + b.w / 2), gain: 0.5, delay: 0.05 });
       }
-      if (world.id === "station" && t % 240 === 140) sounds.play("train", { pan: -0.7, gain: 0.6 });
-      if (world.id === "tower" && t === 60) sounds.play("mulcher", { gain: 0.6 });
-      if (world.id === "demolition" && t % 45 === 0) sounds.play("swing", { pan: pan(620), gain: 0.5 });
-      if (world.id === "demolition" && t === 180) sounds.play("collapse", { pan: pan(432), gain: 0.9 });
+      if (world.train && t % world.train.every === 140) sounds.play("train", { pan: -0.7, gain: 0.6 });
+      if (world.mulcher && t === 60) sounds.play("mulcher", { gain: 0.6 });
+      for (const b of world.balls) if (t % (b.period / 2) === 0) sounds.play("swing", { pan: pan(b.x), gain: 0.5 });
+      for (const l of world.landings) if (t === l.at) sounds.play("collapse", { pan: pan(l.x + l.w / 2), gain: 0.9 });
+    }
+
+    function frameView(players: Player[], phase: Frame["phase"], step: number) {
+      const fit = Math.min(960 / world.width, 448 / world.height);
+      const live = phase === "run" ? players.filter((p) => p.status === "running") : [];
+      const me = live.find((p) => p.id === world.you);
+      const placing = phase === "build" && preview() !== null;
+      let z = fit,
+        cx = world.width / 2,
+        cy = world.height / 2;
+      if (placing && pointer) {
+        z = Math.max(fit, 0.6);
+        cx = (pointer.x / 960) * world.width;
+        cy = (pointer.y / 448) * world.height;
+      }
+      if (live.length) {
+        const left = Math.min(...live.map((p) => p.x)) - 160,
+          right = Math.max(...live.map((p) => p.x + 24)) + 160,
+          top = Math.min(...live.map((p) => p.y)) - 160,
+          bottom = Math.max(...live.map((p) => p.y + 32)) + 160;
+        z = Math.max(Math.min(fit, 0.875), Math.min(0.875, Math.max(0.6, Math.min(960 / (right - left), 448 / (bottom - top)))));
+        cx = (left + right) / 2;
+        cy = (top + bottom) / 2;
+        if (me) {
+          const [hw, hh] = [480 / z - 120, 224 / z - 100];
+          cx = Math.min(me.x + 12 + hw, Math.max(me.x + 12 - hw, cx));
+          cy = Math.min(me.y + 16 + hh, Math.max(me.y + 16 - hh, cy));
+        }
+      }
+      const [w, h] = [960 / z, 448 / z];
+      const edge = (c: number, size: number, span: number) =>
+        span >= size ? (size - span) / 2 : Math.min(size - span, Math.max(0, c - span / 2));
+      const target = { x: edge(cx, world.width, w), y: edge(cy, world.height, h), z };
+      const k = reduced.matches ? 1 : 1 - Math.exp(-step / 250);
+      view = { x: view.x + (target.x - view.x) * k, y: view.y + (target.y - view.y) * k, z: view.z + (target.z - view.z) * k };
     }
 
     const render = (now: number) => {
@@ -389,10 +428,11 @@ const HorseGame = {
       last = now;
       if (!frame) return;
       if (frame.phase !== "run") {
+        frameView(frame.players, frame.phase, step);
         if (frame.phase !== "score" && frame.phase !== "ended") elapsed = 0;
         cued = 0;
         if (frame.phase !== "ready") input.sample();
-        draw(ctx, bg, frame, frame.players, world.you, preview(), elapsed, anim, world);
+        draw(ctx, bg, frame, frame.players, world.you, preview(), elapsed, anim, world, view);
         return;
       }
       const tick = ((now - origin) * world.tick_rate) / 1000;
@@ -412,7 +452,8 @@ const HorseGame = {
       const players = others.snapshot(remote, elapsed);
       const index = players.findIndex((p) => p.id === world.you);
       if (prediction && index >= 0) players[index] = { ...players[index], ...prediction.drawn(elapsed) };
-      draw(ctx, bg, frame, players, world.you, null, Math.max(0, elapsed), anim, world);
+      frameView(players, frame.phase, step);
+      draw(ctx, bg, frame, players, world.you, null, Math.max(0, elapsed), anim, world, view);
     };
     let raf = requestAnimationFrame(render);
     this.stop = () => {

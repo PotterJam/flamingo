@@ -215,8 +215,8 @@ function flag(c: Pen, x: number, y: number, h = 78) {
   ring(c, x, y - h, 5, yellow);
 }
 
-function skyline(c: Pen, base: number, seed: number, t: number) {
-  for (let x = -10; x < 960; ) {
+function skyline(c: Pen, base: number, seed: number, t: number, width: number) {
+  for (let x = -10; x < width; ) {
     const w = 40 + hash(x + seed) * 70,
       h = 30 + hash(x * 2 + seed) * 90;
     box(c, x, base - h, w, h + 300, haze(t));
@@ -226,134 +226,160 @@ function skyline(c: Pen, base: number, seed: number, t: number) {
   }
 }
 
-function backdrop(c: Pen) {
-  const g = c.createLinearGradient(0, 0, 0, 448);
+function backdrop(c: Pen, width: number, height: number) {
+  const g = c.createLinearGradient(0, 0, 0, height);
   sky.forEach((v, i) => g.addColorStop(i / 2, v));
   c.fillStyle = g;
-  c.fillRect(0, 0, 960, 448);
-  for (let x = 0; x < 960; x += 6) for (let y = 0; y < 448; y += 6) box(c, x + (y % 12 ? 3 : 0), y, 1.4, 1.4, "#8b4d1414");
+  c.fillRect(0, 0, width, height);
+  for (let x = 0; x < width; x += 6) for (let y = 0; y < height; y += 6) box(c, x + (y % 12 ? 3 : 0), y, 1.4, 1.4, "#8b4d1414");
 }
 
-function station(c: Pen) {
-  const qx = (t: number) => (1 - t) ** 2 * -80 + 2 * (1 - t) * t * 480 + t * t * 1040,
-    qy = (t: number) => (1 - t) ** 2 * 340 + 2 * (1 - t) * t * -200 + t * t * 340;
+const looks = (world: World, look: Platform["look"]) => world.bases.filter((b) => b.look === look);
+
+function finishFlag(c: Pen, world: World, h = 78) {
+  const { x, y, w, h: tall } = world.finish;
+  flag(c, x + w - 12, y + tall, h);
+}
+
+function station(c: Pen, world: World) {
+  const { width: W, height: H } = world;
+  const [y0, y1] = [H * 0.76, -H * 0.45];
+  const qx = (t: number) => (1 - t) ** 2 * -80 + 2 * (1 - t) * t * (W / 2) + t * t * (W + 80),
+    qy = (t: number) => (1 - t) ** 2 * y0 + 2 * (1 - t) * t * y1 + t * t * y0;
   c.fillStyle = haze(0.05);
   c.beginPath();
-  c.moveTo(-80, 340);
-  c.quadraticCurveTo(480, -200, 1040, 340);
-  c.lineTo(1040, -10);
+  c.moveTo(-80, y0);
+  c.quadraticCurveTo(W / 2, y1, W + 80, y0);
+  c.lineTo(W + 80, -10);
   c.lineTo(-80, -10);
   c.fill();
-  for (let t = 0.03; t < 1; t += 0.05) line(c, [[qx(t), qy(t)], [qx(t), -10]], haze(0.13), 1.5);
+  for (let t = 0.015; t < 1; t += 0.025) line(c, [[qx(t), qy(t)], [qx(t), -10]], haze(0.13), 1.5);
   for (const off of [0, 20]) {
     c.strokeStyle = haze(0.25);
     c.lineWidth = off ? 2.5 : 5;
     c.beginPath();
-    c.moveTo(-80, 340 + off);
-    c.quadraticCurveTo(480, -200 + off, 1040, 340 + off);
+    c.moveTo(-80, y0 + off);
+    c.quadraticCurveTo(W / 2, y1 + off, W + 80, y0 + off);
     c.stroke();
   }
-  box(c, 224, 300, 480, 132, haze(0.14));
-  for (let x = 580; x <= 684; x += 104) line(c, [[x, -10], [x, 46]], haze(0.3), 2);
-  box(c, 560, 46, 144, 40, haze(0.35));
-  label(c, "EXPRESS   6 MIN", 632, 62, 11, yellow, "'Courier New', monospace");
-  label(c, "PLATFORM  2", 632, 78, 11, yellow, "'Courier New', monospace");
-  box(c, 224, 438, 480, 10, mix("#9b8670", ink, 0.15));
-  for (let x = 228; x < 704; x += 26) box(c, x, 436, 18, 7, tone.woodDark);
-  solid(c, 224, 429, 480, 7, "steel", true);
-  solid(c, 0, 336, 224, 112, "brick");
+  for (const t of looks(world, "track")) {
+    box(c, t.x, t.y - 132, t.w, 132, haze(0.14));
+    for (let x = t.x + t.w - 124; x <= t.x + t.w - 20; x += 104) line(c, [[x, -10], [x, 46]], haze(0.3), 2);
+    box(c, t.x + t.w - 144, 46, 144, 40, haze(0.35));
+    label(c, "EXPRESS   6 MIN", t.x + t.w - 72, 62, 11, yellow, "'Courier New', monospace");
+    label(c, "PLATFORM  2", t.x + t.w - 72, 78, 11, yellow, "'Courier New', monospace");
+    box(c, t.x, t.y + 6, t.w, H - t.y - 6, mix("#9b8670", ink, 0.15));
+    for (let x = t.x + 4; x < t.x + t.w; x += 26) box(c, x, t.y + 4, 18, 7, tone.woodDark);
+    solid(c, t.x, t.y - 3, t.w, 7, "steel", true);
+  }
+  for (const g of looks(world, "girder")) {
+    for (const x of [g.x + 24, g.x + g.w - 28]) line(c, [[x, -10], [x, g.y]], ink, 3);
+    solid(c, g.x, g.y, g.w, g.h, "steel");
+    box(c, g.x + 6, g.y + 3, g.w - 12, 3, yellow);
+  }
+  const [start, end] = looks(world, "platform").sort((a, b) => a.x - b.x);
+  const { x, y, w } = start;
+  solid(c, x, y + 16, w, H - y - 16, "brick");
   c.fillStyle = "#1a100b";
   c.beginPath();
-  c.moveTo(150, 448);
-  c.lineTo(150, 404);
-  c.quadraticCurveTo(150, 368, 190, 368);
-  c.lineTo(224, 368);
-  c.lineTo(224, 448);
+  c.moveTo(x + w - 74, H);
+  c.lineTo(x + w - 74, y + 84);
+  c.quadraticCurveTo(x + w - 74, y + 48, x + w - 34, y + 48);
+  c.lineTo(x + w, y + 48);
+  c.lineTo(x + w, H);
   c.fill();
-  solid(c, 0, 320, 232, 16, "concrete");
-  box(c, 204, 323, 20, 4, yellow);
-  for (const x of [32, 164]) solid(c, x, 152, 10, 168, "steel");
-  solid(c, 0, 124, 250, 20, "corrugated");
-  for (let x = 0; x < 250; x += 12) shape(c, mix(tone.livery, paper, 0.25), x, 144, x + 12, 144, x + 12, 152, x + 6, 160, x, 152);
-  box(c, 52, 190, 124, 30, ink);
-  box(c, 55, 193, 118, 24, "#24331f");
-  label(c, "Platform 1", 114, 211, 15, paper);
-  solid(c, 704, 272, 256, 176, "brick");
-  box(c, 704, 368, 40, 80, "#1a100b");
-  solid(c, 740, 104, 204, 14, "paint");
-  solid(c, 744, 116, 196, 146, "paint");
-  box(c, 744, 206, 196, 8, mix(paper, tone.livery, 0.1));
-  for (const wx of [756, 892]) {
-    box(c, wx - 2, 130, 40, 44, ink);
-    box(c, wx, 132, 36, 40, tone.glass);
+  solid(c, x, y, w + 8, 16, "concrete");
+  box(c, x + w - 20, y + 3, 20, 4, yellow);
+  for (const px of [x + 32, x + w - 60]) solid(c, px, y - 168, 10, 168, "steel");
+  solid(c, x, y - 196, w + 26, 20, "corrugated");
+  for (let sx = x; sx < x + w + 26; sx += 12)
+    shape(c, mix(tone.livery, paper, 0.25), sx, y - 176, sx + 12, y - 176, sx + 12, y - 168, sx + 6, y - 160, sx, y - 168);
+  box(c, x + 52, y - 130, 124, 30, ink);
+  box(c, x + 55, y - 127, 118, 24, "#24331f");
+  label(c, "Platform 1", x + 114, y - 109, 15, paper);
+  const e = end;
+  const [track] = looks(world, "track");
+  for (let px = e.x + 24; px < e.x + e.w; px += 96) {
+    box(c, px, e.y + 32, 14, track.y - e.y - 35, haze(0.3));
+    for (let j = e.y + 40; j < track.y - 24; j += 36) line(c, [[px, j], [px + 14, j + 18]], haze(0.38), 2);
   }
-  box(c, 808, 124, 64, 132, ink);
-  const door = c.createLinearGradient(0, 128, 0, 254);
+  const cx = e.x + 36;
+  solid(c, cx, e.y - 152, 204, 14, "paint");
+  solid(c, cx + 4, e.y - 140, 196, 146, "paint");
+  box(c, cx + 4, e.y - 50, 196, 8, mix(paper, tone.livery, 0.1));
+  for (const wx of [cx + 16, cx + 152]) {
+    box(c, wx - 2, e.y - 126, 40, 44, ink);
+    box(c, wx, e.y - 124, 36, 40, tone.glass);
+  }
+  box(c, cx + 68, e.y - 132, 64, 132, ink);
+  const door = c.createLinearGradient(0, e.y - 128, 0, e.y - 2);
   door.addColorStop(0, "#fff3c0");
   door.addColorStop(1, "#ffcf5c");
   c.fillStyle = door;
-  c.fillRect(812, 128, 56, 126);
-  solid(c, 704, 256, 256, 16, "concrete");
-  flag(c, 900, 256);
+  c.fillRect(cx + 72, e.y - 128, 56, 126);
+  solid(c, e.x, e.y, e.w, 16, "concrete");
+  solid(c, e.x + 8, e.y + 16, e.w - 8, 16, "steel");
+  finishFlag(c, world);
 }
 
-function tower(c: Pen) {
-  box(c, 0, 0, 960, 448, haze(0.15));
+function tower(c: Pen, world: World) {
+  const { width: W, height: H } = world;
+  const [left, right] = looks(world, "wall").sort((a, b) => a.x - b.x);
+  const [inner, outer] = [left.x + left.w, right.x];
+  box(c, 0, 0, W, H, haze(0.15));
   c.globalAlpha = 0.25;
-  textures.brick(c, 256, 0, 448, 448);
+  textures.brick(c, inner, 0, outer - inner, H);
   c.globalAlpha = 1;
   for (const [x0, x1] of [
-    [0, 224],
-    [736, 960],
+    [0, left.x],
+    [outer + right.w, W],
   ]) {
-    box(c, x0, 0, x1 - x0, 448, mix(tone.brick, sky[1], 0.6));
+    box(c, x0, 0, x1 - x0, H, mix(tone.brick, sky[1], 0.6));
     c.globalAlpha = 0.2;
-    textures.brick(c, x0, 0, x1 - x0, 448);
+    textures.brick(c, x0, 0, x1 - x0, H);
     c.globalAlpha = 0.45;
-    for (let y = 30; y < 448; y += 176)
+    for (let y = 30; y < H; y += 176)
       for (let wx = x0 + 40; wx < x1 - 60; wx += 110) {
         box(c, wx, y, 56, 80, mix(tone.glass, sky[0], 0.4));
         box(c, wx + 26, y, 4, 80, mix(sky[1], tone.brick, 0.4));
       }
     c.globalAlpha = 1;
   }
-  ["3", "2", "1"].forEach((n, k) => label(c, n, 480, 110 + k * 120, 64, haze(0.5)));
-  for (const x of [224, 704]) solid(c, x, 0, 32, 448, "brick", true);
-  solid(c, 256, 416, 448, 32, "concrete");
-  for (const [x, y, w] of [
-    [256, 320, 96],
-    [416, 240, 96],
-    [576, 160, 96],
-  ]) {
-    line(c, [[x + 8, y + 32], [x + w / 2, y + 60], [x + w - 8, y + 32]], haze(0.4), 3);
+  const [roof] = looks(world, "roof");
+  const [floor] = looks(world, "floor");
+  const storeys = Math.floor((floor.y - roof.y) / 120);
+  for (let k = 0; k < storeys; k++) label(c, String(storeys - k), (inner + outer) / 2, roof.y + 110 + k * 120, 64, haze(0.5));
+  for (const wall of [left, right]) solid(c, wall.x, 0, wall.w, H, "brick", true);
+  solid(c, floor.x, floor.y, floor.w, floor.h, "concrete");
+  for (const { x, y, w } of looks(world, "ledge")) {
+    const brace = x === inner ? [[x, y + 60], [x + w - 8, y + 32]] : x + w === outer ? [[x + 8, y + 32], [x + w, y + 60]] : [[x + 8, y + 32], [x + w / 2, y + 60], [x + w - 8, y + 32]];
+    line(c, brace, haze(0.4), 3);
     solid(c, x, y, w, 32, "concrete");
   }
-  solid(c, 272, 4, 96, 44, "corrugated");
-  box(c, 284, 14, 40, 32, "#1a100b");
-  ring(c, 304, 28, 12, tone.steelDark);
-  solid(c, 256, 64, 128, 32, "concrete");
-  flag(c, 360, 64, 60);
+  solid(c, roof.x + 16, roof.y - 60, 96, 44, "corrugated");
+  box(c, roof.x + 28, roof.y - 50, 40, 32, "#1a100b");
+  ring(c, roof.x + 48, roof.y - 36, 12, tone.steelDark);
+  solid(c, roof.x, roof.y, roof.w, roof.h, "concrete");
+  finishFlag(c, world, 60);
 }
 
-function canal(c: Pen) {
-  for (const [x, w, h] of [
-    [-10, 200, 250],
-    [200, 150, 190],
-    [360, 190, 280],
-    [600, 170, 220],
-    [780, 190, 150],
-  ]) {
-    const t = 404 - h;
+function canal(c: Pen, world: World) {
+  const { width: W } = world;
+  const water = world.pit + 4;
+  for (let x = -10, k = 0; x < W; k++) {
+    const w = 150 + hash(k * 3.7) * 50,
+      h = (0.4 + hash(k * 1.3) * 0.25) * water;
+    const t = water - h;
     c.fillStyle = haze(0.17);
     c.beginPath();
-    c.moveTo(x, 404);
+    c.moveTo(x, water);
     c.lineTo(x, t + 30);
     c.lineTo(x + w / 2, t);
     c.lineTo(x + w, t + 30);
-    c.lineTo(x + w, 404);
+    c.lineTo(x + w, water);
     c.fill();
     for (let wx = x + 18; wx < x + w - 24; wx += 34)
-      for (let wy = t + 50; wy < 380; wy += 46) {
+      for (let wy = t + 50; wy < water - 24; wy += 46) {
         c.fillStyle = haze(0.24);
         c.beginPath();
         c.moveTo(wx, wy + 28);
@@ -362,153 +388,162 @@ function canal(c: Pen) {
         c.lineTo(wx + 18, wy + 28);
         c.fill();
       }
+    x += w + 10;
   }
-  box(c, 548, 20, 26, 384, haze(0.22));
-  for (const x of [440, 576]) {
-    c.strokeStyle = haze(0.27);
-    c.lineWidth = 2;
-    c.strokeRect(x, 92, 16, 312);
-    for (let j = 92; j < 400; j += 16) line(c, [[x, j], [x + 16, j + 16], [x, j + 32]], haze(0.27), 2);
+  for (const b of world.bridges) {
+    const top = Math.min(b.a, b.b) - 84;
+    box(c, b.x + b.w - 28, top - 56, 26, water - top + 56, haze(0.22));
+    for (const x of [b.x - 8, b.x + b.w]) {
+      c.strokeStyle = haze(0.27);
+      c.lineWidth = 2;
+      c.strokeRect(x, top + 16, 16, water - top - 16);
+      for (let j = top + 16; j < water - 4; j += 16) line(c, [[x, j], [x + 16, j + 16], [x, j + 32]], haze(0.27), 2);
+    }
+    solid(c, b.x - 24, top, b.w + 56, 18, "steel");
+    for (const x of [b.x, b.x + b.w + 8]) ring(c, x, top + 24, 11, tone.steel);
   }
-  solid(c, 424, 76, 184, 18, "steel");
-  for (const x of [448, 584]) ring(c, x, 100, 11, tone.steel);
-  for (const [x, w] of [
-    [288, 160],
-    [576, 160],
-  ])
-    solid(c, x, 160, w, 32, "steel");
-  for (const [x, w] of [
-    [256, 192],
-    [576, 160],
-  ]) {
-    for (let lx = x + 16; lx < x + w; lx += 56) solid(c, lx, 352, 8, 56, "wood", true);
-    solid(c, x, 320, w, 32, "wood");
+  for (const { x, y, w } of looks(world, "steel")) solid(c, x, y, w, 32, "steel");
+  for (const { x, y, w } of looks(world, "wood")) {
+    for (let lx = x + 16; lx < x + w; lx += 56) solid(c, lx, y + 32, 8, water - y - 28, "wood", true);
+    solid(c, x, y, w, 32, "wood");
   }
-  solid(c, 192, 256, 64, 32, "wood");
-  solid(c, 736, 224, 224, 224, "stone");
-  solid(c, 800, 120, 144, 104, "brick");
-  shape(c, ink, 784, 126, 872, 52, 960, 126);
-  shape(c, "#7a2d1d", 792, 122, 872, 58, 952, 122);
-  box(c, 816, 158, 32, 66, ink);
-  box(c, 820, 162, 24, 62, "#ffcf5c");
-  box(c, 864, 146, 50, 42, ink);
-  box(c, 866, 148, 46, 38, tone.glass);
-  flag(c, 900, 224, 70);
-  c.fillStyle = ink;
-  c.beginPath();
-  c.moveTo(6, 352);
-  c.lineTo(194, 352);
-  c.lineTo(180, 404);
-  c.lineTo(22, 404);
-  c.fill();
-  c.fillStyle = mix(tone.livery, ink, 0.2);
-  c.beginPath();
-  c.moveTo(10, 355);
-  c.lineTo(190, 355);
-  c.lineTo(177, 401);
-  c.lineTo(25, 401);
-  c.fill();
-  box(c, 12, 358, 176, 6, yellow);
-  label(c, "Cloud Nine", 100, 390, 14, paper);
-  solid(c, 30, 336, 150, 16, "wood");
+  for (const { x, y, w, h } of looks(world, "step")) solid(c, x, y, w, h, "wood");
+  for (const { x, y, w, h } of looks(world, "bank")) {
+    solid(c, x, y, w, h, "stone");
+    const hx = x + w - 160;
+    solid(c, hx, y - 104, 144, 104, "brick");
+    shape(c, ink, hx - 16, y - 98, hx + 72, y - 172, hx + 160, y - 98);
+    shape(c, "#7a2d1d", hx - 8, y - 102, hx + 72, y - 166, hx + 152, y - 102);
+    box(c, hx + 16, y - 66, 32, 66, ink);
+    box(c, hx + 20, y - 62, 24, 62, "#ffcf5c");
+    box(c, hx + 64, y - 78, 50, 42, ink);
+    box(c, hx + 66, y - 76, 46, 38, tone.glass);
+  }
+  finishFlag(c, world, 70);
+  for (const { x, y, w } of looks(world, "boat")) {
+    c.fillStyle = ink;
+    c.beginPath();
+    c.moveTo(x + 6, y);
+    c.lineTo(x + w + 2, y);
+    c.lineTo(x + w - 12, water);
+    c.lineTo(x + 22, water);
+    c.fill();
+    c.fillStyle = mix(tone.livery, ink, 0.2);
+    c.beginPath();
+    c.moveTo(x + 10, y + 3);
+    c.lineTo(x + w - 2, y + 3);
+    c.lineTo(x + w - 15, water - 3);
+    c.lineTo(x + 25, water - 3);
+    c.fill();
+    box(c, x + 12, y + 6, w - 16, 6, yellow);
+    label(c, "Cloud Nine", x + w / 2, y + 38, 14, paper);
+    solid(c, x + 30, y - 16, w - 42, 16, "wood");
+  }
 }
 
-function demolition(c: Pen) {
+function demolition(c: Pen, world: World) {
+  const { width: W, height: H } = world;
+  const [floor] = looks(world, "floor");
+  const [roof] = looks(world, "roof");
+  const [skip] = looks(world, "skip");
+  const edge = roof.x + roof.w;
   c.fillStyle = haze(0.12);
   c.beginPath();
-  c.moveTo(0, 440);
-  c.lineTo(0, 40);
-  c.lineTo(410, -30);
-  c.lineTo(820, 40);
-  c.lineTo(820, 440);
+  c.moveTo(0, H - 8);
+  c.lineTo(0, floor.y - 88);
+  c.lineTo(edge / 2, floor.y - 158);
+  c.lineTo(edge, floor.y - 88);
+  c.lineTo(edge, H - 8);
   c.fill();
-  for (const [x, y, w, h, t] of [
-    [16, 40, 256, 72, 0.2],
-    [272, 40, 300, 90, 0.24],
-    [16, 160, 240, 140, 0.24],
-    [256, 136, 370, 120, 0.18],
-    [16, 300, 236, 132, 0.2],
-    [608, 272, 212, 80, 0.17],
-  ]) {
-    box(c, x, y, w, h, haze(t));
-    for (let sx = x + 6; sx < x + w; sx += 18) box(c, sx, y, 5, h, haze(t + 0.05));
-  }
-  const soot = c.createLinearGradient(0, 330, 0, 432);
+  for (let y = floor.y - 88, row = 0; y < H - 40; y += 130, row++)
+    for (let x = 16 + (row % 2) * 60, k = 0; x < edge - 60; k++) {
+      const w = 180 + hash(x + y) * 160;
+      const t = 0.17 + hash(k + row * 9) * 0.08;
+      box(c, x, y, Math.min(w, edge - 20 - x), 100, haze(t));
+      for (let sx = x + 6; sx < Math.min(x + w, edge - 20); sx += 18) box(c, sx, y, 5, 100, haze(t + 0.05));
+      x += w + 20;
+    }
+  const ground = H - 16;
+  const soot = c.createLinearGradient(0, ground - 100, 0, ground);
   soot.addColorStop(0, "rgba(40,25,20,.05)");
   soot.addColorStop(1, "rgba(40,25,20,.28)");
   c.fillStyle = soot;
   c.beginPath();
-  c.moveTo(100, 432);
-  c.lineTo(100, 380);
-  c.quadraticCurveTo(148, 300, 196, 380);
-  c.lineTo(196, 432);
+  c.moveTo(100, ground);
+  c.lineTo(100, ground - 52);
+  c.quadraticCurveTo(148, ground - 132, 196, ground - 52);
+  c.lineTo(196, ground);
   c.fill();
-  solid(c, 0, 40, 16, 392, "brick", true);
-  solid(c, 0, 128, 256, 24, "wood");
-  box(c, 34, 54, 44, 74, ink);
-  box(c, 38, 58, 36, 70, "#ffcf5c");
-  const pit = c.createLinearGradient(0, 288, 0, 448);
+  solid(c, 0, floor.y - 88, 16, ground - floor.y + 88, "brick", true);
+  solid(c, floor.x, floor.y, floor.w, 24, "wood");
+  box(c, 34, floor.y - 74, 44, 74, ink);
+  box(c, 38, floor.y - 70, 36, 70, "#ffcf5c");
+  const [x0, x1] = [floor.x + floor.w, roof.x];
+  const top = floor.y + 160;
+  const pit = c.createLinearGradient(0, top, 0, H);
   pit.addColorStop(0, mix(tone.brick, "#1a100b", 0.75));
   pit.addColorStop(1, "#1a100b");
   c.fillStyle = pit;
   c.beginPath();
-  c.moveTo(256, 448);
-  c.lineTo(256, 296);
-  for (let x = 264; x < 608; x += 16) c.lineTo(x, 292 + hash(x) * 22);
-  c.lineTo(608, 448);
+  c.moveTo(x0, H);
+  c.lineTo(x0, top + 8);
+  for (let x = x0 + 8; x < x1; x += 16) c.lineTo(x, top + 4 + hash(x) * 22);
+  c.lineTo(x1, H);
   c.fill();
   c.fillStyle = mix(tone.concrete, ink, 0.55);
   c.beginPath();
-  c.moveTo(256, 448);
-  for (let x = 256; x <= 608; x += 12) c.lineTo(x, 420 - Math.sin(((x - 256) / 352) * Math.PI) * 22 - hash(x * 3) * 10);
-  c.lineTo(608, 448);
+  c.moveTo(x0, H);
+  for (let x = x0; x <= x1; x += 12) c.lineTo(x, H - 28 - Math.sin(((x - x0) / (x1 - x0)) * Math.PI) * 30 - hash(x * 3) * 10);
+  c.lineTo(x1, H);
   c.fill();
-  solid(c, 0, 432, 256, 16, "concrete");
-  solid(c, 608, 352, 192, 16, "concrete");
-  solid(c, 608, 368, 192, 80, "brick", true);
-  box(c, 640, 288, 140, 56, mix(tone.glass, sky[1], 0.5));
-  label(c, "Rose & Sons", 710, 282, 12, haze(0.6));
-  for (let j = 28; j < 448; j += 20) {
+  solid(c, 0, ground, x0, 16, "concrete");
+  solid(c, roof.x, roof.y, roof.w, 16, "concrete");
+  solid(c, roof.x, roof.y + 16, roof.w, H - roof.y - 16, "brick", true);
+  box(c, roof.x + 16, roof.y - 64, roof.w - 32, 56, mix(tone.glass, sky[1], 0.5));
+  label(c, "Rose & Sons", roof.x + roof.w / 2, roof.y - 70, 12, haze(0.6));
+  for (let j = 28; j < H; j += 20) {
     c.strokeStyle = mix(tone.crane, ink, 0.2);
     c.lineWidth = 2;
-    c.strokeRect(938, j, 20, 20);
-    line(c, [[938, j], [958, j + 20]], mix(tone.crane, ink, 0.2), 2);
+    c.strokeRect(W - 22, j, 20, 20);
+    line(c, [[W - 22, j], [W - 2, j + 20]], mix(tone.crane, ink, 0.2), 2);
   }
-  box(c, 420, 10, 540, 18, ink);
-  box(c, 422, 12, 536, 14, tone.crane);
-  for (let x = 430; x < 960; x += 20) line(c, [[x, 14], [x + 10, 25], [x + 20, 14]], mix(tone.crane, ink, 0.4), 1.5);
+  const jib = Math.min(...world.balls.map((b) => b.x)) - 200;
+  box(c, jib, 10, W - jib, 18, ink);
+  box(c, jib + 2, 12, W - jib - 4, 14, tone.crane);
+  for (let x = jib + 10; x < W; x += 20) line(c, [[x, 14], [x + 10, 25], [x + 20, 14]], mix(tone.crane, ink, 0.4), 1.5);
+  const { x, y, w } = skip;
   c.fillStyle = ink;
   c.beginPath();
-  c.moveTo(806, 414);
-  c.lineTo(946, 414);
-  c.lineTo(932, 448);
-  c.lineTo(820, 448);
+  c.moveTo(x + 6, y - 2);
+  c.lineTo(x + w - 14, y - 2);
+  c.lineTo(x + w - 28, H);
+  c.lineTo(x + 20, H);
   c.fill();
   c.fillStyle = tone.skip;
   c.beginPath();
-  c.moveTo(810, 417);
-  c.lineTo(942, 417);
-  c.lineTo(929, 448);
-  c.lineTo(823, 448);
+  c.moveTo(x + 10, y + 1);
+  c.lineTo(x + w - 18, y + 1);
+  c.lineTo(x + w - 31, H);
+  c.lineTo(x + 23, H);
   c.fill();
-  box(c, 800, 416, 160, 4, ink);
-  flag(c, 900, 416, 64);
+  box(c, x, y, w, 4, ink);
+  finishFlag(c, world, 64);
 }
 
 export function factory(world: World) {
   loadWorkers(paint);
   const bg = document.createElement("canvas");
-  bg.width = 1920;
-  bg.height = 896;
+  bg.width = world.width * 2;
+  bg.height = world.height * 2;
   const c = bg.getContext("2d")!;
   c.scale(2, 2);
-  backdrop(c);
+  backdrop(c, world.width, world.height);
   if (world.id === "station") {
-    skyline(c, 300, 3, 0.1);
-    station(c);
-  } else if (world.id === "tower") tower(c);
-  else if (world.id === "canal") canal(c);
-  else demolition(c);
+    skyline(c, world.height * 0.67, 3, 0.1, world.width);
+    station(c, world);
+  } else if (world.id === "tower") tower(c, world);
+  else if (world.id === "canal") canal(c, world);
+  else demolition(c, world);
   return bg;
 }
 
@@ -786,55 +821,58 @@ export function piece(c: Pen, p: Platform, elapsed: number, fired: Fired, tint: 
 }
 
 function machinery(c: Pen, world: World, t: number, fired: Fired, run: boolean) {
-  if (world.id === "station" && run) {
-    const front = train(t);
-    if (front) {
-      c.save();
-      c.beginPath();
-      c.rect(224, 0, 480, 448);
-      c.clip();
-      const { x } = front;
-      solid(c, x, 372, 236, 52, "paint");
-      box(c, x, 398, 236, 6, mix(paper, tone.livery, 0.1));
-      for (let k = 0; k < 5; k++) {
-        box(c, x + 12 + k * 42, 380, 28, 14, ink);
-        box(c, x + 14 + k * 42, 382, 24, 10, tone.glass);
-      }
-      for (let k = 0; k < 4; k++) ring(c, x + 30 + k * 56, 426, 9, mix(tone.steelDark, ink, 0.3));
-      shape(c, ink, x + 232, 370, x + 248, 370, x + 284, 428, x + 232, 428);
-      shape(c, red, x + 235, 373, x + 246, 373, x + 278, 425, x + 235, 425);
-      circle(c, x + 240, 382, 4, "#fff3a0");
-      c.restore();
+  const front = run ? train(world, t) : null;
+  if (front) {
+    const [track] = world.bases.filter((b) => b.look === "track");
+    c.save();
+    c.beginPath();
+    c.rect(track.x, 0, track.w, world.height);
+    c.clip();
+    const { x, y } = front;
+    solid(c, x, y + 4, 236, 52, "paint");
+    box(c, x, y + 30, 236, 6, mix(paper, tone.livery, 0.1));
+    for (let k = 0; k < 5; k++) {
+      box(c, x + 12 + k * 42, y + 12, 28, 14, ink);
+      box(c, x + 14 + k * 42, y + 14, 24, 10, tone.glass);
     }
+    for (let k = 0; k < 4; k++) ring(c, x + 30 + k * 56, y + 58, 9, mix(tone.steelDark, ink, 0.3));
+    shape(c, ink, x + 232, y + 2, x + 248, y + 2, x + 284, y + 60, x + 232, y + 60);
+    shape(c, red, x + 235, y + 5, x + 246, y + 5, x + 278, y + 57, x + 235, y + 57);
+    circle(c, x + 240, y + 14, 4, "#fff3a0");
+    c.restore();
   }
-  if (world.id === "tower" && run) {
-    const top = mulcher(t, fired);
-    if (top < 448) {
-      box(c, 256, top, 448, 460 - top, mix(red, ink, 0.45));
-      for (let x = 256; x < 704; x += 24) {
+  if (world.mulcher && run) {
+    const top = mulcher(world, t, fired);
+    const { x: mx, w: mw } = world.mulcher;
+    if (top < world.height) {
+      box(c, mx, top, mw, world.height + 12 - top, mix(red, ink, 0.45));
+      for (let x = mx; x < mx + mw; x += 24) {
         const ph = Math.sin(x * 0.21 + t * 0.3);
         shape(c, ink, x - 1, top + 6, x + 12, top - 42 - 8 * ph, x + 25, top + 6);
         shape(c, red, x + 2, top + 4, x + 12, top - 36 - 8 * ph, x + 22, top + 4);
       }
-      box(c, 256, top + 14, 448, 14, ink);
+      box(c, mx, top + 14, mw, 14, ink);
       c.save();
       c.beginPath();
-      c.rect(256, top + 16, 448, 10);
+      c.rect(mx, top + 16, mw, 10);
       c.clip();
-      box(c, 256, top + 16, 448, 10, yellow);
-      for (let x = 240; x < 720; x += 24) shape(c, ink, x, top + 26, x + 12, top + 16, x + 22, top + 16, x + 10, top + 26);
+      box(c, mx, top + 16, mw, 10, yellow);
+      for (let x = mx - 16; x < mx + mw + 16; x += 24) shape(c, ink, x, top + 26, x + 12, top + 16, x + 22, top + 16, x + 10, top + 26);
       c.restore();
     }
   }
-  if (world.id === "canal") {
-    const by = bridge(t, fired);
-    for (const [px, ex] of [
-      [448, 456],
-      [584, 576],
-    ])
-      line(c, [[px, 100], [ex, by]], ink, 3);
-    solid(c, 448, by, 128, 22, "wood");
-    solid(c, 448, by + 20, 128, 8, "steel", true);
+  if (world.bridges.length) {
+    for (const b of world.bridges) {
+      const by = bridge(b, t, fired);
+      const top = Math.min(b.a, b.b) - 60;
+      for (const [px, ex] of [
+        [b.x, b.x + 8],
+        [b.x + b.w + 8, b.x + b.w],
+      ])
+        line(c, [[px, top], [ex, by]], ink, 3);
+      solid(c, b.x, by, b.w, 22, "wood");
+      solid(c, b.x, by + 20, b.w, 8, "steel", true);
+    }
     const flipped = (fired.flips ?? 0) % 2 === 1;
     for (const lever of world.levers) {
       const { x, y } = lever;
@@ -847,35 +885,39 @@ function machinery(c: Pen, world: World, t: number, fired: Fired, run: boolean) 
       ring(c, 0, -28, 7, yellow);
       c.restore();
     }
-    box(c, 0, 404, 960, 44, tone.water);
-    box(c, 0, 404, 960, 3, ink);
-    for (let x = -40; x < 960; x += 40) {
+    const water = world.pit + 4;
+    box(c, 0, water, world.width, world.height - water, tone.water);
+    box(c, 0, water, world.width, 3, ink);
+    for (let x = -40; x < world.width; x += 40) {
       const o = (t * 0.8) % 40;
-      line(c, [[x + o, 414], [x + o + 8, 410], [x + o + 16, 414]], "rgba(255,255,255,.45)", 2);
+      line(c, [[x + o, water + 10], [x + o + 8, water + 6], [x + o + 16, water + 10]], "rgba(255,255,255,.45)", 2);
     }
   }
-  if (world.id === "demolition") {
-    if (t < 180) {
-      solid(c, 256, 256, 352, 32, "concrete");
-      const crack = run ? Math.max(0, (t - 90) / 90) : 0;
+  for (const l of world.landings) {
+    if (t < l.at) {
+      solid(c, l.x, l.y, l.w, 32, "concrete");
+      const crack = run ? Math.max(0, (t - (l.at - 90)) / 90) : 0;
       if (crack > 0)
-        for (let i = 0; i < 4; i++)
-          line(c, [[300 + i * 80, 258], [320 + i * 80, 270], [312 + i * 80, 286]], ink, 1 + crack * 2.5);
+        for (let i = 0; i * 80 + 44 < l.w; i++)
+          line(c, [[l.x + 44 + i * 80, l.y + 2], [l.x + 64 + i * 80, l.y + 14], [l.x + 56 + i * 80, l.y + 30]], ink, 1 + crack * 2.5);
     } else
-      for (let i = 0; i < 4; i++) {
-        const f = Math.min(1, (t - 180) / 20);
+      for (let i = 0; i * 88 + 44 < l.w; i++) {
+        const f = Math.min(1, (t - l.at) / 20);
         c.save();
-        c.translate(300 + i * 88, 272 + f * 150 + i * f * 10);
+        c.translate(l.x + 44 + i * 88, l.y + 16 + f * 150 + i * f * 10);
         c.rotate(f * (i % 2 ? 0.7 : -0.6));
         solid(c, -40, -12, 80, 24, "concrete", true);
         c.restore();
       }
-    const n = Math.max(0, Math.ceil((180 - t) / 30));
-    box(c, 760, 40, 48, 30, ink);
-    box(c, 764, 44, 40, 22, "#24331f");
-    label(c, String(run ? n : 6), 784, 62, 16, run && t > 90 ? red : yellow);
-    box(c, 610, 24, 20, 10, tone.steelDark);
-    wreck(c, 620, 28, ball(620, 28, 170, 90, 0.9, run ? t : 22), 22);
+    const n = Math.max(0, Math.ceil((l.at - t) / 30));
+    const bx = l.x + l.w - 56;
+    box(c, bx, l.y - 60, 48, 30, ink);
+    box(c, bx + 4, l.y - 56, 40, 22, "#24331f");
+    label(c, String(run ? n : l.at / 30), bx + 24, l.y - 38, 16, run && l.at - t < 90 ? red : yellow);
+  }
+  for (const b of world.balls) {
+    box(c, b.x - 10, b.y - 4, 20, 10, tone.steelDark);
+    wreck(c, b.x, b.y, ball(b.x, b.y, b.length, b.period, b.swing, run ? t : Math.round(b.period / 4)), 22);
   }
 }
 
@@ -915,7 +957,7 @@ function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator, n
   const y = p.y + 32 - 48 * a.s;
   if (own) shape(c, ink, p.x + 6, y - 8, p.x + 18, y - 8, p.x + 12, y);
   else if (named) {
-    c.font = "700 9px sans-serif";
+    c.font = `700 ${Math.max(9, 16 / c.getTransform().a)}px sans-serif`;
     c.textAlign = "center";
     c.lineWidth = 3;
     c.strokeStyle = paper;
@@ -928,6 +970,8 @@ function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator, n
 const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
+export type View = { x: number; y: number; z: number };
+
 export function draw(
   c: Pen,
   bg: HTMLCanvasElement,
@@ -938,11 +982,14 @@ export function draw(
   elapsed: number,
   anim: Animator,
   world: World,
+  view: View,
 ) {
-  anim.update(players, you, color);
+  anim.update(players, you, world);
   const [dx, dy] = anim.offset();
-  c.setTransform(2, 0, 0, 2, dx * 2, dy * 2);
-  c.drawImage(bg, 0, 0, 960, 448);
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  box(c, 0, 0, 960, 448, sky[2]);
+  c.setTransform(2 * view.z, 0, 0, 2 * view.z, (dx - view.x * view.z) * 2, (dy - view.y * view.z) * 2);
+  c.drawImage(bg, 0, 0, world.width, world.height);
   const run = f.phase === "run" || f.phase === "score" || f.phase === "ended";
   const fired = run ? (f.fired ?? {}) : {};
   const t = run ? elapsed : 0;
@@ -990,6 +1037,7 @@ export function draw(
   if (i >= 0 && !players[i].cause) worker(c, players[i], color(i), true, anim);
   anim.paint(c);
   if (f.phase === "ready") {
+    c.setTransform(2, 0, 0, 2, 0, 0);
     ring(c, 480, 105, 43, paper, 4);
     label(c, String(Math.ceil(f.remaining / 30)), 480, 124, 54, ink);
   }

@@ -16,21 +16,21 @@ export const ball = (px: number, py: number, length: number, period: number, swi
   return { kind: "ball", x: x - 18, y: y - 18, w: 36, h: 36, dir: Math.cos(phase) >= 0 ? 1 : -1 };
 };
 
-export const bridge = (t: number, fired: Fired) => {
-  const flips = fired.flips ?? 0;
-  const [from, to] = flips % 2 === 1 ? [320, 160] : [160, 320];
+export const bridge = (b: World["bridges"][number], t: number, fired: Fired) => {
+  const [from, to] = (fired.flips ?? 0) % 2 === 1 ? [b.a, b.b] : [b.b, b.a];
   const f = fired.bridge;
-  return f === undefined ? 320 : from + Math.trunc(((to - from) * Math.min(24, Math.max(0, t - f))) / 24);
+  return f === undefined ? b.a : from + Math.trunc(((to - from) * Math.min(24, Math.max(0, t - f))) / 24);
 };
 
-export const mulcher = (t: number, fired: Fired) => {
+export const mulcher = (world: World, t: number, fired: Fired) => {
   const panic = fired.panic === undefined ? 0 : Math.min(64, Math.max(0, t - fired.panic) * 8);
-  return 448 - Math.floor((Math.max(0, t - 60) * 6) / 5) - panic;
+  return world.height - Math.floor((Math.max(0, t - 60) * 6) / 5) - panic;
 };
 
-export const train = (t: number) => {
-  const phase = t % 240;
-  return phase >= 150 && phase < 230 ? { x: -260 + (phase - 150) * 16, y: 368, w: 250, h: 64 } : null;
+export const train = (world: World, t: number) => {
+  if (!world.train) return null;
+  const x = -260 + ((t % world.train.every) - 150) * 16;
+  return x >= -260 && x < world.width ? { x, y: world.train.y, w: 250, h: 64 } : null;
 };
 
 export const active = (fired: Fired, p: Platform, t: number, span: number) => {
@@ -48,12 +48,11 @@ export const target = (pieces: Platform[], sensor: Rect) =>
     })
     .sort((a, b) => a.d - b.d || a.p.id! - b.p.id!)[0]?.p;
 
-function levelSolids(world: World, t: number, fired: Fired): Platform[] {
-  if (world.id === "canal") return [{ kind: "bridge", x: 448, y: bridge(t, fired), w: 128, h: 32 }];
-  if (world.id === "demolition")
-    return [...(t < 180 ? [{ kind: "landing" as const, x: 256, y: 256, w: 352, h: 32 }] : []), ball(620, 28, 170, 90, 0.9, t)];
-  return [];
-}
+const levelSolids = (world: World, t: number, fired: Fired): Platform[] => [
+  ...world.bridges.map((b) => ({ kind: "bridge" as const, x: b.x, y: bridge(b, t, fired), w: b.w, h: 32 })),
+  ...world.landings.filter((l) => t < l.at).map((l) => ({ kind: "landing" as const, x: l.x, y: l.y, w: l.w, h: 32 })),
+  ...world.balls.map((b) => ball(b.x, b.y, b.length, b.period, b.swing, t)),
+];
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
@@ -77,9 +76,9 @@ export const hit = (world: World, pieces: Platform[], at: { x: number; y: number
     return false;
   });
   if (trap) return trap;
-  const front = world.id === "station" ? train(t) : null;
+  const front = train(world, t);
   if (front && overlaps(hurt, front)) return { kind: "train" as const };
-  if (world.id === "tower" && hurt.y + hurt.h > mulcher(t, fired) + 8) return { kind: "mulcher" as const };
+  if (world.mulcher && hurt.y + hurt.h > mulcher(world, t, fired) + 8) return { kind: "mulcher" as const };
   return null;
 };
 
@@ -89,15 +88,15 @@ export const knock = <B extends Body>(at: B, by: NonNullable<ReturnType<typeof h
     : { ...at, vy: Math.min(at.vy, -14), grounded: false };
 
 export const shove = <B extends Body>(world: World, p: B, t: number, fired: Fired, around: Platform[]) => {
-  if (world.id === "tower") {
-    const top = mulcher(t, fired);
+  if (world.mulcher) {
+    const top = mulcher(world, t, fired);
     return p.y + 32 > top ? { ...p, y: top - 32, vy: Math.min(p.vy, 0), grounded: p.vy >= 0 } : p;
   }
-  const front = world.id === "station" ? train(t) : null;
+  const front = train(world, t);
   const box = { x: p.x, y: p.y, w: 24, h: 32 };
   if (!front || !overlaps(box, front)) return p;
   const x = front.x + front.w;
-  const blocked = x > 936 || around.some((s) => s.kind !== "ball" && overlaps({ ...box, x }, s));
+  const blocked = x > world.width - 24 || around.some((s) => s.kind !== "ball" && overlaps({ ...box, x }, s));
   if (!blocked && x - p.x <= p.y + 32 - front.y)
     return { ...p, x, vx: Math.max(p.vx, 20), vy: Math.min(p.vy, -12), grounded: false };
   return { ...p, y: front.y - 32, vy: 0, grounded: true, surface: "base" as const };
