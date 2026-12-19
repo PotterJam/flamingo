@@ -6,9 +6,9 @@ import type { World } from "./protocol";
 import type { Scene } from "./scene";
 import type { Effects } from "./effects";
 import type { createGroundLights } from "./groundLights";
-import { drawTracer, type Tracer } from "./tracer";
+import { drawTracer, marks, type Tracer } from "./tracer";
 import { blastFrame, blastLight, drawScorch } from "./grenades";
-import { drawImpact, drawRays, drawStains, washes } from "./ink";
+import { drawImpact, drawRays, drawSpray, drawStains, washes } from "./ink";
 
 const quad = `
 uniform vec4 camera, rect, crop;
@@ -222,11 +222,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       const frame = blastFrame(time * 1000 - at.born, reduced, blast);
       if (!frame || !visible(x, y, 425)) continue;
       const { naturalWidth: w, naturalHeight: h } = blast;
-      if (!explosion) {
-        const sheet = layer(w, h);
-        sheet.drawImage(blast, 0, 0);
-        explosion = upload(sheet.canvas);
-      }
+      if (!explosion) continue;
       const { size, reach, radius } = frame;
       if (!reduced && at.light.length) {
         let light = flashes.get(at);
@@ -270,33 +266,59 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     ctx.restore();
     stamp(upload(ctx.canvas, ++serial), x, y, radius * 2, radius * 2);
   };
-  const trails = new Map<number, CanvasRenderingContext2D>();
+  const trails = new Map<keyof typeof marks, { image: WebGLTexture; width: number; height: number; centre: number }>();
+  for (const name of Object.keys(marks) as (keyof typeof marks)[]) {
+    const slim = name === "line" || name === "pellet" || name === "fragments" || name === "streak";
+    const spark = name === "spark" || name === "hit";
+    const [width, height, centre] = slim ? [104, 20, 50] : spark ? [36, 16, 16] : [168, 144, 24];
+    const brush = layer(width * 3, height * 3);
+    brush.scale(3, 3);
+    brush.translate(width / 2 - centre, height / 2);
+    marks[name](brush);
+    trails.set(name, { image: upload(brush.canvas), width, height, centre });
+    brush.canvas.width = 0;
+  }
   const tracer = (shot: Tracer, ms: number, reduced: boolean) => {
     if (ms >= 130) return;
     const dx = shot.x2 - shot.x1, dy = shot.y2 - shot.y1;
     const length = Math.hypot(dx, dy);
     const x = shot.x1 + dx / 2, y = shot.y1 + dy / 2;
     if (!visible(x, y, length / 2 + 72)) return;
-    const rotation = Math.atan2(dy, dx);
-    const w = Math.min(4096, 2 ** Math.ceil(Math.log2(length + 160)));
-    let ctx = trails.get(w);
-    if (!ctx) {
-      ctx = layer(Math.min(w * 2, 4096), 288);
-      trails.set(w, ctx);
+    drawTracer((mark, x, y, rotation, sx, sy, alpha) => {
+      if (mark === "light") gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+      const { image, width, height, centre } = trails.get(mark)!;
+      const cx = x + centre * sx * Math.cos(rotation), cy = y + centre * sx * Math.sin(rotation);
+      stamp(image, cx, cy, width * sx, height * sy, rotation, alpha);
+      if (mark === "light") over();
+    }, shot, ms, reduced);
+  };
+  const drops = layer(17 * 192, 2 * 16 * 32);
+  drops.scale(2, 2);
+  for (let row = 0; row < 32; row++) {
+    const size = (row % 16 + 1) / 4;
+    for (let i = 0; i <= 16; i++) {
+      drawSpray(drops, [{ x: i * 96 + 88, y: row * 16 + 8, angle: 0, size, tail: i * i / 4 }], row >= 16);
     }
-    ctx.save();
-    ctx.clearRect(0, 0, ctx.canvas.width, 288);
-    ctx.translate(ctx.canvas.width / 2, 144);
-    ctx.scale(ctx.canvas.width / w, 2);
-    ctx.rotate(-rotation);
-    ctx.translate(-x, -y);
-    drawTracer(ctx, shot, ms, reduced);
-    ctx.restore();
-    stamp(upload(ctx.canvas, ++serial), x, y, w, 144, rotation);
+  }
+  const spray = upload(drops.canvas);
+  drops.canvas.width = 0;
+  const specks = (particles: Effects["specks"], black: boolean) => {
+    for (const { x, y, angle, tail, size } of particles) {
+      if (!visible(x, y, tail + 6)) continue;
+      const row = Math.round(size * 4) - 1 + (black ? 16 : 0);
+      const col = Math.round(Math.sqrt(tail * 4));
+      stamp(spray, x - 40 * Math.cos(angle), y - 40 * Math.sin(angle), 96, 16, angle, 1, col / 17, row / 32, 1 / 17, 1 / 32);
+    }
   };
   let fade: WebGLTexture;
   const begin = (size: World["view"], next: Camera, seen: Sight | null, lights: ReturnType<typeof createGroundLights>, time: number, effects: Effects) => {
     camera = next;
+    if (!explosion && blast.complete && blast.naturalWidth) {
+      const sheet = layer(blast.naturalWidth, blast.naturalHeight);
+      sheet.drawImage(blast, 0, 0);
+      explosion = upload(sheet.canvas);
+      sheet.canvas.width = 0;
+    }
     if (size.width !== stage.width || size.height !== stage.height) {
       gl.canvas.width = size.width;
       gl.canvas.height = size.height;
@@ -371,7 +393,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   return {
-    begin, finish, paint, tracer, cels, blasts, impactFrame, silhouette,
+    begin, finish, paint, tracer, specks, cels, blasts, impactFrame, silhouette,
     strike: (x: number, y: number, impact: Impact) => stamp(strokes.get(impact.cel)!, x, y, 600, 336, impact.angle),
     ring: (x: number, y: number) => stamp(upload(marker.canvas), x, y, 48, 48),
     body: (canvas: HTMLCanvasElement, x: number, y: number, alpha: number) => stamp(upload(canvas), x, y, 96, 96, 0, alpha),

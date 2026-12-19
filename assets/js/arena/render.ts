@@ -187,9 +187,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     }
     players.forEach(drawPlayer);
     if (gpu) {
-      for (const drop of effects.specks) {
-        gpu.paint(drop.x, drop.y, drop.tail > 20 ? 64 : 28, c => drawSpray(c, [drop], !!target));
-      }
+      gpu.specks(effects.specks, !!target);
       if (!target) {
         for (const g of grenades) gpu.paint(g.x, g.y, 64, c => drawGrenade(c, g, reduced, scene));
         gpu.blasts(time, effects);

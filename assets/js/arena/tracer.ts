@@ -39,7 +39,70 @@ const fragments = new Path2D(`
 const spark = new Path2D("M0 0 Q7 -3 16 -2 L12 -1 32 0 9 2Z M20 3 L27 5 25 3Z");
 const spray = [[-1.35, 26], [-0.92, 14], [-0.38, 36], [0.67, 21], [1.2, 40]];
 
-export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number, reduced: boolean) => {
+type Brush = CanvasRenderingContext2D;
+const gradient = (c: Brush) => {
+  const trail = c.createLinearGradient(0, 0, 100, 0);
+  trail.addColorStop(0, PAPER);
+  trail.addColorStop(0.45, "#ffbe78cf");
+  trail.addColorStop(1, "#ff774420");
+  c.fillStyle = trail;
+};
+
+export const marks = {
+  line(c: Brush) {
+    c.fillStyle = PAPER;
+    c.fillRect(0, -0.8, 100, 1.6);
+  },
+  pellet(c: Brush) {
+    gradient(c);
+    c.fillRect(0, -0.5, 100, 1);
+  },
+  fragments(c: Brush) {
+    gradient(c);
+    c.fill(fragments);
+  },
+  streak(c: Brush) {
+    c.fillStyle = "#ff7744";
+    c.fill(streak);
+    c.fillStyle = PAPER;
+    c.fill(filament);
+  },
+  light(c: Brush) {
+    const light = c.createRadialGradient(12, 0, 3, 12, 0, 68);
+    light.addColorStop(0, "#fff6c2");
+    light.addColorStop(0.4, "#ff963d88");
+    light.addColorStop(1, "#ff521100");
+    c.fillStyle = light;
+    c.fillRect(-56, -68, 136, 136);
+  },
+  burst(c: Brush) {
+    c.strokeStyle = "#ed543d";
+    c.lineJoin = "round";
+    c.lineWidth = 2;
+    c.stroke(burst);
+    c.fillStyle = PEACH;
+    c.fill(burst);
+    c.fillStyle = PAPER;
+    c.fill(core);
+  },
+  echo(c: Brush) {
+    c.fillStyle = PEACH;
+    c.fill(echo);
+    c.scale(0.54, 0.38);
+    c.fillStyle = PAPER;
+    c.fill(core);
+  },
+  embers(c: Brush) {
+    c.fillStyle = "#ffb159";
+    c.fill(embers);
+  },
+  hit(c: Brush) { c.fillStyle = PAPER; c.fill(spark); },
+  spark(c: Brush) { c.fillStyle = PEACH; c.fill(spark); },
+};
+
+type Stamp = (mark: keyof typeof marks, x: number, y: number, rotation: number, sx: number, sy: number, alpha: number) => void;
+
+export const drawTracer = (c: Brush | Stamp, shot: Tracer, ms: number, reduced: boolean) => {
   if (ms >= 130) return;
 
   const dx = shot.x2 - shot.x1;
@@ -54,102 +117,52 @@ export const drawTracer = (c: CanvasRenderingContext2D, shot: Tracer, ms: number
   const fade = Math.max(0, ms - travel) / (130 - travel);
   const wake = reduced ? 0 : head * fade;
 
-  c.save();
-  c.translate(shot.x1, shot.y1);
-  c.rotate(angle);
-  c.translate(start, 0);
-  c.globalAlpha = 1 - ms / 130;
+  const alpha = 1 - ms / 130;
+  const mark = (name: keyof typeof marks, distance: number, sx: number, sy: number, opacity = alpha, turn = 0, offset = 0) => {
+    const rotation = angle + turn;
+    const x = shot.x1 + Math.cos(angle) * (start + distance) + Math.cos(rotation) * offset;
+    const y = shot.y1 + Math.sin(angle) * (start + distance) + Math.sin(rotation) * offset;
+    if (typeof c === "function") return c(name, x, y, rotation, sx, sy, opacity);
+    c.save();
+    c.translate(x, y);
+    c.rotate(rotation);
+    c.scale(sx, sy);
+    c.globalAlpha = opacity;
+    if (name === "light") c.globalCompositeOperation = "screen";
+    marks[name](c);
+    c.restore();
+  };
 
   if (pellet && span > 0) {
-    const trail = c.createLinearGradient(0, 0, reduced ? span : 100, 0);
-    trail.addColorStop(0, PAPER);
-    trail.addColorStop(0.45, "#ffbe78cf");
-    trail.addColorStop(1, "#ff774420");
-    c.fillStyle = trail;
     if (reduced) {
-      c.fillRect(0, -0.5, span, 1);
+      mark("pellet", 0, span / 100, 1);
     } else {
       const variation = Math.sin(angle * 73);
       const reach = head + (span - head) * (0.25 + 0.4 * variation);
-      c.save();
-      c.translate(wake, 0);
-      c.scale((reach - wake) / 100, 0.85 + variation * 0.35);
-      c.fill(fragments);
-      c.restore();
+      mark("fragments", wake, (reach - wake) / 100, 0.85 + variation * 0.35);
     }
   } else {
-    c.fillStyle = PAPER;
-    c.fillRect(wake, -0.8, head - wake, 1.6);
+    mark("line", wake, (head - wake) / 100, 1);
   }
 
   if (!pellet && !reduced && head > 16) {
-    c.save();
     const tail = Math.min(head, 188) * (1 - fade);
-    c.translate(head - tail, 0);
-    c.scale(tail / 100, Math.min(1, tail / 90));
-    c.fillStyle = "#ff7744";
-    c.fill(streak);
-    c.fillStyle = PAPER;
-    c.fill(filament);
-    c.restore();
+    mark("streak", head - tail, tail / 100, Math.min(1, tail / 90));
   }
 
   if (!reduced && ms < 104 && span > 0 && shot.flash !== null) {
     const scale = flashScale[shot.flash ?? "pistol"];
-    c.save();
-    c.scale(Math.min(scale, span / 80), Math.min(scale, span / 48));
-
-    if (ms < 70) {
-      const light = c.createRadialGradient(12, 0, 3, 12, 0, 68);
-      light.addColorStop(0, "#fff6c2");
-      light.addColorStop(0.4, "#ff963d88");
-      light.addColorStop(1, "#ff521100");
-      c.save();
-      c.globalCompositeOperation = "screen";
-      c.globalAlpha = 1 - ms / 70;
-      c.fillStyle = light;
-      c.fillRect(-56, -68, 136, 136);
-      c.restore();
-    }
-
-    if (ms < 36) {
-      c.strokeStyle = "#ed543d";
-      c.lineJoin = "round";
-      c.lineWidth = 2;
-      c.stroke(burst);
-      c.fillStyle = PEACH;
-      c.fill(burst);
-      c.fillStyle = PAPER;
-      c.fill(core);
-    } else if (ms < 70) {
-      c.fillStyle = PEACH;
-      c.fill(echo);
-      c.scale(0.54, 0.38);
-      c.fillStyle = PAPER;
-      c.fill(core);
-    } else {
-      c.fillStyle = "#ffb159";
-      c.fill(embers);
-    }
-    c.restore();
+    const sx = Math.min(scale, span / 80), sy = Math.min(scale, span / 48);
+    if (ms < 70) mark("light", 0, sx, sy, 1 - ms / 70);
+    mark(ms < 36 ? "burst" : ms < 70 ? "echo" : "embers", 0, sx, sy);
   }
 
   if (!reduced && !shot.expired && ms >= travel) {
-    c.translate(span, 0);
-    c.globalAlpha = 1 - fade;
-    if (pellet) {
-      c.scale(0.45, 0.45);
-      c.globalAlpha *= 0.6;
-    }
-    c.fillStyle = shot.hit ? PAPER : PEACH;
-    for (const [angle, reach] of spray) {
-      c.save();
-      c.rotate(angle + Math.PI);
-      c.translate((shot.hit ? 16 : 2) + fade * reach, 0);
-      c.scale((1 - fade) * reach / 32, 1 - fade);
-      c.fill(spark);
-      c.restore();
+    const scale = pellet ? 0.45 : 1;
+    const size = scale * (1 - fade);
+    for (const [turn, reach] of spray) {
+      mark(shot.hit ? "hit" : "spark", span, size * reach / 32, size, (1 - fade) * (pellet ? 0.6 : 1),
+        turn + Math.PI, scale * ((shot.hit ? 16 : 2) + fade * reach));
     }
   }
-  c.restore();
 };
