@@ -36,6 +36,7 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     return { image, width, height, use, dispose };
   };
   const images = new WeakMap<HTMLCanvasElement, { image: WebGLTexture; revision: number }>();
+  const patch = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const upload = (canvas: HTMLCanvasElement, revision = 0, regions?: DOMRect[]) => {
     const cached = images.get(canvas);
     if (cached?.revision === revision) return cached.image;
@@ -44,12 +45,11 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (regions && cached) {
       for (const { x, y, width, height } of regions) {
-        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+        patch.canvas.width = width;
+        patch.canvas.height = height;
+        patch.drawImage(canvas, x, y, width, height, 0, 0, width, height);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, patch.canvas);
       }
-      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
     } else {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     }

@@ -39,11 +39,16 @@ test("lamp light passes through glass and follows a breach in angled wood across
   expect(left.level).toBeGreaterThan(shade.level);
   expect(lighting.at(180, 130)).toEqual(shade);
 
-  lighting.update(new Map([[2, 90]]));
+  const breach = lighting.update(new Map([[2, 90]]))!;
+  expect(breach.left).toBeLessThan(180);
+  expect(breach.right).toBeGreaterThan(180);
+  expect(breach.top).toBeLessThan(130);
+  expect(breach.bottom).toBeGreaterThan(130);
+  expect(lighting.update(new Map([[2, 90]]))).toBeUndefined();
   expect(lighting.at(180, 130).level).toBeCloseTo(left.level);
   expect(lighting.at(180, 130).x).toBeLessThan(0);
 
-  lighting.update(new Map());
+  expect(lighting.update(new Map())).toEqual(breach);
   expect(lighting.at(180, 130)).toEqual(shade);
 });
 

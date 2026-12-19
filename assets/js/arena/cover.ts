@@ -1,4 +1,4 @@
-import { layer, soften, type Lighting } from "./office";
+import { layer, region, soften, type Lighting } from "./office";
 import { createProps } from "./props";
 import { createDebris } from "./debris";
 import type { Level } from "./protocol";
@@ -9,39 +9,51 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   const props = createProps(world, lighting);
   const contact = layer(width, height);
   const casts = layer(width, height);
-  const shadows = world.level === "twilight_tower" ? layer(width, height) : casts;
+  const full = new DOMRect(0, 0, width, height);
   const debris = createDebris(world, lighting, art);
   let damage: Record<number, number> = {};
   let broken = new Map<number, number>();
   let textures: Record<string, ImageBitmap | undefined> | undefined;
   let revision = 0;
 
-  const paint = (recast = true) => {
+  let dirty: DOMRect | undefined;
+  const paint = (area: DOMRect, light?: DOMRect) => {
     if (!textures) return;
     revision++;
-    props.paint(textures, damage);
-    contact.clearRect(0, 0, width, height);
-    props.draw(contact, broken, "furniture");
-    props.draw(contact, broken, "partitions");
+    dirty = dirty ? region(world, [dirty, area]) : area;
+    props.paint(textures, damage, revision, light);
+    const { x, y, width: w, height: h } = area;
+    contact.save();
+    contact.beginPath();
+    contact.rect(x, y, w, h);
+    contact.clip();
+    contact.clearRect(x, y, w, h);
+    props.draw(contact, broken, "furniture", area);
+    props.draw(contact, broken, "partitions", area);
+    contact.restore();
 
-    if (recast) {
-      shadows.clearRect(0, 0, width, height);
-      props.draw(shadows, broken, "shadows");
-      shadows.save();
-      shadows.globalCompositeOperation = "source-in";
-      shadows.fillStyle = "#100f35";
-      shadows.fillRect(0, 0, width, height);
-      shadows.restore();
-      if (shadows !== casts) soften(shadows, 3);
-    }
-    if (shadows !== casts) {
-      casts.globalCompositeOperation = "copy";
-      casts.drawImage(shadows.canvas, 0, 0);
-      casts.globalCompositeOperation = "source-over";
-    }
+    const padded = region(world, [area], 12);
+    const shadows = layer(padded.width, padded.height);
+    shadows.save();
+    shadows.translate(-padded.x, -padded.y);
+    props.draw(shadows, broken, "shadows", region(world, [padded], 16));
+    shadows.globalCompositeOperation = "source-in";
+    shadows.fillStyle = "#100f35";
+    shadows.fillRect(padded.x, padded.y, padded.width, padded.height);
+    shadows.restore();
+    if (world.level === "twilight_tower") soften(shadows, 3);
+    casts.save();
+    casts.beginPath();
+    casts.rect(x, y, w, h);
+    casts.clip();
+    casts.clearRect(x, y, w, h);
+    casts.drawImage(shadows.canvas, padded.x, padded.y);
+    shadows.canvas.width = 0;
 
     pieces.forEach(({ x, y, c, s, w, h, material }, id) => {
       if (material !== "glass" || broken.has(id)) return;
+      const reach = w / 2 + h / 2 + 16;
+      if (x + reach < area.left || x - reach > area.right || y + reach < area.top || y - reach > area.bottom) return;
       const light = lighting.at(x, y);
       if (!light.strength) return;
 
@@ -58,6 +70,7 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
       casts.fillRect(-w / 2, 0, w, 16);
       casts.restore();
     });
+    casts.restore();
   };
 
   const sprites = new Map(pieces.map((p) => [p.sprite ?? p.material, p.hits]));
@@ -70,10 +83,10 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   Promise.all(images).then((loaded) => {
     if (art.signal.aborted) return;
     textures = Object.fromEntries(loaded);
-    paint();
+    paint(full, full);
   });
   lighting.ready.then(() => {
-    if (textures && !art.signal.aborted) paint();
+    if (textures && !art.signal.aborted) paint(full, full);
   });
 
   const update = (ids: Map<number, number>, hits: Record<number, number>, animate: boolean) => {
@@ -85,15 +98,12 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
       if (!broken.has(id)) debris.scatter(id, direction, animate);
       else if (restored) debris.scatter(id, direction, false);
     }
-    const revision = lighting.revision;
-    lighting.update(ids);
-    const recast = shadows === casts || revision !== lighting.revision || pieces.some(({ material }, id) =>
-      material !== "glass" && material !== "wood" && material !== "concrete" &&
-      (damage[id] !== hits[id] || broken.has(id) !== ids.has(id)),
-    );
+    const light = lighting.update(ids);
+    const changes = props.tiles.filter(({ id }) => damage[id] !== hits[id] || broken.has(id) !== ids.has(id)).map(tile => tile.bounds);
+    if (light) changes.push(light);
     damage = hits;
     broken = ids;
-    paint(recast);
+    if (changes.length) paint(region(world, changes, 28), light);
   };
 
   const drawShadows = (ctx: CanvasRenderingContext2D) => {
@@ -107,6 +117,11 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
 
   return {
     props, casts: casts.canvas, contact: contact.canvas,
+    takeDamage() {
+      const area = dirty;
+      dirty = undefined;
+      return area;
+    },
     get revision() { return revision; },
     get broken() { return broken; },
     get ready() {

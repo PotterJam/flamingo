@@ -104,7 +104,9 @@ export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
       return Math.abs(p.y - y) < dy + radius && Math.abs(p.x - x) < dx + radius;
     });
 
+    const reach = radius + (window ? halfWidth + 12 : 0);
     return {
+      reach, outline: [] as number[],
       x, y, angle, c, s, light, sprite, radius, depth, drift, halfWidth, spread, overhead, radial, aspect, intensity,
       nearby, pieces: nearby.map(({ piece }) => piece),
     };
@@ -112,21 +114,68 @@ export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
 
   let previous = new Map<number, number>();
 
+  const trace = (lamp: typeof lamps[number]) => {
+    const { x, y, c, s, radius, depth, drift, halfWidth, spread, aspect } = lamp;
+    const points: number[] = [];
+    if (lamp.radial) {
+      const arc = lamp.sprite === "sconce" ? 180 : 360;
+      const origin = { x: x - s * mount, y: y + c * mount };
+      for (let i = 0; i <= arc; i++) {
+        const dx = Math.cos(i * Math.PI / 180), dy = Math.sin(i * Math.PI / 180);
+        const v = dy * aspect;
+        const d = Math.min(radius, sight(origin, c * dx - s * v, s * dx + c * v, lamp));
+        points.push(dx * d, dy * d);
+      }
+    } else {
+      const samples = Math.ceil(halfWidth + depth * spread);
+      points.push(-halfWidth, 0);
+      for (let i = -samples; i <= samples; i++) {
+        const t = i / samples;
+        const dx = drift + spread * t;
+        const start = halfWidth * t + mount * dx;
+        const from = { x: x + c * start - s * mount, y: y + s * start + c * mount };
+        const d = Math.min(depth - mount, sight(from, c * dx - s, s * dx + c, lamp));
+        points.push(start + dx * d, mount + d);
+      }
+      points.push(halfWidth, 0);
+    }
+    return points;
+  };
+
+  for (const lamp of lamps) lamp.outline = trace(lamp);
+
   const update = (broken: Map<number, number>) => {
-    let changed = false;
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (const lamp of lamps) {
       if (!lamp.nearby.some(({ id }) => previous.has(id) !== broken.has(id))) continue;
       lamp.pieces = lamp.nearby.flatMap(({ piece, id }) => broken.has(id) ? [] : [piece]);
-      changed = true;
+      const before = lamp.outline;
+      const after = trace(lamp);
+      lamp.outline = after;
+      const { c, s, aspect, x, y } = lamp;
+      for (let i = 0; i < after.length; i += 2) {
+        if (before[i] === after[i] && before[i + 1] === after[i + 1]) continue;
+        for (const points of [before, after]) {
+          for (const index of [i - 2, i, i + 2]) {
+            const j = (index + points.length) % points.length;
+            const u = points[j], v = points[j + 1] * aspect;
+            const px = x + c * u - s * v, py = y + s * u + c * v;
+            left = Math.min(left, px);
+            right = Math.max(right, px);
+            top = Math.min(top, py);
+            bottom = Math.max(bottom, py);
+          }
+        }
+      }
     }
     previous = broken;
-    return changed;
+    if (left <= right) return { left, top, right, bottom };
   };
 
-  const paint = (spill: CanvasRenderingContext2D) => {
-    spill.clearRect(0, 0, spill.canvas.width, spill.canvas.height);
+  const paint = (spill: CanvasRenderingContext2D, area: DOMRect) => {
     for (const lamp of lamps) {
-      const { x, y, c, s, light, radius, depth, drift, halfWidth, spread } = lamp;
+      const { x, y, c, s, light, radius, depth, halfWidth } = lamp;
+      if (x + lamp.reach < area.left || x - lamp.reach > area.right || y + lamp.reach < area.top || y - lamp.reach > area.bottom) continue;
       spill.save();
       spill.globalAlpha = lamp.intensity;
       spill.transform(c, s, -s * lamp.aspect, c * lamp.aspect, x, y);
@@ -136,28 +185,8 @@ export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
       colours.forEach((colour, i) => g.addColorStop([0, 0.28, 0.58, 1][i], colour));
       spill.fillStyle = g;
       spill.beginPath();
-      if (lamp.radial) {
-        const arc = lamp.sprite === "sconce" ? 180 : 360;
-        const origin = { x: x - s * mount, y: y + c * mount };
-        for (let i = 0; i <= arc; i++) {
-          const dx = Math.cos(i * Math.PI / 180), dy = Math.sin(i * Math.PI / 180);
-          const v = dy * lamp.aspect;
-          const d = Math.min(radius, sight(origin, c * dx - s * v, s * dx + c * v, lamp));
-          spill.lineTo(dx * d, dy * d);
-        }
-      } else {
-        const samples = Math.ceil(halfWidth + depth * spread);
-        spill.moveTo(-halfWidth, 0);
-        for (let i = -samples; i <= samples; i++) {
-          const t = i / samples;
-          const dx = drift + spread * t;
-          const start = halfWidth * t + mount * dx;
-          const from = { x: x + c * start - s * mount, y: y + s * start + c * mount };
-          const d = Math.min(depth - mount, sight(from, c * dx - s, s * dx + c, lamp));
-          spill.lineTo(start + dx * d, mount + d);
-        }
-        spill.lineTo(halfWidth, 0);
-      }
+      const points = lamp.outline;
+      for (let i = 0; i < points.length; i += 2) spill.lineTo(points[i], points[i + 1]);
       if (window) {
         spill.clip();
         spill.clearRect(-radius - halfWidth, 0, 2 * (radius + halfWidth), depth);

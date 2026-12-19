@@ -137,28 +137,20 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   const { width, height } = world;
   const { sheet, scale, tiles } = cover.props;
-  const stages = tiles.map(tile => tile.stage);
-  let broken = cover.broken;
+  cover.takeDamage();
   let painted = cover.revision;
   let atlas = upload(sheet, painted);
   let casts = upload(cover.casts, painted);
   let contact = upload(cover.contact, painted);
-  const refresh = (relit: boolean) => {
-    const damage: DOMRect[] = [], shadows: DOMRect[] = [];
-    tiles.forEach(({ piece, id, wide, high, left, top, stage }, i) => {
-      if (stage !== stages[i]) {
-        stages[i] = stage;
-        damage.push(new DOMRect(left, top, wide, high));
-      } else if (broken.has(id) === cover.broken.has(id)) return;
-      const radius = Math.ceil(Math.hypot(wide, high) / (2 * scale)) + 28;
-      const x = Math.max(0, Math.floor(piece.x - radius)), y = Math.max(0, Math.floor(piece.y - radius));
-      shadows.push(new DOMRect(x, y, Math.min(width - x, radius * 2 + 1), Math.min(height - y, radius * 2 + 1)));
-    });
+  const refresh = (area: DOMRect) => {
+    const damage: DOMRect[] = [];
+    for (const { wide, high, left, top, revision } of tiles) {
+      if (revision > painted) damage.push(new DOMRect(left, top, wide, high));
+    }
     painted = cover.revision;
-    broken = cover.broken;
-    atlas = upload(sheet, painted, relit ? undefined : damage);
-    casts = upload(cover.casts, painted, relit ? undefined : shadows);
-    contact = upload(cover.contact, painted, relit ? undefined : shadows);
+    atlas = upload(sheet, painted, damage);
+    casts = upload(cover.casts, painted, [area]);
+    contact = upload(cover.contact, painted, [area]);
   };
   const props = (pass: "furniture" | "partitions") => {
     for (const { piece, id, pass: order, wide, high, left, top } of tiles) {
@@ -175,7 +167,10 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   walls.canvas.width = 0;
   const glow = upload(room.glow!);
   bind(1, glow);
-  let revision = -1;
+  let revision = room.lighting.revision;
+  room.floor(floor);
+  let ground = upload(floor.canvas, revision);
+  upload(room.lighting.spill, revision);
   const marker = layer(192, 192);
   marker.scale(4, 4);
   marker.strokeStyle = "#f472b6bb";
@@ -320,17 +315,25 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.uniform4f(view, camera.x, camera.y, camera.width, camera.height);
     bind(3, fog.mask);
     masked = false;
-    if (painted !== cover.revision) refresh(revision !== room.lighting.revision);
-    if (revision !== room.lighting.revision) {
+    const area = cover.takeDamage();
+    if (area) refresh(area);
+    if (area && revision !== room.lighting.revision) {
+      floor.save();
+      floor.beginPath();
+      floor.rect(area.x, area.y, area.width, area.height);
+      floor.clip();
       room.floor(floor);
+      floor.restore();
       revision = room.lighting.revision;
+      ground = upload(floor.canvas, revision, [area]);
+      upload(room.lighting.spill, revision, [area]);
     }
     over();
     if (cel === "silhouette") {
       masked = !!seen;
       return;
     }
-    stamp(upload(floor.canvas, revision), width / 2, height / 2, width, height);
+    stamp(ground, width / 2, height / 2, width, height);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     for (const { x, y, halo, brightness } of lights?.bulbs ?? []) {
       if (visible(x, y, halo.width / 2)) stamp(upload(halo), x, y, halo.width, halo.height, 0, effects.reduced ? 0.68 : brightness(time));

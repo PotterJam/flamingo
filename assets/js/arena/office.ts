@@ -17,6 +17,14 @@ export const soften = (ctx: CanvasRenderingContext2D, radius: number) => {
 
 export type Lighting = ReturnType<typeof office>["lighting"];
 
+export const region = ({ width, height }: Level, areas: Pick<DOMRect, "left" | "right" | "top" | "bottom">[], pad = 0) => {
+  const x = Math.max(0, Math.floor(Math.min(...areas.map(a => a.left)) - pad));
+  const y = Math.max(0, Math.floor(Math.min(...areas.map(a => a.top)) - pad));
+  const right = Math.min(width, Math.ceil(Math.max(...areas.map(a => a.right)) + pad));
+  const bottom = Math.min(height, Math.ceil(Math.max(...areas.map(a => a.bottom)) + pad));
+  return new DOMRect(x, y, right - x, bottom - y);
+};
+
 export function office(world: Level, { load, signal }: Textures) {
   const { width, height, pieces } = world;
   const grotto = world.level === "santas_grotto";
@@ -30,38 +38,39 @@ export function office(world: Level, { load, signal }: Textures) {
   const lit = layer(width, height);
   let revision = 0;
 
-  const relight = () => {
+  const relight = (area = new DOMRect(0, 0, width, height)) => {
     revision++;
-    paint(spill);
-    soften(spill, 5);
-    spill.save();
-    spill.globalCompositeOperation = "source-atop";
-    spill.fillRect(0, 0, width, height);
-    spill.restore();
-
+    const padded = region(world, [area], 18);
+    const glow = layer(padded.width, padded.height);
+    glow.save();
+    glow.translate(-padded.x, -padded.y);
+    paint(glow, padded);
+    glow.restore();
+    soften(glow, 5);
+    glow.translate(-padded.x, -padded.y);
+    glow.globalCompositeOperation = "source-atop";
+    glow.fillStyle = spill.fillStyle;
+    glow.fillRect(area.x, area.y, area.width, area.height);
+    const { x, y, width: w, height: h } = area;
+    const patch = layer(w, h);
+    patch.drawImage(floor.canvas, -x, -y);
+    patch.globalCompositeOperation = "screen";
+    patch.globalAlpha = 0.88;
+    patch.drawImage(glow.canvas, padded.x - x, padded.y - y);
+    patch.globalCompositeOperation = "soft-light";
+    patch.globalAlpha = grotto ? 0.1 : 0.09;
+    patch.fillStyle = "#ff8936";
+    patch.fillRect(0, 0, w, h);
     lit.save();
-    lit.drawImage(floor.canvas, 0, 0);
-    lit.globalCompositeOperation = "screen";
-    lit.globalAlpha = 0.88;
-    lit.drawImage(spill.canvas, 0, 0);
-    lit.globalCompositeOperation = "soft-light";
-    lit.globalAlpha = grotto ? 0.1 : 0.09;
-    lit.fillStyle = "#ff8936";
-    lit.fillRect(0, 0, width, height);
-    lit.restore();
-
-    lit.save();
-    lit.globalCompositeOperation = "copy";
     lit.filter = grotto ? "saturate(125%)" : "saturate(140%)";
-    lit.drawImage(lit.canvas, 0, 0);
+    lit.drawImage(patch.canvas, x, y);
     lit.restore();
-
     spill.save();
-    spill.globalCompositeOperation = "destination-in";
+    spill.clearRect(x, y, w, h);
     spill.globalAlpha = grotto ? 0.34 : 0.33;
-    spill.fillStyle = "black";
-    spill.fillRect(0, 0, width, height);
+    spill.drawImage(glow.canvas, x - padded.x, y - padded.y, w, h, x, y, w, h);
     spill.restore();
+    patch.canvas.width = glow.canvas.width = 0;
   };
 
   floor.fillStyle = "#16172c";
@@ -273,7 +282,11 @@ export function office(world: Level, { load, signal }: Textures) {
         return revision;
       },
       update(ids: Map<number, number>) {
-        if (update(ids) && lights) relight();
+        const changed = update(ids);
+        if (!changed || !lights) return;
+        const area = region(world, [changed], 18);
+        relight(area);
+        return area;
       },
     },
   };

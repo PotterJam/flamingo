@@ -3,6 +3,8 @@ import type { Level } from "./protocol";
 
 const scale = 4;
 
+const overlaps = (a: DOMRect, b: DOMRect) => a.right >= b.left && a.left <= b.right && a.bottom >= b.top && a.top <= b.bottom;
+
 export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
   const tiles = pieces.flatMap((piece, id) => {
     const { material, blocks_view, w, h } = piece;
@@ -12,7 +14,10 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
     const pass = material === "glass" || (wall && blocks_view) ? "partitions" : "furniture";
     const wide = Math.ceil((w + (wall ? 0.6 : 0)) * scale);
     const high = Math.ceil(h * scale);
-    return [{ piece, id, pass, wide, high, left: 0, top: 0, revision: -1, stage: 0 }];
+    const dx = (Math.abs(piece.c) * wide + Math.abs(piece.s) * high) / (2 * scale) + 1;
+    const dy = (Math.abs(piece.s) * wide + Math.abs(piece.c) * high) / (2 * scale) + 1;
+    const bounds = new DOMRect(piece.x - dx, piece.y - dy, dx * 2, dy * 2);
+    return [{ piece, id, pass, wide, high, bounds, left: 0, top: 0, revision: -1, stage: 0 }];
   });
 
   const width = 4096;
@@ -29,12 +34,12 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
   }
   const sheet = layer(width, bottom);
 
-  const paint = (images: Record<string, ImageBitmap | undefined>, damage: Record<number, number>) => {
+  const paint = (images: Record<string, ImageBitmap | undefined>, damage: Record<number, number>, revision: number, light?: DOMRect) => {
     for (const tile of tiles) {
       const { id, piece, left, top, wide, high } = tile;
       const stage = damage[id] ?? 0;
-      if (tile.revision === lighting.revision && tile.stage === stage) continue;
-      tile.revision = lighting.revision;
+      if (tile.stage === stage && !(light && overlaps(tile.bounds, light))) continue;
+      tile.revision = revision;
       tile.stage = stage;
 
       const { material, hits, sprite, x, y, c, s } = piece;
@@ -103,9 +108,9 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
     ctx.restore();
   };
 
-  const draw = (ctx: CanvasRenderingContext2D, broken: Map<number, number>, pass: "furniture" | "partitions" | "shadows") => {
+  const draw = (ctx: CanvasRenderingContext2D, broken: Map<number, number>, pass: "furniture" | "partitions" | "shadows", area?: DOMRect) => {
     for (const tile of tiles) {
-      if (broken.has(tile.id)) continue;
+      if (broken.has(tile.id) || (area && !overlaps(tile.bounds, area))) continue;
       const { x, y, sprite } = tile.piece;
       if (pass === "shadows") {
         if (!sprite) continue;
