@@ -75,7 +75,9 @@ vec4 equipment(vec2 uv){
   return colour(metal,int(round(data.b*255.)),d<.28+(.5-light.w)*.18?0:d>.93?2:1);
 }
 vec4 sprite(vec2 p, float spread){
-  vec4 base=texture(limbs,p/96.+.5);
+  vec2 footUV=p*2./vec2(textureSize(limbs,0))+.5;
+  vec4 base=texture(limbs,footUV);
+  if(any(greaterThan(abs(footUV-.5),vec2(.5))))base=vec4(0.);
   vec2 uv=((grip*vec3(p,1.)).xy-itemRect.xy)/itemRect.zw;
   vec2 q=(bodyPose*vec3(p,1.)).xy*(frame<36?6.:3.)+144.;
   vec4 body=vec4(0.), item=vec4(0.);
@@ -131,11 +133,16 @@ export const createCels = ({ gl, texture, bind, upload }: Device, world: World, 
     };
   };
   const items = new Map<Equipment, WebGLTexture>();
-  const limbs = Object.assign(document.createElement("canvas"), { width: 192, height: 192 }).getContext("2d", { willReadFrequently: true })!;
-  limbs.scale(2, 2);
-  const feet = texture(192, 192);
-  const pose = (location: WebGLUniformLocation | null) => {
-    const m = limbs.getTransform().inverse().scale(2).translate(48, 48);
+  const limbLayer = (size: number) => {
+    const limbs = Object.assign(document.createElement("canvas"), { width: size, height: size }).getContext("2d", { willReadFrequently: true })!;
+    limbs.translate(size / 2 - 96, size / 2 - 96);
+    limbs.scale(2, 2);
+    return { limbs, feet: texture(size, size) };
+  };
+  const short = limbLayer(128), long = limbLayer(192), empty = packed(1, 1, new Uint8Array(4));
+  const pose = (limbs: CanvasRenderingContext2D, location: WebGLUniformLocation | null) => {
+    const middle = limbs.canvas.width / 2;
+    const m = limbs.getTransform().inverse().translate(middle, middle).scale(2);
     gl.uniformMatrix3fv(location, false, [m.a, m.b, 0, m.c, m.d, 0, m.e, m.f, 1]);
   };
   return (view: Camera, clip: boolean, p: Player, angle: number, time: number, motion: Motion, step: number, sheet: ImageData, held: Equipment) => {
@@ -164,22 +171,26 @@ export const createCels = ({ gl, texture, bind, upload }: Device, world: World, 
     gl.uniform1i(clipped, Number(clip));
     if (p.weapon === "shotgun") gl.uniform4f(itemRect, -7, 10, 14, 32);
     else gl.uniform4f(itemRect, -4.75, 13, 9.5, 23);
+    const { limbs, feet } = ["flamingo", "axolotl", "cat", "dog"].includes(p.animal) ? long : short;
     drawCharacter(limbs, p, angle, time, world, lighting, motion, step, (ctx, l, index) => {
       bind(0, model.surface(index));
-      pose(bodyPose);
+      pose(ctx, bodyPose);
       const { x, y } = localLight(ctx, l);
       gl.uniform4f(light, x, y, l.elevation, l.level);
       gl.uniform1i(frame, index);
       const reach = (p.stun ? 1 : 2.7) / l.elevation;
       gl.uniform2f(shadow, l.x * reach, l.y * reach);
     }, held, () => {
-      pose(grip);
+      pose(limbs, grip);
       const { x, y } = localLight(limbs, lighting.at(p.x, p.y));
       gl.uniform2f(itemLight, x, y);
-      bind(2, feet);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, limbs.canvas);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (p.stun) bind(2, empty);
+      else {
+        bind(2, feet);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, limbs.canvas);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     });
   };
