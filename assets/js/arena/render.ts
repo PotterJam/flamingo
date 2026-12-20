@@ -14,6 +14,7 @@ import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 import { drawPickup } from "./pickups";
 import { createStrides } from "./stride";
 import { createGroundLights } from "./groundLights";
+import { layer } from "./office";
 import { createWorld } from "./gpu";
 import type { Sight } from "./webgl";
 
@@ -27,8 +28,9 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   const study = document.querySelector("#arena-respawn") && location.hash;
   const models = prepareModels(scene.art, world.level);
   const compare = study === "#compare" ? compareModels(ctx, world, room.lighting) : null;
-  const output = host && createWorld(host, world, scene);
-  const film = host ? null : createFilm(ctx.canvas.width, ctx.canvas.height);
+  const output = host && !compare ? createWorld(host, world, scene) : undefined;
+  let film: ReturnType<typeof createFilm> | undefined;
+  let scenery: { area: DOMRect; revision: number; floor: HTMLCanvasElement; casts: HTMLCanvasElement; contact: HTMLCanvasElement } | undefined;
   const strides = createStrides(world.speed);
   const motions = new Map<string, Motion>();
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
@@ -62,7 +64,10 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     heldSize = hold ? { width, height } : null;
     let showPair = false;
     const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects);
-    let masked = !!seen;
+    if (gpu && film) {
+      film.stop();
+      film = undefined;
+    }
     const strike = (x: number, y: number) => {
       if (!impact) return;
       if (gpu) return gpu.strike(x, y, impact);
@@ -133,7 +138,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       if (gpu) {
         if (own && !target) gpu.ring(player.x, player.y);
         if (target) gpu.silhouette(true);
-        if (cel && held) gpu.cels(camera, masked, player, angle, time, motion, step, cel.sheet, held);
+        if (cel && held) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.sheet, held);
         else gpu.paint(player.x, player.y, 56, c => drawCharacter(c, player, angle, time, world, room.lighting, motion, step, model, held));
         if (target) gpu.silhouette(false);
         motion.time = time;
@@ -156,11 +161,29 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     ctx.translate(-camera.x, -camera.y);
     let fade: HTMLCanvasElement | null = null;
     if (gpu) {
+      scenery = undefined;
       ctx.clearRect(camera.x, camera.y, camera.width, camera.height);
     } else {
-      room.floor(ctx);
+      const { x, y, width, height } = camera;
+      if (!scenery || scenery.revision !== cover.revision || x < scenery.area.left + 4 || y < scenery.area.top + 4 ||
+          x + width > scenery.area.right || y + height > scenery.area.bottom) {
+        const area = new DOMRect(Math.floor(x) - 128, Math.floor(y) - 128, width + 256, height + 256);
+        const crop = (image: HTMLCanvasElement) => {
+          const brush = layer(area.width, area.height);
+          brush.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, area.width, area.height);
+          return brush.canvas;
+        };
+        scenery = { area, revision: cover.revision, floor: crop(room.floor), casts: crop(cover.casts), contact: crop(cover.contact) };
+      }
+      const { left, top } = scenery.area;
+      ctx.drawImage(scenery.floor, left, top);
       groundLights?.(ctx, camera, reduced ? null : time);
-      cover.drawShadows(ctx);
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(scenery.casts, left, top);
+      ctx.globalCompositeOperation = "multiply";
+      ctx.drawImage(scenery.contact, left + 1, top + 3);
+      ctx.restore();
       fade = seen && fog.capture(ctx, seen.polygons, camera, seen.strength);
       for (const blast of effects.blasts) drawScorch(ctx, blast);
       cover.drawDebris(ctx);
@@ -189,11 +212,10 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     if (gpu) {
       gpu.specks(effects.specks, !!target);
       if (!target) {
-        for (const g of grenades) gpu.paint(g.x, g.y, 64, c => drawGrenade(c, g, reduced, scene));
+        for (const g of grenades) gpu.paint(g.x, g.y, 80, c => drawGrenade(c, g, reduced, scene));
         gpu.blasts(time, effects);
       }
       gpu.furniture(!!target);
-      masked = false;
       seen?.sensed.forEach(drawPlayer);
       gpu.finish(seen, time, effects);
     } else {
@@ -215,6 +237,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     ctx.restore();
 
     if (!gpu && !target) {
+      if (room.glow && film === undefined) film = createFilm(width, height);
       const filtered = room.glow && film?.apply(ctx, room.glow, camera, time, fade);
       if (fade && !filtered) fog.shade(ctx);
     }
@@ -237,7 +260,6 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
 
   return {
     draw,
-    models,
     ready: (animal: string) => cover.ready && !!models(animal),
     advance: strides.advance,
     cover: cover.update,

@@ -4,8 +4,8 @@ import { createLamps } from "./lamps";
 
 export const walnut = "#49333a";
 
-export const layer = (width: number, height: number) =>
-  Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+export const layer = (width: number, height: number, options?: CanvasRenderingContext2DSettings) =>
+  Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", options)!;
 
 export const soften = (ctx: CanvasRenderingContext2D, radius: number) => {
   ctx.save();
@@ -28,20 +28,20 @@ export const region = ({ width, height }: Level, areas: Pick<DOMRect, "left" | "
 export function office(world: Level, { load, signal }: Textures) {
   const { width, height, pieces } = world;
   const grotto = world.level === "santas_grotto";
-  const floor = layer(width, height),
+  const floor = layer(width, height, { willReadFrequently: true }),
     walls = layer(width, height),
-    spill = layer(width, height);
+    spill = layer(width, height, { willReadFrequently: true });
   let lights: HTMLCanvasElement | null = null;
   let fittings: ((ctx: CanvasRenderingContext2D) => void) | undefined;
   let facade: ((ctx: CanvasRenderingContext2D) => void) | undefined;
   const { lamps, fixtures, paint, at, update } = createLamps(world);
-  const lit = layer(width, height);
+  const lit = layer(width, height, { willReadFrequently: true });
   let revision = 0;
 
   const relight = (area = new DOMRect(0, 0, width, height)) => {
     revision++;
     const padded = region(world, [area], 18);
-    const glow = layer(padded.width, padded.height);
+    const glow = layer(padded.width, padded.height, { willReadFrequently: true });
     glow.save();
     glow.translate(-padded.x, -padded.y);
     paint(glow, padded);
@@ -52,8 +52,8 @@ export function office(world: Level, { load, signal }: Textures) {
     glow.fillStyle = spill.fillStyle;
     glow.fillRect(area.x, area.y, area.width, area.height);
     const { x, y, width: w, height: h } = area;
-    const patch = layer(w, h);
-    patch.drawImage(floor.canvas, -x, -y);
+    const patch = layer(w, h, { willReadFrequently: true });
+    patch.drawImage(floor.canvas, x, y, w, h, 0, 0, w, h);
     patch.globalCompositeOperation = "screen";
     patch.globalAlpha = 0.88;
     patch.drawImage(glow.canvas, padded.x - x, padded.y - y);
@@ -64,6 +64,13 @@ export function office(world: Level, { load, signal }: Textures) {
     lit.save();
     lit.filter = grotto ? "saturate(125%)" : "saturate(140%)";
     lit.drawImage(patch.canvas, x, y);
+    lit.restore();
+    lit.save();
+    lit.beginPath();
+    lit.rect(x, y, w, h);
+    lit.clip();
+    lit.globalAlpha = 0.58;
+    fittings?.(lit);
     lit.restore();
     spill.save();
     spill.clearRect(x, y, w, h);
@@ -260,12 +267,8 @@ export function office(world: Level, { load, signal }: Textures) {
     })
     .catch((error) => console.error("Arena office textures unavailable", error));
   return {
-    floor(ctx: CanvasRenderingContext2D) {
-      ctx.drawImage(lights ? lit.canvas : floor.canvas, 0, 0);
-      ctx.save();
-      ctx.globalAlpha = 0.58;
-      fittings?.(ctx);
-      ctx.restore();
+    get floor() {
+      return lights ? lit.canvas : floor.canvas;
     },
     walls(ctx: CanvasRenderingContext2D) {
       ctx.drawImage(walls.canvas, 0, 0);

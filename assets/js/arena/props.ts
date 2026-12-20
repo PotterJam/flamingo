@@ -17,33 +17,44 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
     const dx = (Math.abs(piece.c) * wide + Math.abs(piece.s) * high) / (2 * scale) + 1;
     const dy = (Math.abs(piece.s) * wide + Math.abs(piece.c) * high) / (2 * scale) + 1;
     const bounds = new DOMRect(piece.x - dx, piece.y - dy, dx * 2, dy * 2);
-    return [{ piece, id, pass, wide, high, bounds, left: 0, top: 0, revision: -1, stage: 0 }];
+    const light = lighting.at(piece.x, piece.y);
+    return [{ piece, id, pass, wide, high, bounds, light, page: 0, left: 0, top: 0, revision: -1, stage: 0 }];
   });
 
-  const width = 4096;
-  let left = 0, top = 0, bottom = 0;
+  const limit = 4096;
+  const heights = [0];
+  let left = 0, top = 0, page = 0;
   for (const tile of [...tiles].sort((a, b) => b.high - a.high)) {
-    if (left + tile.wide > width) {
+    if (left + tile.wide > limit) {
       left = 0;
-      top = bottom;
+      top = heights[page] + 2;
     }
+    if (top + tile.high > limit) {
+      top = 0;
+      heights[++page] = 0;
+    }
+    tile.page = page;
     tile.left = left;
     tile.top = top;
     left += tile.wide + 2;
-    bottom = Math.max(bottom, top + tile.high + 2);
+    heights[page] = Math.max(heights[page], top + tile.high);
   }
-  const sheet = layer(width, bottom);
+  const sheets = heights.map(height => layer(limit, height, { willReadFrequently: true }));
 
+  const lit = new Map<number, HTMLCanvasElement>();
   const paint = (images: Record<string, ImageBitmap | undefined>, damage: Record<number, number>, revision: number, light?: DOMRect) => {
     for (const tile of tiles) {
       const { id, piece, left, top, wide, high } = tile;
       const stage = damage[id] ?? 0;
-      if (tile.stage === stage && !(light && overlaps(tile.bounds, light))) continue;
+      if (lit.size && light && overlaps(tile.bounds, light)) lit.delete(id);
+      if (tile.revision >= 0 && tile.stage === stage) continue;
+      lit.delete(id);
       tile.revision = revision;
       tile.stage = stage;
 
-      const { material, hits, sprite, x, y, c, s } = piece;
+      const { material, hits, sprite } = piece;
       const image = images[sprite ?? material];
+      const sheet = sheets[tile.page];
       sheet.save();
       sheet.translate(left, top);
       sheet.beginPath();
@@ -92,19 +103,31 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
         sheet.fillRect(8, 8, wide - 16, high - 16);
       }
 
-      sheet.globalCompositeOperation = "source-atop";
-      sheet.globalAlpha = 0.63;
-      sheet.setTransform(scale * c, -scale * s, scale * s, scale * c, left + wide / 2, top + high / 2);
-      sheet.drawImage(lighting.spill, -x, -y);
       sheet.restore();
     }
   };
 
-  const stamp = (ctx: CanvasRenderingContext2D, tile: typeof tiles[number], x: number, y: number) => {
+  const stamp = (ctx: CanvasRenderingContext2D, tile: typeof tiles[number], x: number, y: number, shade = false) => {
     const { piece: { c, s }, left, top, wide, high } = tile;
+    const sheet = sheets[tile.page];
     ctx.save();
     ctx.transform(c / scale, s / scale, -s / scale, c / scale, x, y);
-    ctx.drawImage(sheet.canvas, left, top, wide, high, -wide / 2, -high / 2, wide, high);
+    if (shade) {
+      let image = lit.get(tile.id);
+      if (!image) {
+        const brush = layer(wide, high);
+        brush.drawImage(sheet.canvas, left, top, wide, high, 0, 0, wide, high);
+        brush.globalCompositeOperation = "source-atop";
+        brush.globalAlpha = 0.63;
+        brush.setTransform(scale * c, -scale * s, scale * s, scale * c, wide / 2, high / 2);
+        brush.drawImage(lighting.spill, -x, -y);
+        image = brush.canvas;
+        lit.set(tile.id, image);
+      }
+      ctx.drawImage(image, -wide / 2, -high / 2);
+    } else {
+      ctx.drawImage(sheet.canvas, left, top, wide, high, -wide / 2, -high / 2, wide, high);
+    }
     ctx.restore();
   };
 
@@ -114,14 +137,14 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
       const { x, y, sprite } = tile.piece;
       if (pass === "shadows") {
         if (!sprite) continue;
-        const light = lighting.at(x, y);
+        const light = tile.light;
         const reach = 3 + 13 * light.strength;
         for (const d of [reach / 2, reach]) stamp(ctx, tile, x - light.x * d, y - light.y * d);
       } else if (pass === tile.pass) {
-        stamp(ctx, tile, x, y);
+        stamp(ctx, tile, x, y, !area);
       }
     }
   };
 
-  return { paint, draw, tiles, sheet: sheet.canvas, scale };
+  return { paint, draw, tiles, sheets: sheets.map(sheet => sheet.canvas), scale, clearLightingCache: () => lit.clear() };
 };

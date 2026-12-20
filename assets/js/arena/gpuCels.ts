@@ -97,7 +97,7 @@ void main(){
   result=(col+(1.-col.a)*a*vec4(.067,.047,.153,1.))*visibility(point);
 }`;
 
-export const createCels = ({ gl, texture, bind, upload }: Device, world: World, lighting: Lighting) => {
+export const createCels = ({ gl, texture, bind }: Device, world: World, lighting: Lighting) => {
   const program = linkProgram(gl, vertex, fragment);
   gl.useProgram(program);
   const uniform = (name: string) => gl.getUniformLocation(program, name);
@@ -157,7 +157,6 @@ export const createCels = ({ gl, texture, bind, upload }: Device, world: World, 
       items.set(held, item);
     }
     gl.useProgram(program);
-    bind(6, upload(lighting.spill, lighting.revision));
     bind(1, model.lut);
     bind(4, item);
     bind(5, metal);

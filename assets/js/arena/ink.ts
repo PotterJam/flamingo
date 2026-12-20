@@ -95,10 +95,10 @@ export const drawImpactFrame = (c: Brush, { width, height }: World["view"], x: n
   c.restore();
 };
 
-export const drawRays = (c: Brush) => {
+export const drawRays = (c: Brush, colour = "#120919") => {
   let seed = 21;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  c.fillStyle = "#120919";
+  c.fillStyle = colour;
   for (const angle of [-2.84, -2.68, -0.57, -0.41, 0.15, 0.86, 2.43, 2.85]) {
     c.save();
     c.rotate(angle);

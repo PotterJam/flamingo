@@ -13,13 +13,18 @@ import { drawImpact, drawRays, drawSpray, drawStains, washes } from "./ink";
 const quad = `
 uniform vec4 camera, rect, crop;
 uniform float angle;
+uniform bool batched;
+layout(location=0) in vec4 placement;
+layout(location=1) in vec4 region;
+layout(location=2) in vec2 rotation;
 out vec2 uv, point;
 void main(){
   vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1);
-  float c=cos(angle),s=sin(angle);
-  point=rect.xy-camera.xy+mat2(c,s,-s,c)*((p-.5)*rect.zw);
+  vec4 box=batched?placement:rect, source=batched?region:crop;
+  vec2 r=batched?rotation:vec2(cos(angle),sin(angle));
+  point=box.xy-camera.xy+mat2(r.x,r.y,-r.y,r.x)*((p-.5)*box.zw);
   gl_Position=vec4(point/camera.zw*2.-1.,0.,1.);
-  uv=crop.xy+p*crop.zw;
+  uv=source.xy+p*source.zw;
 }`;
 
 const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast }: Scene) => {
@@ -37,18 +42,25 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   const impactMode = gl.getUniformLocation(film, "impact");
   const sprite = linkProgram(gl, quad, `precision highp float;
     ${clip}
-    uniform sampler2D image, flash;
+    uniform sampler2D image, flash, spill;
+    uniform vec4 camera;
     uniform vec2 origin;
-    uniform bool lit;
+    uniform bool lit, prop;
     uniform float alpha;
     in vec2 uv, point;out vec4 result;
     void main(){
       if(lit && texture(flash,(point-origin)/850.+.5).a==0.)discard;
       result=texture(image,uv)*alpha*visibility(point);
+      if(prop){
+        vec4 wash=texture(spill,(point+camera.xy)/vec2(textureSize(spill,0)))*.63;
+        result.rgb=result.rgb*(1.-wash.a)+wash.rgb*result.a;
+      }
     }`);
   gl.useProgram(sprite);
   gl.uniform1i(gl.getUniformLocation(sprite, "sight"), 3);
   gl.uniform1i(gl.getUniformLocation(sprite, "flash"), 1);
+  gl.uniform1i(gl.getUniformLocation(sprite, "spill"), 6);
+  const prop = gl.getUniformLocation(sprite, "prop");
   const lit = gl.getUniformLocation(sprite, "lit"), origin = gl.getUniformLocation(sprite, "origin");
   const rect = gl.getUniformLocation(sprite, "rect"), crop = gl.getUniformLocation(sprite, "crop");
   const clipped = gl.getUniformLocation(sprite, "clipped"), angle = gl.getUniformLocation(sprite, "angle");
@@ -69,6 +81,32 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const batched = gl.getUniformLocation(sprite, "batched");
+  const instances = gl.createVertexArray();
+  const buffer = gl.createBuffer();
+  gl.bindVertexArray(instances);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  for (const [i, size] of [4, 4, 2].entries()) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, 40, i * 16);
+    gl.vertexAttribDivisor(i, 1);
+  }
+  gl.bindVertexArray(null);
+  let batch = new Float32Array(0), used = 0;
+  const flush = (image: WebGLTexture) => {
+    if (!used) return;
+    gl.bindVertexArray(instances);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, batch, gl.STREAM_DRAW, 0, used);
+    bind(0, image);
+    gl.uniform1i(batched, 1);
+    gl.uniform1i(clipped, Number(masked));
+    gl.uniform1f(opacity, 1);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, used / 10);
+    gl.uniform1i(batched, 0);
+    gl.bindVertexArray(null);
+    used = 0;
+  };
   const silhouette = (black: boolean) => {
     if (black) gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     else over();
@@ -89,7 +127,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
         float luma=dot(texture(floorImage,uv).rgb,vec3(.2126,.7152,.0722));
         colour*=clamp((luma*2.9-.5)*1.65+.5,0.,1.);
       }
-      float lines=texture(rays,delta/(strike?1728.:933.12)+.5).a;
+      float lines=texture(rays,delta/(strike?1800.:972.)+.5).r;
       result=vec4(mix(vec3(18.,9.,25.)/255.,colour,(1.-lines)*visibility(point)),1.);
     }`);
   gl.useProgram(wash);
@@ -101,10 +139,14 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   gl.uniform1i(param("sight"), 3);
   gl.uniform1i(param("rays"), 1);
   gl.uniform4f(param("crop"), 0, 0, 1, 1);
-  const rays = layer(1728, 1728);
-  rays.translate(864, 864);
-  drawRays(rays);
-  const lines = upload(rays.canvas);
+  const rays = layer(3600, 3600);
+  rays.fillStyle = "black";
+  rays.fillRect(0, 0, 3600, 3600);
+  rays.translate(1800, 1800);
+  rays.scale(2, 2);
+  drawRays(rays, "white");
+  const lines = device.texture(3600, 3600, gl.R8);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RED, gl.UNSIGNED_BYTE, rays.canvas);
   rays.canvas.width = 0;
   type Impact = NonNullable<Effects["impact"]>;
   const strokes = new Map<Impact["cel"], WebGLTexture>();
@@ -136,41 +178,56 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const { width, height } = world;
-  const { sheet, scale, tiles } = cover.props;
+  const { sheets, scale, tiles } = cover.props;
   cover.takeDamage();
   let painted = cover.revision;
-  let atlas = upload(sheet, painted);
-  let casts = upload(cover.casts, painted);
-  let contact = upload(cover.contact, painted);
-  const refresh = (area: DOMRect) => {
-    const damage: DOMRect[] = [];
-    for (const { wide, high, left, top, revision } of tiles) {
-      if (revision > painted) damage.push(new DOMRect(left, top, wide, high));
+  const atlas = sheets.map(sheet => upload(sheet, painted));
+  const casts = upload(cover.casts, painted);
+  const contact = upload(cover.contact, painted);
+  const ground = upload(room.floor, room.lighting.revision);
+  bind(6, upload(room.lighting.spill, room.lighting.revision));
+  const refresh = () => {
+    const area = cover.takeDamage();
+    if (!area) return;
+    const damage = sheets.map(() => [] as DOMRect[]);
+    for (const { wide, high, left, top, revision, page } of tiles) {
+      if (revision > painted) damage[page].push(new DOMRect(left, top, wide, high));
     }
     painted = cover.revision;
-    atlas = upload(sheet, painted, damage);
-    casts = upload(cover.casts, painted, [area]);
-    contact = upload(cover.contact, painted, [area]);
+    damage.forEach((regions, page) => {
+      if (regions.length) upload(sheets[page], painted, regions);
+    });
+    if (area.casts) upload(cover.casts, painted, [area.casts]);
+    upload(cover.contact, painted, [area.contact]);
+    if (area.light) {
+      upload(room.floor, room.lighting.revision, [area.light]);
+      upload(room.lighting.spill, room.lighting.revision, [area.light]);
+    }
   };
   const props = (pass: "furniture" | "partitions") => {
-    for (const { piece, id, pass: order, wide, high, left, top } of tiles) {
+    gl.useProgram(sprite);
+    gl.uniform1i(prop, 1);
+    let current = 0;
+    for (const { piece, id, pass: order, wide, high, left, top, page } of tiles) {
       if (order !== pass || cover.broken.has(id)) continue;
       const { x, y, c, s } = piece;
       if (!visible(x, y, (wide + high) / (2 * scale))) continue;
-      stamp(atlas, x, y, wide / scale, high / scale, Math.atan2(s, c), 1,
-        left / sheet.width, top / sheet.height, wide / sheet.width, high / sheet.height);
+      if (current !== page) flush(atlas[current]);
+      current = page;
+      const sheet = sheets[page];
+      batch.set([x, y, wide / scale, high / scale, left / sheet.width, top / sheet.height,
+        wide / sheet.width, high / sheet.height, c, s], used);
+      used += 10;
     }
+    flush(atlas[current]);
+    gl.uniform1i(prop, 0);
   };
-  const floor = layer(width, height), walls = layer(width, height);
+  const walls = layer(width, height);
   room.walls(walls);
   const wall = upload(walls.canvas);
   walls.canvas.width = 0;
   const glow = upload(room.glow!);
   bind(1, glow);
-  let revision = room.lighting.revision;
-  room.floor(floor);
-  let ground = upload(floor.canvas, revision);
-  upload(room.lighting.spill, revision);
   const marker = layer(192, 192);
   marker.scale(4, 4);
   marker.strokeStyle = "#f472b6bb";
@@ -182,6 +239,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   drawScorch(scorch, { x: 64, y: 64 });
   const stain = layer(66, 40);
   drawStains(stain, [{ x: 33, y: 20, size: 20, angle: 0, at: 0 }]);
+  const stains = upload(stain.canvas);
   const sparkle = layer(1, 1);
   sparkle.fillStyle = "#b7f5ff";
   sparkle.fillRect(0, 0, 1, 1);
@@ -311,8 +369,12 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     }
   };
   let fade: WebGLTexture;
+  let fading = false;
   const begin = (size: World["view"], next: Camera, seen: Sight | null, lights: ReturnType<typeof createGroundLights>, time: number, effects: Effects) => {
+    device.checkTextures();
     camera = next;
+    const capacity = Math.max(tiles.length, effects.splats.length) * 10;
+    if (batch.length < capacity) batch = new Float32Array(capacity * 2);
     if (!explosion && blast.complete && blast.naturalWidth) {
       const sheet = layer(blast.naturalWidth, blast.naturalHeight);
       sheet.drawImage(blast, 0, 0);
@@ -324,12 +386,15 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       gl.canvas.height = size.height;
       stage.dispose();
       stage = target(size.width, size.height);
-      backdrop.dispose();
-      backdrop = target(size.width, size.height);
     }
     const fog = visibility(camera, seen);
     fade = fog.fade;
     const cel = effects.impact?.cel;
+    fading = !!seen && seen.strength < 1 && cel !== "strike" && cel !== "silhouette";
+    if ((fading || cel === "strike") && (backdrop.width !== size.width || backdrop.height !== size.height)) {
+      backdrop.dispose();
+      backdrop = target(size.width, size.height);
+    }
     if (cel === "strike") backdrop.use();
     else stage.use();
     gl.enable(gl.BLEND);
@@ -337,19 +402,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.uniform4f(view, camera.x, camera.y, camera.width, camera.height);
     bind(3, fog.mask);
     masked = false;
-    const area = cover.takeDamage();
-    if (area) refresh(area);
-    if (area && revision !== room.lighting.revision) {
-      floor.save();
-      floor.beginPath();
-      floor.rect(area.x, area.y, area.width, area.height);
-      floor.clip();
-      room.floor(floor);
-      floor.restore();
-      revision = room.lighting.revision;
-      ground = upload(floor.canvas, revision, [area]);
-      upload(room.lighting.spill, revision, [area]);
-    }
+    refresh();
     over();
     if (cel === "silhouette") {
       masked = !!seen;
@@ -365,13 +418,20 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
     stamp(contact, width / 2 + 1, height / 2 + 3, width, height, 0, 0.55);
     over();
-    masked = !!seen && cel !== "strike";
+    if (fading) {
+      bind(0, backdrop.image);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, size.width, size.height);
+    }
+    masked = !!seen && !fading && cel !== "strike";
     for (const { x, y } of effects.blasts) if (visible(x, y, 64)) stamp(upload(scorch.canvas), x, y, 128, 128);
     cover.drawDebris(debris);
     for (const { x, y, size, angle } of effects.splats) {
-      if (visible(x, y, 2 * size)) stamp(upload(stain.canvas), x, y, 3.3 * size, 2 * size, angle);
+      if (!visible(x, y, 2 * size)) continue;
+      batch.set([x, y, 3.3 * size, 2 * size, 0, 0, 1, 1, Math.cos(angle), Math.sin(angle)], used);
+      used += 10;
     }
-    masked = !!seen;
+    flush(stains);
+    masked = !!seen && !fading;
   };
   const finish = (seen: Sight | null, time: number, effects: Effects) => {
     const impact = effects.impact?.cel === "silhouette" || effects.impact?.cel === "strike";
@@ -394,10 +454,18 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   return {
     begin, finish, paint, tracer, specks, cels, blasts, impactFrame, silhouette,
+    get masked() { return masked; },
     strike: (x: number, y: number, impact: Impact) => stamp(strokes.get(impact.cel)!, x, y, 600, 336, impact.angle),
     ring: (x: number, y: number) => stamp(upload(marker.canvas), x, y, 48, 48),
     body: (canvas: HTMLCanvasElement, x: number, y: number, alpha: number) => stamp(upload(canvas), x, y, 96, 96, 0, alpha),
     furniture(black: boolean) {
+      if (fading) {
+        backdrop.use();
+        masked = true;
+        const { x, y, width, height } = camera;
+        stamp(stage.image, x + width / 2, y + height / 2, width, height);
+        [stage, backdrop] = [backdrop, stage];
+      }
       masked = false;
       silhouette(black);
       props("furniture");
@@ -411,6 +479,10 @@ export const createWorld = (host: HTMLElement, world: World, scene: Scene) => {
   canvas.className = "size-full";
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
   if (!gl) return;
+  if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < scene.cover.props.sheets[0].width) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return;
+  }
   let renderer: ReturnType<typeof prepare> | undefined;
   let stopped = false;
   const stop = () => {
@@ -423,8 +495,8 @@ export const createWorld = (host: HTMLElement, world: World, scene: Scene) => {
     if (stopped || !scene.room.glow || !scene.cover.ready || gl.isContextLost()) return;
     try {
       if (!renderer) {
+        scene.cover.props.clearLightingCache();
         renderer = prepare(gl, world, scene);
-        if (gl.getError() !== gl.NO_ERROR) throw Error("Unable to load Arena textures");
         host.append(canvas);
       }
       renderer.begin(...args);

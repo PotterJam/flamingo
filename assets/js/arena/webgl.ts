@@ -11,16 +11,25 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, image);
   };
-  const texture = (width: number, height: number) => {
+  const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  let allocated = false;
+  const checkTextures = () => {
+    if (!allocated) return;
+    allocated = false;
+    if (gl.getError() !== gl.NO_ERROR) throw Error("Unable to load Arena textures");
+  };
+  const texture = (width: number, height: number, format: number = gl.RGBA8) => {
+    if (width > limit || height > limit) throw Error(`Arena texture exceeds ${limit}px`);
     const image = gl.createTexture()!;
     bind(0, image);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
+    allocated = true;
     for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     return image;
   };
-  const target = (width: number, height: number) => {
-    const image = texture(width, height);
+  const target = (width: number, height: number, format: number = gl.RGBA8) => {
+    const image = texture(width, height, format);
     const buffer = gl.createFramebuffer();
     const use = () => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
@@ -57,7 +66,7 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     images.set(canvas, { image, revision });
     return image;
   };
-  return { gl, bind, texture, target, upload };
+  return { gl, bind, texture, target, upload, checkTextures };
 };
 
 export type Device = ReturnType<typeof createDevice>;
@@ -68,7 +77,7 @@ uniform sampler2D sight;
 uniform bool clipped;
 float visibility(vec2 point){
   if(!clipped)return 1.;
-  return texture(sight,(point+${pad}.)/vec2(textureSize(sight,0))).a;
+  return texture(sight,(point+${pad}.)*2./vec2(textureSize(sight,0))).r;
 }`;
 
 export const createVisibility = ({ gl, bind, target }: Device) => {
@@ -93,7 +102,7 @@ export const createVisibility = ({ gl, bind, target }: Device) => {
       float sum=0., weight=0.;
       for(int i=-18;i<=18;i++){
         float f=float(i),w=exp(-f*f/72.);
-        sum+=texture(image,p+axis*f).a*w;
+        sum+=texture(image,p+axis*f).r*w;
         weight+=w;
       }
       result=vec4(sum/weight);
@@ -105,22 +114,23 @@ export const createVisibility = ({ gl, bind, target }: Device) => {
   return ({ x, y, width, height }: Camera, seen: Sight | null) => {
     if (!seen) return { mask: mask.image, fade: fade.image };
     const { strength, origins, polygons } = seen;
-    if (mask.width !== width + pad * 2 || mask.height !== height + pad * 2) {
+    const w = width + pad * 2, h = height + pad * 2;
+    if (mask.width !== w * 2 || mask.height !== h * 2) {
       mask.dispose();
       horizontal.dispose();
       fade.dispose();
-      mask = target(width + pad * 2, height + pad * 2);
-      horizontal = target(Math.ceil(width / 4), Math.ceil(mask.height / 4));
+      mask = target(w * 2, h * 2, gl.R8);
+      horizontal = target(Math.ceil(width / 4), Math.ceil(h / 4), gl.R8);
       fade = target(horizontal.width, Math.ceil(height / 4));
       last = undefined;
     }
     if (last?.polygons === polygons && last.x === x && last.y === y && last.strength === strength)
       return { mask: mask.image, fade: fade.image };
     mask.use();
-    gl.clearColor(0, 0, 0, 1 - strength);
+    gl.clearColor(1 - strength, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(sight);
-    gl.uniform4f(camera, x - pad, y - pad, mask.width, mask.height);
+    gl.uniform4f(camera, x - pad, y - pad, w, h);
     gl.bindVertexArray(mesh);
     if (last?.polygons !== polygons) {
       const size = polygons.reduce((n, p) => n + (p.length + 2) * 2, 0);
@@ -149,11 +159,11 @@ export const createVisibility = ({ gl, bind, target }: Device) => {
     gl.useProgram(blur);
     horizontal.use();
     bind(0, mask.image);
-    gl.uniform2f(axis, 4 / mask.width, 0);
+    gl.uniform2f(axis, 4 / w, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     fade.use();
     bind(0, horizontal.image);
-    gl.uniform2f(axis, 0, 4 / mask.height);
+    gl.uniform2f(axis, 0, 4 / h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     last = { polygons, x, y, strength };
     return { mask: mask.image, fade: fade.image };
