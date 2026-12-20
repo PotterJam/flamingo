@@ -20,7 +20,7 @@ export type Level = {
   decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
   pieces: Piece[];
 };
-type Weapon = { magazine: number; cooldown: number; damage: number; range: number; spread: number[] };
+type Weapon = { magazine: number; cooldown: number; damage: number; range: number; variation: number; spread: number[] };
 
 export type World = Level & {
   view: { width: number; height: number };

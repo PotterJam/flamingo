@@ -23,8 +23,8 @@ const world: World = {
   speed: 240,
   tick_rate: 30,
   toss: { step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24 },
-  pistol: { magazine: 8, cooldown: 6, reload: 36, damage: 34, knockback: 10, range: 1e9, spread: [0] },
-  shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, spread: [-0.3, 0, 0.3] },
+  pistol: { magazine: 12, cooldown: 5, reload: 36, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
+  shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, variation: 0, spread: [-0.3, 0, 0.3] },
 };
 
 const cat = {
@@ -38,7 +38,7 @@ const cat = {
   death: null,
   health: 100,
   weapon: "pistol" as const,
-  ammo: 8,
+  ammo: world.pistol.magazine,
   grenades: 1,
   stun: 0,
   cooldown: 0,
@@ -57,13 +57,28 @@ test("a spread can hit a player beside cover while the centre stops at the wall"
   expect(misses[0].aim).not.toBe(extended[0].aim);
 });
 
-test("a refreshed player keeps a six-tick cadence with three ticks of input lag", () => {
+test("prediction matches the server angles and keeps one flash per trigger pull", () => {
+  const from = { x: 0, y: 0 };
+  const [first] = shoot(from, 0, [], world, "pistol", 5);
+  const [second] = shoot(from, 0, [], world, "pistol", 11);
+  expect(first.flash).toBe("pistol");
+  expect(first.aim).toBeCloseTo(0.0327614331, 9);
+  expect(second.aim).toBeCloseTo(-0.0218097222, 9);
+
+  const shotgun = { ...world.shotgun, variation: Math.PI / 180 };
+  const straight = shoot(from, 0, [], world, "shotgun", 5);
+  const fan = shoot(from, 0, [], { ...world, shotgun }, "shotgun", 5);
+  expect(fan.map(ray => ray.flash)).toEqual([null, "shotgun", null]);
+  fan.forEach((ray, i) => expect(ray.aim - straight[i].aim).toBeCloseTo(0.01638071655, 9));
+});
+
+test("a refreshed player keeps a five-tick cadence with three ticks of input lag", () => {
   const prediction = predict(world, () => world);
   const fired = [];
-  for (let tick = 1; tick <= 30; tick++) {
+  for (let tick = 1; tick <= 56; tick++) {
     const ack = Math.max(0, tick - 3);
-    const ammo = 8 - Math.ceil(ack / 6);
-    const cooldown = ack === 0 ? 0 : 6 - ((ack - 1) % 6);
+    const ammo = 12 - Math.ceil(ack / 5);
+    const cooldown = ack === 0 ? 0 : 5 - ((ack - 1) % 5);
     prediction.reconcile({ ...cat, seq: 500 + ack, ammo, cooldown }, "playing");
 
     const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: tick === 7, toss: false, reload: false, view_tick: tick });
@@ -71,8 +86,8 @@ test("a refreshed player keeps a six-tick cadence with three ticks of input lag"
     expect(input.fire).toBe(event === "fired");
     if (input.fire) fired.push(input.seq);
   }
-  expect(fired).toEqual([501, 507, 513, 519, 525]);
-  expect(prediction.gun()?.ammo).toBe(3);
+  expect(fired).toEqual([501, 506, 511, 516, 521, 526, 531, 536, 541, 546, 551, 556]);
+  expect(prediction.gun()).toMatchObject({ ammo: 0, reloading: 36 });
 });
 
 test("a toss predicts the pistol immediately and a stun cancels pending movement", () => {
@@ -80,11 +95,11 @@ test("a toss predicts the pistol immediately and a stun cancels pending movement
   prediction.reconcile({ ...cat, weapon: "shotgun", ammo: 0, cooldown: 20 }, "playing");
   const action = { x: 1, y: 0, aim: 0, fire: true, throw: false, toss: true, reload: false, view_tick: 0 };
   expect(prediction.apply(action).input).toMatchObject({ toss: true, fire: false });
-  expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 8 });
+  expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 12 });
   expect(prediction.apply({ ...action, toss: false }).event).toBe("fired");
   prediction.reconcile({ ...cat, seq: 1, stun: 1 }, "playing");
   expect(prediction.drawn(0.5)?.x).toBe(cat.x);
-  expect(prediction.gun()?.ammo).toBe(8);
+  expect(prediction.gun()?.ammo).toBe(cat.ammo);
 });
 
 test("a batched acknowledgment does not restart the cooldown or replay blocked clicks", () => {
@@ -94,11 +109,11 @@ test("a batched acknowledgment does not restart the cooldown or replay blocked c
   prediction.reconcile(cat, "playing");
   expect(click().event).toBe("fired");
   expect(click(true).input).toMatchObject({ fire: false, throw: true, seq: 2 });
-  prediction.reconcile({ ...cat, seq: 2, ammo: 7, cooldown: 6 }, "playing");
-  for (let i = 3; i <= 6; i++) expect(click().event).toBeNull();
+  prediction.reconcile({ ...cat, seq: 2, ammo: 11, cooldown: 5 }, "playing");
+  for (let i = 3; i <= 5; i++) expect(click().event).toBeNull();
   expect(click().event).toBe("fired");
-  prediction.reconcile({ ...cat, seq: 6, ammo: 7, cooldown: 2 }, "playing");
-  expect(prediction.gun()?.ammo).toBe(6);
+  prediction.reconcile({ ...cat, seq: 5, ammo: 11, cooldown: 2 }, "playing");
+  expect(prediction.gun()?.ammo).toBe(10);
 });
 
 test("a tail beyond cover does not reveal a hidden body, but a partially exposed body does", () => {
@@ -171,12 +186,12 @@ test("the last step stops at impact and cannot replay at the next spawn", () => 
   step();
   step(true);
   expect(prediction.drawn(0.5)?.x).toBe(212);
-  expect(prediction.gun()?.ammo).toBe(7);
+  expect(prediction.gun()?.ammo).toBe(cat.ammo - 1);
 
   prediction.reconcile({ ...cat, seq: 1, x: 208 }, "impact");
   expect(prediction.drawn(0)?.x).toBe(208);
   expect(prediction.drawn(0.9)?.x).toBe(208);
-  expect(prediction.gun()?.ammo).toBe(8);
+  expect(prediction.gun()?.ammo).toBe(cat.ammo);
 
   const winner = { ...cat, seq: 2, x: 208 };
   prediction.reconcile(winner, "impact");
@@ -187,7 +202,7 @@ test("the last step stops at impact and cannot replay at the next spawn", () => 
   prediction.reconcile({ ...winner, x: 50 }, "playing");
   expect(prediction.drawn(0)?.x).toBe(50);
   expect(prediction.position()?.x).toBe(50);
-  expect(prediction.gun()?.ammo).toBe(8);
+  expect(prediction.gun()?.ammo).toBe(cat.ammo);
   expect(step().input).toMatchObject({ seq: 3, throw: false, fire: false });
   expect(prediction.drawn(0.5)?.x).toBe(54);
 });

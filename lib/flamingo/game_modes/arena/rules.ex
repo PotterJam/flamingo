@@ -11,12 +11,13 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
   @pistol %{
-    magazine: 8,
-    cooldown: 6,
+    magazine: 12,
+    cooldown: 5,
     reload: 36,
     damage: 34,
     knockback: 10,
     range: @far,
+    variation: 2 * :math.pi() / 180,
     spread: [0]
   }
   @shotgun %{
@@ -24,6 +25,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
     cooldown: 21,
     damage: 20,
     range: 255,
+    variation: :math.pi() / 180,
     spread: for(i <- -4..4, do: i * :math.pi() / 36)
   }
 
@@ -34,6 +36,13 @@ defmodule Flamingo.GameModes.Arena.Rules do
   def shotgun, do: @shotgun
   def toss, do: @toss
   def max_health, do: @max_health
+
+  def deviation(gun, seq) do
+    seed = Bitwise.band(seq * 0x9E3779B9, 0xFFFFFFFF)
+    mixed = Bitwise.bxor(seed, Bitwise.bsr(seed, 16))
+    sample = Bitwise.band(mixed * 0x85EBCA6B, 0xFFFFFFFF)
+    (sample / 0x80000000 - 1) * gun.variation
+  end
 
   def world(map) do
     layout = Level.layout(map)

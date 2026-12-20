@@ -2,7 +2,9 @@ defmodule Flamingo.GameModes.Arena.Bots do
   alias Flamingo.GameModes.Arena.{BotMovement, Grenades, Rules}
   import Flamingo.GameModes.Arena.Geometry, only: [distance: 2]
 
-  def hunter, do: %{target: nil, ready: 0, scan: 0, danger: nil, route: nil}
+  @pistol_interval 10
+
+  def hunter, do: %{target: nil, ready: 0, scan: 0, next_shot: 0, danger: nil, route: nil}
 
   def inputs(%{settings: %{practice: true}, bots: bots}), do: {%{}, bots}
 
@@ -28,7 +30,13 @@ defmodule Flamingo.GameModes.Arena.Bots do
       plan = if target && state.tick < brain.ready, do: :waiting, else: lane
       {move, route} = BotMovement.choose(state, me, target, plan, brain.route)
       action = action(state, me, move, target, brain.ready, plan)
-      {action, %{brain | route: route}}
+      brain = %{brain | route: route}
+
+      cond do
+        me.weapon != :pistol or not action.fire -> {action, brain}
+        state.tick < brain.next_shot -> {%{action | fire: false}, brain}
+        true -> {action, %{brain | next_shot: state.tick + @pistol_interval}}
+      end
     end
   end
 

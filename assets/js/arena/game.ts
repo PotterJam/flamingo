@@ -185,8 +185,7 @@ const ArenaGame = {
         const rays = shoot(from, next.aim, targets, world, weapon, next.seq);
         const at = performance.now();
         sounds.shot(0, weapon);
-        for (const { aim, hit, to, impacts, expired } of rays) {
-          const flash = aim === next.aim ? weapon : null;
+        for (const { aim, hit, to, impacts, expired, flash } of rays) {
           fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, flash, expired, age: 0, at });
           if (impacts.length) updateCover(destruction.predict(next.seq, impacts, aim));
           if (hit) effects.hit(to, aim);

@@ -35,7 +35,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
           gun: gun,
           x: player.x,
           y: player.y,
-          aim: input.aim,
+          aim: input.aim + Rules.deviation(gun, input.seq),
           view_tick: input.view_tick
         }
 

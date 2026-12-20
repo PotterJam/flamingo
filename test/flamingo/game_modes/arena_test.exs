@@ -28,11 +28,13 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   defp fire(state) do
+    gun = if state.players.a.weapon == :shotgun, do: Rules.shotgun(), else: Rules.pistol()
+
     Enum.reduce(state.players.a.cooldown..0//-1, state, fn left, state ->
       input = %{
         seq: state.tick + 1,
         move: {0, 0},
-        aim: 0,
+        aim: -Rules.deviation(gun, state.tick + 1),
         fire: left == 0,
         reload: false,
         view_tick: state.tick
@@ -140,13 +142,13 @@ defmodule Flamingo.GameModes.ArenaTest do
     recovered =
       Enum.reduce(1..30, hit, fn seq, s ->
         {:continue, next} = s |> Arena.input(:b, Map.put(move, :seq, seq)) |> Arena.tick()
-        assert %{x: ^x, weapon: :pistol, ammo: 8, grenades: 1} = next.players.b
+        assert %{x: ^x, weapon: :pistol, ammo: 12, grenades: 1} = next.players.b
         next
       end)
 
     {:continue, free} = recovered |> Arena.input(:b, Map.put(move, :seq, 31)) |> Arena.tick()
     assert free.players.b.x == x + 8
-    assert %{ammo: 7, grenades: 0} = free.players.b
+    assert %{ammo: 11, grenades: 0} = free.players.b
   end
 
   test "grazing shots and thrown guns hit up to their respective edges" do
@@ -301,6 +303,18 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Enum.all?(next.shots, &(&1.x2 <= 369.01))
   end
 
+  test "the same input rotates the pistol and the whole shotgun fan by their predicted angles" do
+    state = game({10, 3}, {14, 3})
+    input = %{seq: 5, move: {0, 0}, aim: 0, fire: true, reload: false, view_tick: 0}
+
+    for {weapon, expected} <- [pistol: 0.0327614331, shotgun: 0.01638071655] do
+      armed = put_in(state.players.a.weapon, weapon)
+      {:continue, fired} = armed |> Arena.input(:a, input) |> Arena.tick()
+      [centre] = Enum.filter(fired.shots, &(&1.flash == weapon))
+      assert_in_delta :math.atan2(centre.y2 - centre.y1, centre.x2 - centre.x1), expected, 1.0e-9
+    end
+  end
+
   test "batched clicks cannot shorten the interval and idle ticks count toward it" do
     state = game({10, 3}, {14, 3})
     input = %{move: {0, 0}, aim: 0, fire: true, reload: false, view_tick: 0}
@@ -312,30 +326,30 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
 
     {:continue, state} = Arena.tick(batch.(state))
-    assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 7, seq: 10}}} = state
+    assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 11, seq: 10}}} = state
 
-    state = Enum.reduce(1..4, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    state = Enum.reduce(1..3, state, fn _, state -> elem(Arena.tick(state), 1) end)
     {:continue, state} = Arena.tick(batch.(state))
-    assert %{shots: [], players: %{a: %{ammo: 7}}} = state
+    assert %{shots: [], players: %{a: %{ammo: 11}}} = state
 
     {:continue, state} = Arena.tick(state)
-    assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 6, seq: 20}, b: %{health: 32}}} = state
+    assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 10, seq: 20}, b: %{health: 32}}} = state
   end
 
   test "a throw queued with an early shot executes once on the first ready tick" do
     state = game({10, 3}, {14, 3}) |> fire()
-    state = Enum.reduce(1..4, state, fn _, state -> elem(Arena.tick(state), 1) end)
-    both = %{seq: 6, move: {0, 0}, aim: 0, fire: true, throw: true, reload: false, view_tick: 5}
+    state = Enum.reduce(1..3, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    both = %{seq: 6, move: {0, 0}, aim: 0, fire: true, throw: true, reload: false, view_tick: 4}
 
     {:continue, waiting} = state |> Arena.input(:a, both) |> Arena.tick()
-    assert %{shots: [], grenades: [], players: %{a: %{ammo: 7, grenades: 1}}} = waiting
+    assert %{shots: [], grenades: [], players: %{a: %{ammo: 11, grenades: 1}}} = waiting
 
     {:continue, ready} = Arena.tick(waiting)
 
     assert %{
              shots: [%{hit: :b}],
              grenades: [%{seq: 6}],
-             players: %{a: %{ammo: 6, grenades: 0, seq: 6}}
+             players: %{a: %{ammo: 10, grenades: 0, seq: 6}}
            } = ready
 
     assert {:continue, %{shots: [], grenades: [%{seq: 6}]}} = Arena.tick(ready)
@@ -500,6 +514,12 @@ defmodule Flamingo.GameModes.ArenaTest do
     ticks = Stream.iterate(state, fn state -> elem(Arena.tick(state), 1) end) |> Enum.take(120)
 
     assert Enum.all?(Enum.take(ticks, 10), &(&1.shots == []))
+
+    for id <- [:a, :b] do
+      fired = Enum.filter(ticks, fn tick -> Enum.any?(tick.shots, &(&1.shooter == id)) end)
+      for [a, b] <- Enum.chunk_every(fired, 2, 1, :discard), do: assert(b.tick - a.tick >= 6)
+    end
+
     shots = Enum.flat_map(ticks, & &1.shots)
     assert Enum.any?(shots, &is_nil(&1.hit))
     assert Enum.any?(shots, &(&1.lethal and &1.hit in [:a, :b]))

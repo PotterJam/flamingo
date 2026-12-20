@@ -91,10 +91,15 @@ export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event
 };
 
 export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Gun["weapon"], seq: number) => {
-  const { spread, range } = world[weapon];
+  const { spread, range, variation } = world[weapon];
+  const seed = Math.imul(seq, 0x9e3779b9);
+  const sample = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b) >>> 0;
+  const centre = aim + (sample / 0x80000000 - 1) * variation;
+
   return spread.map((offset) => {
     const jitter = Math.abs(offset) > Math.PI / 36 ? Math.sin(seq + offset * 100) * 0.035 : 0;
-    return ray(from, aim + offset + jitter, targets, world, range);
+    const path = ray(from, centre + offset + jitter, targets, world, range);
+    return { ...path, flash: offset === 0 ? weapon : null };
   });
 };
 
