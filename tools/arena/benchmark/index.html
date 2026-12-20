@@ -11,11 +11,10 @@
   output { position: fixed; top: 4%; left: 50%; transform: translateX(-50%); padding: 12px 18px; max-width: 90%; width: max-content; background: var(--arena-ink); font: 600 15px/1.6 system-ui; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
 </style>
 <body class="arena-ui">
-<canvas id="original" width="1920" height="1080"></canvas>
-<canvas id="gpu" width="1920" height="1080" hidden></canvas>
-<canvas id="hud" width="1920" height="1080" hidden></canvas>
+<div id="world"></div>
+<canvas id="hud" width="1920" height="1080"></canvas>
 <canvas id="arena-crosshair"></canvas>
 <output>Loading Santa’s Grotto…</output>
-<script src="/benchmark.js"></script>
+<script type="module" src="/benchmark.js"></script>
 </body>
 </html>
