@@ -21,7 +21,9 @@ function terminal(m: Model, w: number, h: number, damage: number) {
   m.box(0, y, 24, 25, 12, 8, steel, 1);
   m.box(0, y, 30, w - 27, h - 10, 8, 0x434455, 2);
   m.box(0, y, 34, w - 31, h - 14, 1, 0x16353c, 0.4);
-  m.box(0, y, 34.6, w - 34, h - 17, 0.6, broken ? ink : 0x82fbb6, 0.25, 0, broken ? 0 : 1);
+  m.part("screen", () => {
+    m.box(0, y, 34.6, w - 34, h - 17, 0.6, broken ? ink : 0x82fbb6, 0.25, 0, broken ? 0 : 1);
+  }, broken ? undefined : { at: [0, 0, 52], color: [.19, 1, .68], radius: 91, power: .91 });
   if (damage > 0) {
     m.tri([-10, y - 5, 35], [-3, y, 35], [-12, y + 3, 35], 0x274549);
     m.tri([-5, y, 35.1], [9, y + 4, 35.1], [-4, y - 2, 35.1], 0x569981);
@@ -71,10 +73,12 @@ function roundTable(m: Model, name: string, w: number, h: number, damaged: boole
     m.oval(0, 0, 26, 3, 3, 8, brass);
     if (damaged) return;
     cup(m, -8, 17, 20);
-    m.oval(0, 0, 29, 23, 23, 2, 0xa45128, 0.7);
-    m.oval(0, 0, 31, 20, 20, 4, 0xffb743, 1.8, 0, 1);
-    m.oval(0, 0, 33, 15, 15, 3, 0xffef9c, 1.4, 0, 1);
-    m.oval(0, 0, 34.5, 4, 4, 1, brass, 0.4);
+    m.part("shade", () => {
+      m.oval(0, 0, 29, 23, 23, 2, 0xa45128, 0.7);
+      m.oval(0, 0, 31, 20, 20, 4, 0xffb743, 1.8, 0, 1);
+      m.oval(0, 0, 33, 15, 15, 3, 0xffef9c, 1.4, 0, 1);
+      m.oval(0, 0, 34.5, 4, 4, 1, brass, 0.4);
+    }, { at: [0, 0, 52], color: [1, .55, .21], radius: 132, power: 1.28 });
   }
 }
 
@@ -219,7 +223,9 @@ export function office(m: Model, name: string, w: number, h: number, damage: num
     }
     case "aquarium":
       m.box(0, 0, 16, w, h, 32, 0x244667, 1);
-      m.box(0, 0, 32, w - 4, h - 4, 1, 0x2289a0, 0, 0, 0.5);
+      m.part("water", () => {
+        m.box(0, 0, 32, w - 4, h - 4, 1, 0x2289a0, 0, 0, 0.5);
+      }, { at: [0, 0, 52], color: [.19, 1, .68], radius: 110, power: .67 });
       for (const [x, y] of [[-30, -3], [-22, 4], [-18, -5]]) {
         m.oval(x, y, 33, 13, 10, 2, 0x276373);
         m.oval(x, y, 34, 8, 6, 2, 0xdf6b71, 0.8);

@@ -1,4 +1,8 @@
 import { clip } from "../webgl";
+import { city } from "./city";
+import { surface } from "./mesh";
+
+export const maxLights = 24;
 
 export const vertex = `
 layout(location=0) in vec3 position;
@@ -32,7 +36,7 @@ in vec3 p,n,paint;
 flat in float material;
 uniform sampler2D spill, heights;
 uniform vec2 slope;
-uniform vec4 lamps[24];
+uniform vec4 lamps[${maxLights}], colors[${maxLights}];
 uniform int count;
 out vec4 result;
 
@@ -42,34 +46,12 @@ float hash(vec2 p){
   return fract((q.x+q.y)*q.z);
 }
 
-vec3 city(vec2 point){
-  vec2 q=mat2(.988,.154,-.154,.988)*point*1.45;
-  vec2 block=vec2(107.,148.);
-  vec2 id=floor(q/block), street=mod(q,block);
-  float h=hash(id);
-  vec2 edge=min(street,block-street);
-  float d=min(edge.x,edge.y);
-  vec3 haze=vec3(.05,.105,.24)+vec3(.04,.06,.12)*h;
-  if(d<7.+h*6.){
-    float lane=edge.x<edge.y?q.y:q.x;
-    float car=step(.6,hash(vec2(floor(lane/4.),floor(d/2.))))*step(2.,d)*step(d,4.);
-    return haze+vec3(.08,.24,.38)*exp(-.047*d*d)+car*vec3(.42,.52,.49);
-  }
-  vec2 pane=vec2(4.+2.*h,5.);
-  vec2 f=abs(fract(q/pane)-.5);
-  float lit=step(.66,hash(floor(q/pane)));
-  vec3 gold=mix(vec3(.38,.76,1.),vec3(1.,.76,.34),step(.26,h));
-  float lights=lit*smoothstep(.01,.23,.39-max(f.x,f.y));
-  vec2 beacon=street-vec2(16.,18.);
-  float roof=step(35.,street.y)*step(street.y,66.+h*50.);
-  float rim=step(abs(d-14.),1.);
-  return haze*(.64+.35*roof+rim)+gold*lights*(1.-roof*.83)+vec3(1.,.04,.12)*exp(-dot(beacon,beacon)*.04);
-}
+${city}
 
 vec3 surface(){
   vec2 q=p.xy;
   float grain=hash(floor(q*1.7))-.5;
-  if(material==-1.){
+  if(material==${surface.timber}.){
     q/=vec2(17.,148.);
     q.y+=hash(vec2(floor(q.x),0.));
     float wood=hash(floor(q));
@@ -77,7 +59,7 @@ vec3 surface(){
     float streak=hash(floor(q*vec2(22.,6.)));
     return paint*(.54+.25*seam+.25*wood+.08*streak+.11*grain);
   }
-  if(material==-2.){
+  if(material==${surface.tile}.){
     vec2 tile=q/38.;
     return paint*(.75+.09*hash(floor(tile))+.17*step(.022,min(fract(tile.x),fract(tile.y)))+.06*grain);
   }
@@ -85,7 +67,7 @@ vec3 surface(){
 }
 
 void main(){
-  if(material==-4.){result=vec4(city(p.xy),1.);return;}
+  if(material==${surface.city}.){result=vec4(city(p.xy),1.);return;}
   vec2 size=vec2(textureSize(spill,0));
   vec2 uv=p.xy/size;
   vec3 room=texture(spill,uv).rgb*3.;
@@ -109,11 +91,11 @@ void main(){
   col*=1.-contact*.38;
   for(int i=0;i<count;i++){
     vec4 lamp=lamps[i];
-    vec3 to=vec3(lamp.xy,52.)-p;
-    float power=max(0.,1.-length(to.xy)/abs(lamp.z));
+    vec3 to=lamp.xyz-p;
+    float power=max(0.,1.-length(to.xy)/lamp.w);
     if(power<=0.)continue;
     if(i<flashes)power*=visibility(lamp.xy-camera.xy)*visibility(p.xy-camera.xy);
-    vec3 light=lamp.z<0.?vec3(.19,1.,.68):vec3(1.,.55,.21);
+    vec4 light=colors[i];
     float diffuse=max(.12,dot(n,normalize(to)));
     float reach=1.;
     for(int j=1;j<=6;j++){
@@ -122,7 +104,7 @@ void main(){
       float blocker=smoothstep(30.,43.,length(to.xy)*(1.-t));
       reach=min(reach,1.-.84*blocker*smoothstep(0.,6.,z-p.z-to.z*t));
     }
-    col+=light*lamp.w*power*power*(base*.52+.28)*(.45+.55*diffuse)*reach;
+    col+=light.rgb*light.a*power*power*(base*.52+.28)*(.45+.55*diffuse)*reach;
   }
   col-=.65*max(vec3(0.),col-.73);
   result=vec4(mix(col,paint,max(0.,material)),1.);

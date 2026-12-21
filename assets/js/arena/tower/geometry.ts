@@ -1,6 +1,6 @@
 import type { World } from "../protocol";
 import type { Scene } from "../scene";
-import { model } from "./mesh";
+import { model, stride, type Lamp, type Model } from "./mesh";
 import { decor, partition, slab } from "./structure";
 import { office } from "./office";
 import { lounge } from "./lounge";
@@ -10,7 +10,7 @@ const walls = new Set(["wood", "glass", "concrete"]);
 const fittings = new Set(["bay-window", "sconce", "display", "display-off"]);
 
 export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene["cover"]) => {
-  const shapes = new Map<string, { vao: WebGLVertexArrayObject; count: number }>();
+  const shapes = new Map<string, { vao: WebGLVertexArrayObject; count: number; parts: Model["parts"] }>();
   const mesh = (name: string, w: number, h: number, damage: number) => {
     const key = `${name}:${w}:${h}:${damage}`;
     const cached = shapes.get(key);
@@ -31,16 +31,16 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.data), gl.STATIC_DRAW);
     for (const i of [0, 1, 2]) {
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, i === 2 ? 2 : 3, gl.FLOAT, false, 32, i * 12);
+      gl.vertexAttribPointer(i, i === 2 ? 2 : 3, gl.FLOAT, false, stride * Float32Array.BYTES_PER_ELEMENT, i * 12);
     }
     gl.bindVertexArray(null);
-    const shape = { vao, count: m.data.length / 8 };
+    const shape = { vao, count: m.data.length / stride, parts: m.parts };
     shapes.set(key, shape);
     return shape;
   };
 
-  const place = (name: string, x: number, y: number, c: number, s: number, w: number, h: number, damage = 0) => ({
-    name, x, y, c, s, radius: (w + h) / 2, damage, shape: mesh(name, w, h, damage),
+  const place = (name: string, x: number, y: number, c: number, s: number, w: number, h: number, damage = 0, id?: number) => ({
+    id, x, y, c, s, radius: (w + h) / 2, shape: mesh(name, w, h, damage),
   });
   const ground = [place("slab", 0, 0, 1, 0, world.width, world.height)];
   const fixtures: typeof ground = [];
@@ -53,19 +53,27 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
 
   const tiles = new Map(cover.props.tiles.map(tile => [tile.piece, tile]));
   const furniture: typeof ground = [], partitions: typeof ground = [], casters: typeof ground = [];
+  const lamps: Lamp[] = [];
   const update = () => {
-    furniture.length = partitions.length = casters.length = 0;
+    furniture.length = partitions.length = casters.length = lamps.length = 0;
     for (const [id, piece] of cover.pieces.entries()) {
       if (cover.broken.has(id)) continue;
       const { x, y, c, s, w, h, sprite, material, hits } = piece;
       const tile = tiles.get(piece);
-      const item = place(sprite ?? material, x, y, c, s, w, h, (tile?.stage ?? 0) / (hits ?? 1));
+      const item = place(sprite ?? material, x, y, c, s, w, h, (tile?.stage ?? 0) / (hits ?? 1), id);
       const layer = tile?.pass === "furniture" ? furniture : partitions;
       layer.push(item);
       if (!piece.inward && material !== "glass") casters.push(item);
     }
     partitions.push(...fixtures);
+    for (const { shape, x, y, c, s } of [...ground, ...furniture, ...partitions]) {
+      for (const { lamp } of shape.parts) {
+        if (!lamp) continue;
+        const [u, v, z] = lamp.at;
+        lamps.push({ ...lamp, at: [x + c * u - s * v, y + s * u + c * v, z] });
+      }
+    }
   };
 
-  return { ground, furniture, partitions, casters, update };
+  return { ground, furniture, partitions, casters, lamps, update };
 };

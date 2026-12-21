@@ -5,7 +5,10 @@ import type { Scene } from "../scene";
 import type { Tracer } from "../tracer";
 import type { Device, Camera } from "../webgl";
 import { geometry } from "./geometry";
-import { vertex, fragment, shadow } from "./light";
+import { vertex, fragment, shadow, maxLights } from "./light";
+import type { Lamp } from "./mesh";
+
+const fire: Lamp["color"] = [1, .55, .21];
 
 export const createTower = ({ gl, target, bind }: Device, world: World, cover: Scene["cover"]) => {
   const models = geometry(gl, world, cover);
@@ -28,8 +31,8 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
   gl.uniform1i(shade.uniform("sight"), 3);
   gl.uniform2fv(shade.uniform("slope"), slope);
   const flashes = shade.uniform("flashes"), clipped = shade.uniform("clipped");
-  const lamps = shade.uniform("lamps"), count = shade.uniform("count");
-  const points = new Float32Array(24 * 4);
+  const lamps = shade.uniform("lamps"), colors = shade.uniform("colors"), count = shade.uniform("count");
+  const points = new Float32Array(maxLights * 4), radiance = new Float32Array(maxLights * 4);
 
   let camera: Camera;
   const visible = (x: number, y: number, r: number) => x >= camera.x - r && x <= camera.x + camera.width + r &&
@@ -79,29 +82,30 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
     }
 
     let used = 0;
-    const add = (x: number, y: number, radius: number, power: number) => {
-      if (power <= 0 || used === points.length || !visible(x, y, Math.abs(radius))) return;
-      points.set([x, y, radius, power], used);
+    const add = (x: number, y: number, z: number, radius: number, power: number, color: Lamp["color"]) => {
+      if (power <= 0 || used === points.length || !visible(x, y, radius)) return;
+      points.set([x, y, z, radius], used);
+      radiance.set(color, used);
+      radiance[used + 3] = power;
       used += 4;
     };
     if (!effects.reduced) {
       for (const shot of tracers) {
-        if (shot.flash) add(shot.x1, shot.y1, 115, 1.6 - shot.age * 15 / world.tick_rate);
+        if (shot.flash) add(shot.x1, shot.y1, 52, 115, 1.6 - shot.age * 15 / world.tick_rate, fire);
       }
-      for (const blast of effects.blasts) add(blast.x, blast.y, 210, 2 - (time * 1000 - blast.born) / 150);
+      for (const blast of effects.blasts) add(blast.x, blast.y, 52, 210, 2 - (time * 1000 - blast.born) / 150, fire);
     }
     gl.useProgram(shade.program);
     gl.uniform1i(flashes, used / 4);
     gl.uniform1i(clipped, Number(fog));
 
-    for (const { name, x, y, damage } of models.furniture) {
-      if ((name === "bistro" || name === "coffee-table") && !damage) add(x, y, 132, 1.28);
-      if ((name === "workstation" || name === "desk" || name === "studio") && damage <= .5) add(x, y, -91, .91);
-      if (name === "aquarium") add(x, y, -110, .67);
-    }
+    for (const { at, radius, power, color } of models.lamps) add(...at, radius, power, color);
     gl.uniform4f(shade.camera, camera.x, camera.y, camera.width, camera.height);
     gl.uniform1i(count, used / 4);
-    if (used) gl.uniform4fv(lamps, points, 0, used);
+    if (used) {
+      gl.uniform4fv(lamps, points, 0, used);
+      gl.uniform4fv(colors, radiance, 0, used);
+    }
   };
 
   const layer = (name: "ground" | "partitions" | "furniture") => {

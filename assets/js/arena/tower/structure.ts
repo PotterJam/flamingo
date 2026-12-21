@@ -1,5 +1,5 @@
 import type { World } from "../protocol";
-import type { Model } from "./mesh";
+import { surface, type Model } from "./mesh";
 
 const floors: Record<string, number> = {
   carpet: 0x605985, cedar: 0x955452, stone: 0x63678b, lagoon: 0x40738a, oat: 0x907992, tile: 0x92a5bc,
@@ -10,12 +10,12 @@ export const slab = (m: Model, world: World) => {
   for (let index = world.floors.length - 1; index >= 0; index--) {
     const { texture, points } = world.floors[index];
     const z = index * .01;
-    const finish = texture === "cedar" ? -1 : texture === "stone" || texture === "tile" ? -2 : -3;
+    const finish = texture === "cedar" ? surface.timber : texture === "stone" || texture === "tile" ? surface.tile : surface.carpet;
     for (let i = 2; i < points.length; i++) {
       m.tri([...points[0], z], [...points[i - 1], z], [...points[i], z], floors[texture], finish);
     }
   }
-  m.box(width / 2, height / 2, -80, width, height, 2, 0, 0, 0, -4);
+  m.box(width / 2, height / 2, -80, width, height, 2, 0, 0, 0, surface.city);
 };
 
 export const partition = (m: Model, name: string, w: number, h: number, damage: number) => {
@@ -43,7 +43,7 @@ export const decor = (m: Model, name: string, w: number, h: number) => {
       m.box(0, y, 47, w, 6, 4, 0x141632, 1);
       m.box(0, y + 1, 49, w, 1.4, 1, y > 0 ? 0xff90cd : 0x80cdff, 0, 0, .9);
     }
-    m.box(0, 0, 47, w, 15, 1, 0, 0, 0, -4);
+    m.box(0, 0, 47, w, 15, 1, 0, 0, 0, surface.city);
     m.box(-w / 2 + 2, 0, 48, 5, h, 5, 0x536084, 1);
   } else if (name === "sconce") {
     m.box(0, 0, 45, w, h, 4, 0xcb8952, 1);

@@ -1,7 +1,24 @@
 type Point = [number, number, number];
 
+export const surface = { timber: -1, tile: -2, carpet: -3, city: -4 } as const;
+export const stride = 8;
+
+export type Lamp = {
+  at: Point;
+  color: Point;
+  radius: number;
+  power: number;
+};
+
 export const model = () => {
   const data: number[] = [];
+  const parts: { name: string; first: number; count: number; lamp?: Lamp }[] = [];
+
+  const part = (name: string, build: () => void, lamp?: Lamp) => {
+    const first = data.length / stride;
+    build();
+    parts.push({ name, first, count: data.length / stride - first, lamp });
+  };
 
   const tri = (a: Point, b: Point, c: Point, color: number, emission = 0) => {
     const u = b[0] - a[0], v = b[1] - a[1], w = b[2] - a[2];
@@ -41,7 +58,7 @@ export const model = () => {
     for (let i = 2; i < count; i++) tri(face[0], face[i - 1], face[i], color, emission);
   };
 
-  return { box: solid(4), oval: solid(16), tri, data };
+  return { box: solid(4), oval: solid(16), tri, part, parts, data };
 };
 
 export type Model = ReturnType<typeof model>;
