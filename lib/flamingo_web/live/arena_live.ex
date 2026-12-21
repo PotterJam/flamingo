@@ -75,6 +75,7 @@ defmodule FlamingoWeb.ArenaLive do
           <strong></strong>
           <span></span>
           <canvas width="300" height="24" aria-hidden="true"></canvas>
+          <pre class="mx-auto w-fit text-left"></pre>
         </div>
         <canvas
           id="arena-crosshair"

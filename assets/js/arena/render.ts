@@ -37,6 +37,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   let heldSize: World["view"] | null = null;
   let drawing = false;
   let mode = "Canvas 2D";
+  let actors = 0;
 
   const draw = (
     time: number,
@@ -62,6 +63,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     if (drawing) ctx.reset();
     else if (hold && heldSize?.width === width && heldSize.height === height) return;
     drawing = true;
+    actors = 0;
     heldSize = hold ? { width, height } : null;
     let showPair = false;
     const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects, tracers);
@@ -82,6 +84,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       const x = player.x - camera.x,
         y = player.y - camera.y;
       if (x < -48 || y < -48 || x > camera.width + 48 || y > camera.height + 48) return;
+      actors++;
       const own = player.id === world.you;
       const angle = own && player.alive ? ownAim : player.aim;
       if (impact?.id === player.id) strike(player.x, player.y);
@@ -263,6 +266,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   return {
     draw,
     get mode() { return mode; },
+    get actors() { return actors; },
+    get revision() { return cover.revision; },
     ready: (animal: string) => cover.ready && !!models(animal),
     advance: strides.advance,
     cover: cover.update,

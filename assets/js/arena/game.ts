@@ -322,6 +322,7 @@ const ArenaGame = {
         ...remote.filter((shot) => shot.shooter !== you),
         ...fired.map((tracer) => ({ ...tracer, age: (now - tracer.at) / tickMs })),
       ];
+      const draw = meter ? performance.now() : 0;
       renderer?.draw(
         now / 1000,
         players,
@@ -338,7 +339,10 @@ const ArenaGame = {
         seen,
       );
 
-      if (meter && renderer && frame.phase !== "loading") meter.sample(now, renderer.mode);
+      if (meter && renderer && frame.phase !== "loading") {
+        const { actors, revision, mode } = renderer;
+        meter.sample({ start: now, draw, end: performance.now(), actors, revision }, mode);
+      }
 
       if (frame.phase === "loading" && !ready && renderer?.ready(own.animal)) {
         ready = true;
