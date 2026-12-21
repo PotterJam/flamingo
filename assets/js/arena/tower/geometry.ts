@@ -4,18 +4,14 @@ import { model, stride, type Lamp, type Model } from "./mesh";
 import { decor, partition, slab } from "./structure";
 import { office } from "./office";
 import { lounge } from "./lounge";
+import { destruction } from "./destruction";
 
 const seating = new Set(["chair", "sofa", "terrace-seat", "banquette", "beanbag", "pouf", "agave", "plant", "rubber-tree", "palm"]);
 const walls = new Set(["wood", "glass", "concrete"]);
 const fittings = new Set(["bay-window", "sconce", "display", "display-off"]);
 
 export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene["cover"]) => {
-  const shapes = new Map<string, { vao: WebGLVertexArrayObject; count: number; parts: Model["parts"] }>();
-  const mesh = (name: string, w: number, h: number, damage: number) => {
-    const key = `${name}:${w}:${h}:${damage}`;
-    const cached = shapes.get(key);
-    if (cached) return cached;
-
+  const build = (name: string, w: number, h: number, damage: number) => {
     const m = model();
     if (name === "slab") slab(m, world);
     else if (walls.has(name)) partition(m, name, w, h, damage);
@@ -24,16 +20,31 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
       office(m, name, w, h, damage);
       if (!m.data.length) decor(m, name, w, h);
     }
+    return m;
+  };
 
+  const allocate = () => {
     const vao = gl.createVertexArray()!;
+    const buffer = gl.createBuffer()!;
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.data), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     for (const i of [0, 1, 2]) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, i === 2 ? 2 : 3, gl.FLOAT, false, stride * Float32Array.BYTES_PER_ELEMENT, i * 12);
     }
     gl.bindVertexArray(null);
+    return { vao, buffer };
+  };
+
+  const shapes = new Map<string, { vao: WebGLVertexArrayObject; count: number; parts: Model["parts"] }>();
+  const mesh = (name: string, w: number, h: number, damage: number) => {
+    const key = `${name}:${w}:${h}:${damage}`;
+    const cached = shapes.get(key);
+    if (cached) return cached;
+
+    const m = build(name, w, h, damage);
+    const { vao } = allocate();
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.data), gl.STATIC_DRAW);
     const shape = { vao, count: m.data.length / stride, parts: m.parts };
     shapes.set(key, shape);
     return shape;
@@ -75,5 +86,5 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
     }
   };
 
-  return { ground, furniture, partitions, casters, lamps, update };
+  return { ground, furniture, partitions, casters, lamps, update, ...destruction(gl, cover, build, allocate) };
 };

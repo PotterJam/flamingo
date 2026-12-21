@@ -8,14 +8,16 @@ The `tower=3d` experiment shares Arena's WebGL 2 context, fixed orthographic cam
 
 The GPU takes unindexed triangles with eight floats per vertex: XYZ, unit normal XYZ, packed `0xRRGGBB` albedo and finish. The last two values stay constant across each triangle. Finish 0 to 1 mixes lit paint with self-lit paint. Named `surface` values select procedural finishes. Self-lit pixels alone cast no light. Keep shadow casters between Z 0 and 64 for the height map. The renderer owns buffers, draw order, shadow maps and shader bindings.
 
+From the repository root, run `blender -b tools/arena/tower/lounge.blend -P tools/arena/tower/export.py` to export edits to the terrace seats, chairs, bistro tables and palms. Keep object names stable. `blender -b -P tools/arena/tower/build.py` rebuilds the source scene from the recipes and overwrites the blend file.
+
 ## Parts and damage
 
 `model.part(name, build, lamp?)` records a contiguous triangle range in vertex units. Give detachable parts unique, stable names within a model. Keep ranges disjoint. Unnamed geometry stays with the parent. Instances share the same geometry for a given name, footprint and damage fraction. Never mutate the cached mesh to animate a single instance.
 
-An instance's `id` is its original index in `cover.pieces`. Decals have no ID. Identify a component by piece ID and part name, never by its current position in a draw list. On a cover revision, the displayed damage fraction selects the shape. Broken pieces leave all draw, shadow and lamp lists. A future fragment simulation must handle predicted breaks being reversed and clear on round reset. The existing debris sprites still handle final breaks.
+An instance's `id` is its original index in `cover.pieces`. Decals have no ID. Identify a component by piece ID and part name, never by its current position in a draw list. On a cover revision, the displayed damage fraction selects the shape. Broken pieces leave all draw, shadow and lamp lists. Bistro tables, terrace seats and glass shed model fragments. Missing parts detach first. The final hit splits the remaining body, including marble tops and seat plinths. Prediction corrections and round resets remove obsolete bursts. Other materials use Arena's debris sprites.
 
 ## Light and exterior
 
-`Lamp` specifies a local XYZ origin, RGB multipliers in 0–1, positive radius in world units and power. A missing part has no lamp. A surviving part can lose its lamp, as the CRT does. The current lights retain the prototype's effective height of 52. Transient gunfire and blasts get priority within the visible light budget. Ceiling and window spill still come from Arena's room lighting.
+`Lamp` specifies a local XYZ origin, RGB multipliers in 0–1, positive radius in world units and power. A missing part has no lamp. A surviving part can lose its lamp, as the CRT does. On each cover revision the renderer projects the casters into directional and vertical height maps, then traces local lights into a half-resolution illumination map. Gunfire and blasts run separately each frame. Ceiling and window spill still come from Arena's room lighting.
 
 `city.ts` supplies `vec3 city(vec2 point)` in world coordinates. The exterior and glazing share this sample, so the skyline stays aligned when the camera moves. The city supplies colour only. Interior illumination belongs to the lighting pass and follows the window openings and occluders.

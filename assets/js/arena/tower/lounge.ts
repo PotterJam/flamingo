@@ -65,7 +65,7 @@ export function lounge(m: Model, name: string, w: number, h: number, damage: num
 
   if (name === "terrace-seat") {
     const split = damage > 0.5;
-    parts(m, terrace, { "back-1": split ? -8 : 0 });
+    parts(m, terrace, { pillow: damage ? null : 0, "wing-l": split ? null : 0, "back-1": split ? -8 : 0 });
     if (damage > 0) tear(m, -11, 8, 19.3);
     if (split) tear(m, -10, -8, 21);
     return;

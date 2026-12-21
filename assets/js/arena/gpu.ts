@@ -1,5 +1,6 @@
 import { filmProgram, linkProgram } from "./film";
 import { createTower } from "./tower/render";
+import { physical } from "./tower/fracture";
 import { createCels } from "./gpuCels";
 import { clip, createDevice, createVisibility, type Camera, type Sight } from "./webgl";
 import { layer } from "./office";
@@ -256,6 +257,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   sparkle.fillRect(0, 0, 1, 1);
   let fragments: WebGLTexture | undefined;
   const debris: Exclude<Parameters<typeof cover.drawDebris>[0], CanvasRenderingContext2D> = {
+    physical: tower ? physical : undefined,
     fragment(image, sprite, x, y, size, angle, tilt, bright, glint) {
       if (!visible(x, y, size)) return;
       if (!fragments) {
@@ -438,6 +440,10 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     }
     masked = !!seen && !fading && cel !== "strike";
     for (const { x, y } of effects.blasts) if (visible(x, y, 64)) stamp(upload(scorch.canvas), x, y, 128, 128);
+    if (tower) {
+      tower.layer("wreckage");
+      gl.useProgram(sprite);
+    }
     cover.drawDebris(debris);
     for (const { x, y, size, angle } of effects.splats) {
       if (!visible(x, y, 2 * size)) continue;

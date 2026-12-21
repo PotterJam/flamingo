@@ -1,0 +1,65 @@
+import type { Scene } from "../scene";
+import { fracture, physical } from "./fracture";
+import { stride, type Model } from "./mesh";
+import { tumble } from "./tumble";
+
+export const destruction = (
+  gl: WebGL2RenderingContext,
+  cover: Scene["cover"],
+  build: (name: string, w: number, h: number, damage: number) => Model,
+  allocate: () => { vao: WebGLVertexArrayObject; buffer: WebGLBuffer },
+) => {
+  const tiles = cover.props.tiles.filter(tile => physical(tile.piece) && tile.piece.hits);
+  type Tile = typeof tiles[number];
+
+  const scatter = (tile: Tile, from: number, stage: number, born: number, direction?: number) => {
+    const { id, piece } = tile;
+    const { x, y, c, s, w, h, sprite, material, hits } = piece;
+    const at = (index: number) => build(sprite ?? material, w, h, index / (hits ?? 1));
+    const chunks = fracture(piece, at(from), direction === undefined ? at(stage) : undefined);
+    const flight = tumble(chunks, piece, id * 4 + stage, direction);
+    const { vao, buffer } = allocate();
+    const shape = { vao, count: flight.data.length / stride, parts: [] };
+    return { id, tile, x, y, c, s, radius: (w + h) / 2 + 120, shape, buffer, stage, direction, born, flight };
+  };
+
+  type Burst = Omit<ReturnType<typeof scatter>, "flight"> & { flight?: ReturnType<typeof tumble> };
+  const wreckage: Burst[] = [];
+  let previous: Map<number, number> | undefined;
+  let revision = -1;
+
+  const reconcile = (time: number) => {
+    for (let i = wreckage.length - 1; i >= 0; i--) {
+      const { id, tile, stage, direction, shape, buffer } = wreckage[i];
+      const keep = direction === undefined ? cover.broken.has(id) || tile.stage >= stage : cover.broken.get(id) === direction;
+      if (keep) continue;
+
+      wreckage.splice(i, 1);
+      gl.deleteVertexArray(shape.vao);
+      gl.deleteBuffer(buffer);
+    }
+
+    for (const tile of tiles) {
+      const { id, piece } = tile;
+      const direction = cover.broken.get(id);
+      const stage = direction === undefined ? tile.stage : piece.hits ?? 1;
+      if (!stage) continue;
+      const from = wreckage.findLast(burst => burst.id === id)?.stage ?? 0;
+      if (stage > from) wreckage.push(scatter(tile, from, stage, previous ? time : -Infinity, direction));
+    }
+    previous = cover.broken;
+    revision = cover.revision;
+  };
+
+  const advance = (time: number, reduced: boolean) => {
+    if (previous !== cover.broken || revision !== cover.revision) reconcile(time);
+    for (const burst of wreckage) {
+      if (!burst.flight) continue;
+      const moving = burst.flight.pose(reduced ? Infinity : time - burst.born);
+      gl.bindBuffer(gl.ARRAY_BUFFER, burst.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, burst.flight.data, moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+      if (!moving) delete burst.flight;
+    }
+  };
+  return { advance, wreckage };
+};

@@ -37,6 +37,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
   gl.uniform1i(shade.uniform("sight"), 3);
   gl.uniform2fv(shade.uniform("slope"), slope);
   const cityTime = shade.uniform("cityTime"), clipped = shade.uniform("clipped");
+  const debris = shade.uniform("debris");
   const lamps = shade.uniform("lamps"), colors = shade.uniform("colors"), count = shade.uniform("count");
   const points = new Float32Array(maxLights * 4), radiance = new Float32Array(maxLights * 4);
 
@@ -104,6 +105,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
 
   const begin = (next: Camera, time: number, effects: Effects, tracers: Tracer[], fog: boolean) => {
     shadows();
+    models.advance(time, effects.reduced);
     camera = next;
     if (width !== gl.canvas.width || height !== gl.canvas.height) {
       width = gl.canvas.width;
@@ -138,12 +140,22 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
     }
   };
 
-  const layer = (name: "ground" | "partitions" | "furniture") => {
+  const layer = (name: "ground" | "partitions" | "furniture" | "wreckage") => {
+    if (!models[name].length) return;
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
     gl.useProgram(shade.program);
+    gl.uniform1i(debris, Number(name === "wreckage"));
+    if (name === "wreckage") {
+      gl.depthFunc(gl.LESS);
+      gl.depthRange(.99, .99);
+      gl.uniform2f(shade.projection, slope[0] * .32, slope[1] * .32);
+      draw(models.wreckage, shade);
+      gl.uniform2f(shade.projection, 0, 0);
+      gl.depthRange(0, 1);
+    }
+    gl.depthFunc(gl.LEQUAL);
     draw(models[name], shade);
     gl.disable(gl.DEPTH_TEST);
   };

@@ -35,6 +35,8 @@ void main(){result=vec4(p.z/64.);}`;
 export const fragment = `precision highp float;
 ${clip}
 uniform vec4 camera;
+uniform bool debris;
+uniform vec2 projection;
 uniform float cityTime;
 in vec3 p,n,paint;
 in vec2 reflection;
@@ -72,6 +74,10 @@ vec3 surface(){
 }
 
 void main(){
+  if(debris){
+    if(visibility(p.xy+projection*p.z-camera.xy)<.5){result=vec4(0.);return;}
+    if(projection.y!=0.){result=vec4(.026,.02,.075,.48);return;}
+  }
   vec2 size=vec2(textureSize(spill,0));
   if(material==${surface.city}.){
     vec3 view=city(p.xy);
@@ -132,4 +138,5 @@ void main(){
   col=mix(col,paint,max(0.,material));
   col+=(1.-col)*bounce*pool.a*.42;
   result=vec4(col,1.);
+  if(debris && material>.1 && material<1.)result*=.38;
 }`;
