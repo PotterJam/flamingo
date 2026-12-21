@@ -3,6 +3,7 @@ import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
 import { createFog } from "./fog";
+import { frameMeter } from "./frameMeter";
 import { connect } from "./net";
 import { createDestruction } from "./destruction";
 import { predict } from "./prediction";
@@ -26,6 +27,8 @@ interface ArenaGameHook {
 const ArenaGame = {
   mounted(this: ArenaGameHook) {
     const canvas = this.el;
+    const panel = document.getElementById("arena-performance");
+    const meter = panel && frameMeter(panel, canvas);
     const countdown = document.querySelector<HTMLOutputElement>("#arena-countdown")!;
     const respawn = document.querySelector<HTMLButtonElement>("#arena-respawn");
     const fogged = canvas.dataset.fog === "true";
@@ -99,6 +102,7 @@ const ArenaGame = {
 
     const net = connect(canvas.dataset.room!, canvas.dataset.token!, {
       onJoin: (joined) => {
+        meter?.reset();
         world = joined;
         destruction = createDestruction(joined);
         frame = null;
@@ -334,6 +338,8 @@ const ArenaGame = {
         seen,
       );
 
+      if (meter && renderer && frame.phase !== "loading") meter.sample(now, renderer.mode);
+
       if (frame.phase === "loading" && !ready && renderer?.ready(own.animal)) {
         ready = true;
         net.ready();
@@ -344,6 +350,7 @@ const ArenaGame = {
 
     this.stop = () => {
       cancelAnimationFrame(raf);
+      meter?.stop();
       window.removeEventListener("arena:winner", onWinner);
       window.removeEventListener("resize", resize);
       preload?.art.stop();

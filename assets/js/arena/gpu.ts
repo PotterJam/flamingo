@@ -474,6 +474,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   return {
     begin, finish, paint, tracer, specks, cels, blasts, impactFrame, silhouette,
+    mode: tower ? "WebGL2 3D" : "WebGL2 2D",
     get masked() { return masked; },
     strike: (x: number, y: number, impact: Impact) => stamp(strokes.get(impact.cel)!, x, y, 600, 336, impact.angle),
     ring: (x: number, y: number) => stamp(upload(marker.canvas), x, y, 48, 48),

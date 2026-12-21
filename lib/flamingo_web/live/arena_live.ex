@@ -4,11 +4,14 @@ defmodule FlamingoWeb.ArenaLive do
   alias Flamingo.Rooms
   alias FlamingoWeb.RoomRoute
 
+  @dev_routes Application.compile_env(:flamingo, :dev_routes, false)
+
   def mount(%{"room_id" => room_id}, session, socket) do
     {:ok,
      socket
      |> stream(:scores, [])
      |> assign(
+       dev_routes: @dev_routes,
        room_id: room_id,
        playtest: session["arena_playtest"] == room_id,
        resume_token: nil,
@@ -62,6 +65,17 @@ defmodule FlamingoWeb.ArenaLive do
           <.scores scores={@streams.scores} viewer={@viewer_id} roster={true} />
         </div>
         <output id="arena-countdown" phx-update="ignore" aria-label="Seconds to start"></output>
+        <div
+          :if={@dev_routes}
+          id="arena-performance"
+          phx-update="ignore"
+          class="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 select-none"
+          hidden
+        >
+          <strong></strong>
+          <span></span>
+          <canvas width="300" height="24" aria-hidden="true"></canvas>
+        </div>
         <canvas
           id="arena-crosshair"
           phx-update="ignore"

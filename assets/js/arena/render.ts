@@ -36,6 +36,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
   let heldSize: World["view"] | null = null;
   let drawing = false;
+  let mode = "Canvas 2D";
 
   const draw = (
     time: number,
@@ -64,6 +65,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     heldSize = hold ? { width, height } : null;
     let showPair = false;
     const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects, tracers);
+    mode = gpu?.mode ?? "Canvas 2D";
     if (gpu && film) {
       film.stop();
       film = undefined;
@@ -260,6 +262,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
 
   return {
     draw,
+    get mode() { return mode; },
     ready: (animal: string) => cover.ready && !!models(animal),
     advance: strides.advance,
     cover: cover.update,
