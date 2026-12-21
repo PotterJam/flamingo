@@ -1,4 +1,6 @@
 import type { Model } from "./mesh";
+import bistro from "./models/bistro";
+import { parts } from "./parts";
 
 const ink = 0x2c2940;
 const steel = 0x78859a;
@@ -37,11 +39,15 @@ function terminal(m: Model, w: number, h: number, damage: number) {
 }
 
 function roundTable(m: Model, name: string, w: number, h: number, damaged: boolean) {
-  m.oval(0, 0, 1, 30, 30, 2, ink, 0.8);
-  m.oval(0, 0, 9, 9, 9, 16, walnut);
-  m.oval(0, 0, 17, w, h, 4, walnut, 1);
-  const pale = name === "lunch-table" || name === "bistro";
-  m.oval(0, 0, 19, w - 2, h - 2, 2, pale ? 0xedd3b9 : 0xd38852, 0.8);
+  if (name === "bistro") {
+    parts(m, bistro);
+  } else {
+    m.oval(0, 0, 1, 30, 30, 2, ink, 0.8);
+    m.oval(0, 0, 9, 9, 9, 16, walnut);
+    m.oval(0, 0, 17, w, h, 4, walnut, 1);
+    m.oval(0, 0, 19, w - 2, h - 2, 2, name === "lunch-table" ? 0xedd3b9 : 0xd38852, 0.8);
+  }
+
   if (name === "chess-table") {
     m.box(0, 0, 21, 36, 36, 2, 0x563435, 0.8);
     m.box(0, 0, 22, 32, 32, 0.4, 0x456063);
@@ -65,14 +71,17 @@ function roundTable(m: Model, name: string, w: number, h: number, damaged: boole
     for (const x of [15, 19]) m.box(x, 6, 20.6, 1.4, 18, 1.2, ink);
     if (!damaged) m.oval(13, -11, 25, 10, 10, 10, 0xff952d, 1);
   } else {
-    m.box(-14, -6, 21, 14, 20, 2, ink, 0.5, 0.38);
-    m.box(-14, -6, 22, 13, 19, 1, name === "bistro" ? 0x526688 : enamel, 0, 0.38);
-    m.box(-16, 0, 22.6, 10, 2, 0.3, ivory, 0, 0.38);
-    cup(m, 18, 3, 20);
+    if (name === "coffee-table") {
+      m.box(-14, -6, 21, 14, 20, 2, ink, 0.5, 0.38);
+      m.box(-14, -6, 22, 13, 19, 1, enamel, 0, 0.38);
+      m.box(-16, 0, 22.6, 10, 2, 0.3, ivory, 0, 0.38);
+      cup(m, 18, 3, 20);
+    }
+
     m.oval(0, 0, 21, 12, 12, 2, 0x653831, 0.8);
     m.oval(0, 0, 26, 3, 3, 8, brass);
     if (damaged) return;
-    cup(m, -8, 17, 20);
+    m.part("cup", () => cup(m, -8, 17, 20));
     m.part("shade", () => {
       m.oval(0, 0, 29, 23, 23, 2, 0xa45128, 0.7);
       m.oval(0, 0, 31, 20, 20, 4, 0xffb743, 1.8, 0, 1);

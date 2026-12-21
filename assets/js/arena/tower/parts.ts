@@ -1,0 +1,17 @@
+import type { Model } from "./mesh";
+
+export function parts(m: Model, shapes: Record<string, number[][]>, offsets: Record<string, number> = {}) {
+  for (const [name, [vertices, faces]] of Object.entries(shapes)) {
+    const dz = offsets[name] ?? 0;
+    const points: [number, number, number][] = [];
+    for (let i = 0; i < vertices.length; i += 3) {
+      points.push([vertices[i] / 100, vertices[i + 1] / 100, vertices[i + 2] / 100 + dz]);
+    }
+
+    m.part(name, () => {
+      for (let i = 0; i < faces.length; i += 4) {
+        m.tri(points[faces[i]], points[faces[i + 1]], points[faces[i + 2]], faces[i + 3]);
+      }
+    });
+  }
+}

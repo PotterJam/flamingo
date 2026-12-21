@@ -1,18 +1,21 @@
 import type { Model } from "./mesh";
+import chair from "./models/chair";
+import palm from "./models/palm";
+import terrace from "./models/terrace";
+import { parts } from "./parts";
 
 type Point = [number, number, number];
 
 function foliage(m: Model, name: string, w: number) {
-  const palm = name === "palm";
   const agave = name === "agave";
   const rubber = name === "rubber-tree";
-  const pot = w * (palm ? 0.62 : 0.8);
-  const rim = rubber || palm ? 0xffe5bf : 0xef9457;
+  const pot = w * 0.8;
+  const rim = rubber ? 0xffe5bf : 0xef9457;
   m.oval(0, 0, 6, pot, pot, 12, rim, 1);
   m.oval(0, 0, 12, pot - 4, pot - 4, 1, 0x613c40);
   m.oval(0, 0, 15, 4, 4, 6, 0xa87a45);
 
-  const count = palm ? 7 : agave ? 13 : 10;
+  const count = agave ? 13 : 10;
   for (let i = 0; i < count; i++) {
     const upper = i >= 7;
     const angle = i * (upper ? 2.4 : 0.9) + 0.14 * Math.sin(i * 4) - 0.32;
@@ -24,22 +27,6 @@ function foliage(m: Model, name: string, w: number) {
       r * sin + side * cos,
       z,
     ];
-    if (palm) {
-      const arch = (r: number) => 18 + 14 * Math.sin(r * 3) + (i % 3);
-      for (let j = 0; j < 5; j++) {
-        const r = j * 0.16;
-        const a = p(r, r * r * 0.16, arch(r));
-        const b = p(r + 0.16, (r + 0.16) ** 2 * 0.16, arch(r + 0.16));
-        const span = 0.13 + 0.13 * Math.sin(r * 5);
-        for (const side of [-1, 1]) {
-          const tip = p(r + 0.32, r * r * 0.16 + side * span, arch(r + 0.32) - 4);
-          const leaf = side < 0 ? 0xa4ca51 : 0x50a464;
-          m.tri(a, b, tip, j === 0 ? 0x347958 : leaf);
-          m.tri(a, p(r + 0.24, side * span, arch(r + 0.24) - 4), tip, 0x398457);
-        }
-      }
-      continue;
-    }
 
     const peak = (upper ? 31 : 23) + (i % 3);
     const root = p(0, 0, 18);
@@ -73,14 +60,14 @@ function tear(m: Model, x: number, y: number, z: number) {
 }
 
 export function lounge(m: Model, name: string, w: number, h: number, damage: number) {
-  if (name === "chair") {
-    m.oval(0, 0, 6, 13, 13, 12, 0x37364c, 1);
-    m.box(0, -2, 13, w - 6, h - 8, 7, 0x7685a4, 2.6);
-    m.box(0, 10, 20, 18, 7, 17, 0x505c7a, 2);
-    m.box(0, 11.5, 28.5, 13, 1, 0.6, 0xbdd4df);
-    for (const x of [-10, 10]) {
-      m.box(x, 0, 17, 3.5, 10, 9, 0x424b66, 1);
-    }
+  if (name === "chair") return parts(m, chair);
+  if (name === "palm") return parts(m, palm);
+
+  if (name === "terrace-seat") {
+    const split = damage > 0.5;
+    parts(m, terrace, { "back-1": split ? -8 : 0 });
+    if (damage > 0) tear(m, -11, 8, 19.3);
+    if (split) tear(m, -10, -8, 21);
     return;
   }
 
@@ -118,26 +105,24 @@ export function lounge(m: Model, name: string, w: number, h: number, damage: num
     if (round) return;
     if (damage > 0) tear(m, -15, 6, 19);
     if (damage > 0.5) tear(m, -6, -16, 30.5);
-  } else if (name === "banquette" || name === "terrace-seat") {
-    const terrace = name === "terrace-seat";
-    const curve = terrace ? -1 : 1;
+  } else if (name === "banquette") {
     for (let i = -2; i <= 2; i++) {
       const x = i * 16;
-      const y = curve * (1.05 * i * i - 3);
-      const angle = curve * i * 0.13;
+      const y = 1.05 * i * i - 3;
+      const angle = i * 0.13;
       const split = damage > 0.5 && i === -1;
-      m.box(x, y, 6, 18, 31, 12, terrace ? 0x816872 : 0x914039, 1, angle);
-      m.box(x - angle * 5, y + 5, 15, 17 - curve, 21, 8, terrace ? 0xffdfc3 : 0xf97b41, 2, angle);
-      m.box(x + angle * 10, y - 10, split ? 11 : 19, 17 + curve, 11, 20, terrace ? 0xffefd6 : 0xff9257, 2.5, angle);
+      m.box(x, y, 6, 18, 31, 12, 0x914039, 1, angle);
+      m.box(x - angle * 5, y + 5, 15, 16, 21, 8, 0xf97b41, 2, angle);
+      m.box(x + angle * 10, y - 10, split ? 11 : 19, 18, 11, 20, 0xff9257, 2.5, angle);
       if (damage > 0 && i === -1) tear(m, x, y + 5, 19);
       if (split) tear(m, x, y - 10, 21);
     }
-    if (!terrace) return;
+    return;
   } else {
     return foliage(m, name, w);
   }
 
-  const x = name === "sofa" ? 18 : 25;
+  const x = 18;
   m.box(x, 2, 22, 20, 16, 7, 0xffbb56, 3, 0.3);
   m.tri([x - 7, -5, 25.6], [x, 2, 25.7], [x - 2, 2, 25.7], 0xd47742);
   m.tri([x + 7, 9, 25.6], [x, 2, 25.7], [x + 3, 3, 25.7], 0xffdf8b);
