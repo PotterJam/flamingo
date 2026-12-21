@@ -103,10 +103,7 @@ void main(){
   vec3 col=base*vec3(.31,.36,.59)*cel*(1.+.55*prop);
   col+=room*(base+.1)*vec3(.68,.52,.44)*cel;
   float sky=max(room.b-room.r,0.);
-  float phase=dot(p.xy,vec2(.041,.031))+.4;
-  float stripe=sin(phase);
-  vec3 neon=mix(vec3(.03,.68,1.),vec3(.98,.19,.51),smoothstep(.72,1.,sin(phase*.32)));
-  col+=neon*sky*(.12+1.15*smoothstep(.76,1.,abs(stripe)))*(.86+.14*hash(floor(p.xy)));
+  col+=vec3(.04,.36,.65)*sky*cel;
   col+=vec3(.16,.21,.28)*step(.84,facing);
   col*=mix(vec3(1.),vec3(.37,.39,.55),shade);
   col*=1.-contact*.38;
