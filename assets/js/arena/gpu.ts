@@ -32,7 +32,6 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   const device = createDevice(gl);
   const { bind, target, upload } = device;
   const visibility = createVisibility(device);
-  const cels = createCels(device, world, room.lighting);
   const film = filmProgram(gl);
   gl.useProgram(film);
   gl.uniform1i(gl.getUniformLocation(film, "lights"), 1);
@@ -180,7 +179,8 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   const { width, height } = world;
   const tower = world.level === "twilight_tower" && new URLSearchParams(location.search).get("tower") === "3d"
-    ? createTower(device, world, cover) : null;
+    ? createTower(device, world, cover, room) : null;
+  const cels = createCels(device, world, tower?.lighting ?? room.lighting, !!tower);
   const { sheets, scale, tiles } = cover.props;
   cover.takeDamage();
   let painted = cover.revision;

@@ -5,13 +5,18 @@ import type { Scene } from "../scene";
 import type { Tracer } from "../tracer";
 import type { Device, Camera } from "../webgl";
 import { geometry } from "./geometry";
-import { vertex, fragment, shadow, maxLights } from "./light";
+import { vertex, fragment, shadow, maxLights, batchSize } from "./light";
 import type { Lamp } from "./mesh";
+import { characterLight, createPools } from "./pools";
 
 const fire: Lamp["color"] = [1, .55, .21];
 
-export const createTower = ({ gl, target, bind }: Device, world: World, cover: Scene["cover"]) => {
+export const createTower = (device: Device, world: World, cover: Scene["cover"], room: Scene["room"]) => {
+  const { gl, target, bind } = device;
   const models = geometry(gl, world, cover);
+  const walls = { pieces: [] as World["pieces"] };
+  const lighting = characterLight(room.lighting, models.lamps, walls);
+  const pools = createPools(device, world);
   const heights = target(world.width, world.height, gl.RG8);
   const depth = gl.createRenderbuffer();
   let width = 0, height = 0, revision = -1;
@@ -21,16 +26,17 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
     const program = linkProgram(gl, vertex, source);
     const uniform = (name: string) => gl.getUniformLocation(program, name);
     return {
-      program, placement: uniform("placement"), camera: uniform("camera"), projection: uniform("projection"), uniform,
+      program, placements: uniform("placements"), camera: uniform("camera"), projection: uniform("projection"), uniform,
     };
   };
   const cast = pass(shadow), shade = pass(fragment);
   gl.useProgram(shade.program);
   gl.uniform1i(shade.uniform("spill"), 6);
   gl.uniform1i(shade.uniform("heights"), 7);
+  gl.uniform1i(shade.uniform("pools"), 8);
   gl.uniform1i(shade.uniform("sight"), 3);
   gl.uniform2fv(shade.uniform("slope"), slope);
-  const flashes = shade.uniform("flashes"), clipped = shade.uniform("clipped");
+  const cityTime = shade.uniform("cityTime"), clipped = shade.uniform("clipped");
   const lamps = shade.uniform("lamps"), colors = shade.uniform("colors"), count = shade.uniform("count");
   const points = new Float32Array(maxLights * 4), radiance = new Float32Array(maxLights * 4);
 
@@ -38,13 +44,26 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
   const visible = (x: number, y: number, r: number) => x >= camera.x - r && x <= camera.x + camera.width + r &&
     y >= camera.y - r && y <= camera.y + camera.height + r;
 
+  const placements = new Float32Array(batchSize * 4);
   const draw = (items: typeof models.ground, mode: typeof shade) => {
+    let current, used = 0;
+    const flush = (shape: typeof items[number]["shape"]) => {
+      gl.bindVertexArray(shape.vao);
+      gl.uniform4fv(mode.placements, placements, 0, used);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, shape.count, used / 4);
+      used = 0;
+    };
+
     for (const { x, y, radius, c, s, shape } of items) {
       if (mode === shade && !visible(x, y, radius)) continue;
-      gl.bindVertexArray(shape.vao);
-      gl.uniform4f(mode.placement, x, y, c, s);
-      gl.drawArrays(gl.TRIANGLES, 0, shape.count);
+      if (current && (shape !== current || used === placements.length)) flush(current);
+      current = shape;
+      placements[used++] = x;
+      placements[used++] = y;
+      placements[used++] = c;
+      placements[used++] = s;
     }
+    if (current) flush(current);
     gl.bindVertexArray(null);
   };
 
@@ -52,6 +71,17 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
     if (revision === cover.revision) return;
     revision = cover.revision;
     models.update();
+    for (const items of [models.casters, models.furniture, models.partitions]) {
+      const batches = new Map<WebGLVertexArrayObject, typeof items>();
+      for (const item of items) {
+        const batch = batches.get(item.shape.vao);
+        if (batch) batch.push(item);
+        else batches.set(item.shape.vao, [item]);
+      }
+      items.length = 0;
+      for (const batch of batches.values()) items.push(...batch);
+    }
+    walls.pieces = cover.pieces.filter((p, id) => !p.sprite && !cover.broken.has(id));
     heights.use();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -69,6 +99,7 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
     bind(7, heights.image);
+    pools(models.lamps);
   };
 
   const begin = (next: Camera, time: number, effects: Effects, tracers: Tracer[], fog: boolean) => {
@@ -96,10 +127,9 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
       for (const blast of effects.blasts) add(blast.x, blast.y, 52, 210, 2 - (time * 1000 - blast.born) / 150, fire);
     }
     gl.useProgram(shade.program);
-    gl.uniform1i(flashes, used / 4);
+    gl.uniform1f(cityTime, effects.reduced ? 0 : time);
     gl.uniform1i(clipped, Number(fog));
 
-    for (const { at, radius, power, color } of models.lamps) add(...at, radius, power, color);
     gl.uniform4f(shade.camera, camera.x, camera.y, camera.width, camera.height);
     gl.uniform1i(count, used / 4);
     if (used) {
@@ -117,5 +147,5 @@ export const createTower = ({ gl, target, bind }: Device, world: World, cover: S
     draw(models[name], shade);
     gl.disable(gl.DEPTH_TEST);
   };
-  return { begin, layer };
+  return { begin, layer, lighting };
 };

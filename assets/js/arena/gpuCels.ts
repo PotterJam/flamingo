@@ -97,7 +97,7 @@ void main(){
   result=(col+(1.-col.a)*a*vec4(.067,.047,.153,1.))*visibility(point);
 }`;
 
-export const createCels = ({ gl, texture, bind }: Device, world: World, lighting: Lighting) => {
+export const createCels = ({ gl, texture, bind }: Device, world: World, lighting: Lighting, tower: boolean) => {
   const program = linkProgram(gl, vertex, fragment);
   gl.useProgram(program);
   const uniform = (name: string) => gl.getUniformLocation(program, name);
@@ -177,7 +177,7 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
       const { x, y } = localLight(ctx, l);
       gl.uniform4f(light, x, y, l.elevation, l.level);
       gl.uniform1i(frame, index);
-      const reach = (p.stun ? 1 : 2.7) / l.elevation;
+      const reach = (p.stun ? 1 : tower ? 12 : 2.7) / l.elevation;
       gl.uniform2f(shadow, l.x * reach, l.y * reach);
     }, held, () => {
       pose(limbs, grip);

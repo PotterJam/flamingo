@@ -3,16 +3,18 @@ import { city } from "./city";
 import { surface } from "./mesh";
 
 export const maxLights = 24;
+export const batchSize = 64;
 
 export const vertex = `
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 finish;
-uniform vec4 placement, camera;
+uniform vec4 placements[${batchSize}], camera;
 uniform vec2 projection;
 out vec3 p, n, paint;
 flat out float material;
 void main(){
+  vec4 placement=placements[gl_InstanceID];
   vec2 r=placement.zw;
   mat2 turn=mat2(r.x,r.y,-r.y,r.x);
   p=vec3(placement.xy+turn*position.xy,position.z);
@@ -31,10 +33,10 @@ void main(){result=vec4(p.z/64.);}`;
 export const fragment = `precision highp float;
 ${clip}
 uniform vec4 camera;
-uniform int flashes;
+uniform float cityTime;
 in vec3 p,n,paint;
 flat in float material;
-uniform sampler2D spill, heights;
+uniform sampler2D spill, heights, pools;
 uniform vec2 slope;
 uniform vec4 lamps[${maxLights}], colors[${maxLights}];
 uniform int count;
@@ -87,14 +89,21 @@ void main(){
   float sky=max(room.b-room.r,0.);
   col+=vec3(.04,.36,.65)*sky*cel;
   col+=vec3(.16,.21,.28)*step(.84,facing);
-  col*=mix(vec3(1.),vec3(.37,.39,.55),shade);
+  col*=mix(vec3(1.),vec3(.37,.39,.55),shade*(.45+.55*min(1.,sky*2.)));
   col*=1.-contact*.38;
+  vec4 pool=texture(pools,uv);
+  vec3 bounce=pool.rgb*2.;
+  col+=bounce*(base*.52+.28)*(.64+.36*n.z);
+  if(material==${surface.timber}.){
+    float gloss=smoothstep(.26,.38,base.r);
+    col+=gloss*(bounce*.14+vec3(.13,.32,.62)*sky*(1.-shade));
+  }
   for(int i=0;i<count;i++){
     vec4 lamp=lamps[i];
     vec3 to=lamp.xyz-p;
     float power=max(0.,1.-length(to.xy)/lamp.w);
     if(power<=0.)continue;
-    if(i<flashes)power*=visibility(lamp.xy-camera.xy)*visibility(p.xy-camera.xy);
+    power*=visibility(lamp.xy-camera.xy)*visibility(p.xy-camera.xy);
     vec4 light=colors[i];
     float diffuse=max(.12,dot(n,normalize(to)));
     float reach=1.;
@@ -107,5 +116,7 @@ void main(){
     col+=light.rgb*light.a*power*power*(base*.52+.28)*(.45+.55*diffuse)*reach;
   }
   col-=.65*max(vec3(0.),col-.73);
-  result=vec4(mix(col,paint,max(0.,material)),1.);
+  col=mix(col,paint,max(0.,material));
+  col+=(1.-col)*bounce*pool.a*.42;
+  result=vec4(col,1.);
 }`;
