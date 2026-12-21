@@ -135,7 +135,7 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   };
 
   return {
-    props, casts: casts.canvas, contact: contact.canvas,
+    pieces, props, casts: casts.canvas, contact: contact.canvas,
     takeDamage() {
       const area = dirty;
       dirty = undefined;

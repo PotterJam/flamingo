@@ -63,7 +63,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     drawing = true;
     heldSize = hold ? { width, height } : null;
     let showPair = false;
-    const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects);
+    const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects, tracers);
     if (gpu && film) {
       film.stop();
       film = undefined;

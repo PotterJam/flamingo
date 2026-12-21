@@ -25,8 +25,11 @@ defmodule FlamingoWeb.ArenaController do
 
     :ok = Rooms.prepare_handoff(room_id)
 
+    path = Arena.path(room_id, token)
+    path = if params["tower"] == "3d", do: path <> "&tower=3d", else: path
+
     conn
     |> put_session(:arena_playtest, room_id)
-    |> redirect(to: Arena.path(room_id, token))
+    |> redirect(to: path)
   end
 end

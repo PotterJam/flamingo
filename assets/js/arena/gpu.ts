@@ -1,4 +1,5 @@
 import { filmProgram, linkProgram } from "./film";
+import { createTower } from "./tower/render";
 import { createCels } from "./gpuCels";
 import { clip, createDevice, createVisibility, type Camera, type Sight } from "./webgl";
 import { layer } from "./office";
@@ -178,17 +179,23 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const { width, height } = world;
+  const tower = world.level === "twilight_tower" && new URLSearchParams(location.search).get("tower") === "3d"
+    ? createTower(device, world, cover) : null;
   const { sheets, scale, tiles } = cover.props;
   cover.takeDamage();
   let painted = cover.revision;
-  const atlas = sheets.map(sheet => upload(sheet, painted));
-  const casts = upload(cover.casts, painted);
-  const contact = upload(cover.contact, painted);
-  const ground = upload(room.floor, room.lighting.revision);
+  const atlas = tower ? [] : sheets.map(sheet => upload(sheet, painted));
+  const casts = !tower && upload(cover.casts, painted);
+  const contact = !tower && upload(cover.contact, painted);
+  const ground = !tower && upload(room.floor, room.lighting.revision);
   bind(6, upload(room.lighting.spill, room.lighting.revision));
   const refresh = () => {
     const area = cover.takeDamage();
     if (!area) return;
+    if (tower) {
+      if (area.light) upload(room.lighting.spill, room.lighting.revision, [area.light]);
+      return;
+    }
     const damage = sheets.map(() => [] as DOMRect[]);
     for (const { wide, high, left, top, revision, page } of tiles) {
       if (revision > painted) damage[page].push(new DOMRect(left, top, wide, high));
@@ -205,6 +212,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     }
   };
   const props = (pass: "furniture" | "partitions") => {
+    if (tower) return tower.layer(pass);
     gl.useProgram(sprite);
     gl.uniform1i(prop, 1);
     let current = 0;
@@ -222,10 +230,13 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     flush(atlas[current]);
     gl.uniform1i(prop, 0);
   };
-  const walls = layer(width, height);
-  room.walls(walls);
-  const wall = upload(walls.canvas);
-  walls.canvas.width = 0;
+  let wall: WebGLTexture | undefined;
+  if (!tower) {
+    const walls = layer(width, height);
+    room.walls(walls);
+    wall = upload(walls.canvas);
+    walls.canvas.width = 0;
+  }
   const glow = upload(room.glow!);
   bind(1, glow);
   const marker = layer(192, 192);
@@ -370,7 +381,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   let fade: WebGLTexture;
   let fading = false;
-  const begin = (size: World["view"], next: Camera, seen: Sight | null, lights: ReturnType<typeof createGroundLights>, time: number, effects: Effects) => {
+  const begin = (size: World["view"], next: Camera, seen: Sight | null, lights: ReturnType<typeof createGroundLights>, time: number, effects: Effects, tracers: Tracer[]) => {
     device.checkTextures();
     camera = next;
     const capacity = Math.max(tiles.length, effects.splats.length) * 10;
@@ -395,6 +406,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       backdrop.dispose();
       backdrop = target(size.width, size.height);
     }
+    tower?.begin(camera, time, effects, tracers, !!seen);
     if (cel === "strike") backdrop.use();
     else stage.use();
     gl.enable(gl.BLEND);
@@ -408,16 +420,18 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       masked = !!seen;
       return;
     }
-    stamp(ground, width / 2, height / 2, width, height);
+    if (tower) tower.layer("ground");
+    if (ground) stamp(ground, width / 2, height / 2, width, height);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     for (const { x, y, halo, brightness } of lights?.bulbs ?? []) {
       if (visible(x, y, halo.width / 2)) stamp(upload(halo), x, y, halo.width, halo.height, 0, effects.reduced ? 0.68 : brightness(time));
     }
     over();
-    stamp(casts, width / 2, height / 2, width, height, 0, 0.55);
+    if (casts) stamp(casts, width / 2, height / 2, width, height, 0, 0.55);
     gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
-    stamp(contact, width / 2 + 1, height / 2 + 3, width, height, 0, 0.55);
+    if (contact) stamp(contact, width / 2 + 1, height / 2 + 3, width, height, 0, 0.55);
     over();
+    gl.useProgram(sprite);
     if (fading) {
       bind(0, backdrop.image);
       gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, size.width, size.height);
@@ -436,7 +450,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   const finish = (seen: Sight | null, time: number, effects: Effects) => {
     const impact = effects.impact?.cel === "silhouette" || effects.impact?.cel === "strike";
     silhouette(impact);
-    stamp(wall, width / 2, height / 2, width, height);
+    if (wall) stamp(wall, width / 2, height / 2, width, height);
     props("partitions");
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
