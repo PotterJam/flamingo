@@ -1,24 +1,39 @@
+import { buildings } from "./cityBuildings";
+import { streets } from "./cityStreets";
+
 export const city = `
+const vec2 block=vec2(80.,94.);
+
+${buildings}
+${streets}
+
 vec3 city(vec2 point){
-  vec2 q=mat2(.988,.154,-.154,.988)*point*1.45;
-  vec2 block=vec2(107.,148.);
-  vec2 id=floor(q/block), street=mod(q,block);
-  float h=hash(id);
-  vec2 edge=min(street,block-street);
-  float d=min(edge.x,edge.y);
-  vec3 haze=vec3(.05,.105,.24)+vec3(.04,.06,.12)*h;
-  if(d<7.+h*6.){
-    float lane=edge.x<edge.y?q.y:q.x;
-    float car=step(.6,hash(vec2(floor(lane/4.),floor(d/2.))))*step(2.,d)*step(d,4.);
-    return haze+vec3(.08,.24,.38)*exp(-.047*d*d)+car*vec3(.42,.52,.49);
+  vec2 offset=mat2(.978,-.208,.208,.978)*(point-vec2(1320.,780.));
+  vec2 start=offset+vec2(36.,12.);
+  vec2 ray=-offset*.095;
+  vec2 direction=step(vec2(0.),ray);
+  vec2 inv=(direction*2.-1.)/max(abs(ray),vec2(.001));
+  vec2 id=floor(start/block);
+  vec2 next=((id+direction)*block-start)*inv;
+
+  for(int i=0;i<3;i++){
+    float seed=hash(id);
+    vec2 size=vec2(hash(id+23.),hash(id-7.));
+    vec2 radius=block*.5-vec2(7.,6.)-size*vec2(14.,21.);
+    vec2 local=start-(id+.5)*block-(seed-.5)*size*16.;
+    vec2 centre=-local*inv, span=radius*abs(inv);
+    vec2 near=centre-span, far=centre+span;
+    float roof=.04+.91*seed;
+    float depth=max(roof,max(near.x,near.y));
+    if(depth<min(1.,min(far.x,far.y))){
+      vec2 hit=local+ray*depth;
+      vec3 ink=depth==roof?rooftop(hit,radius,seed):facade(hit,near.x>near.y,depth-roof,seed);
+      return mix(ink,vec3(.105,.225,.46),.58*depth*depth);
+    }
+    if(min(next.x,next.y)>=1.)break;
+    vec2 axis=next.x<next.y?vec2(1.,0.):vec2(0.,1.);
+    id+=axis*sign(ray);
+    next+=axis*abs(inv)*block;
   }
-  vec2 pane=vec2(4.+2.*h,5.);
-  vec2 f=abs(fract(q/pane)-.5);
-  float lit=step(.66,hash(floor(q/pane)));
-  vec3 gold=mix(vec3(.38,.76,1.),vec3(1.,.76,.34),step(.26,h));
-  float lights=lit*smoothstep(.01,.23,.39-max(f.x,f.y));
-  vec2 beacon=street-vec2(16.,18.);
-  float roof=step(35.,street.y)*step(street.y,66.+h*50.);
-  float rim=step(abs(d-14.),1.);
-  return haze*(.64+.35*roof+rim)+gold*lights*(1.-roof*.83)+vec3(1.,.04,.12)*exp(-dot(beacon,beacon)*.04);
+  return streets(start+ray);
 }`;

@@ -12,12 +12,14 @@ layout(location=2) in vec2 finish;
 uniform vec4 placements[${batchSize}], camera;
 uniform vec2 projection;
 out vec3 p, n, paint;
+out vec2 reflection;
 flat out float material;
 void main(){
   vec4 placement=placements[gl_InstanceID];
   vec2 r=placement.zw;
   mat2 turn=mat2(r.x,r.y,-r.y,r.x);
   p=vec3(placement.xy+turn*position.xy,position.z);
+  reflection=placement.xy+turn*vec2(position.x,75.-8.*position.y);
   n=vec3(turn*normal.xy,normal.z);
   int rgb=int(finish.x);
   paint=vec3(rgb>>16,(rgb>>8)&255,rgb&255)/255.;
@@ -35,6 +37,7 @@ ${clip}
 uniform vec4 camera;
 uniform float cityTime;
 in vec3 p,n,paint;
+in vec2 reflection;
 flat in float material;
 uniform sampler2D spill, heights, pools;
 uniform vec2 slope;
@@ -69,8 +72,18 @@ vec3 surface(){
 }
 
 void main(){
-  if(material==${surface.city}.){result=vec4(city(p.xy),1.);return;}
   vec2 size=vec2(textureSize(spill,0));
+  if(material==${surface.city}.){
+    vec3 view=city(p.xy);
+    if(p.z>0.){
+      vec2 mirror=reflection/size;
+      vec4 source=texture(pools,mirror);
+      vec3 interior=texture(spill,mirror).rgb*.35+source.rgb*(.38+source.a*.68);
+      view=view*vec3(.66,.79,.93)+interior+vec3(.02,.04,.09);
+    }
+    result=vec4(view,1.);
+    return;
+  }
   vec2 uv=p.xy/size;
   vec3 room=texture(spill,uv).rgb*3.;
   vec2 ray=(p.xy+slope*p.z)/size;
