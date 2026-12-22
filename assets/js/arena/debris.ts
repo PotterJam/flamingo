@@ -383,7 +383,6 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
   };
 
   const draw = (ctx: CanvasRenderingContext2D | {
-    physical?: (piece: Piece) => boolean;
     fragment: (image: ImageBitmap, sprite: number, x: number, y: number, size: number, angle: number, tilt: number, bright: boolean, glint: boolean) => void;
     settled: (canvas: HTMLCanvasElement, left: number, top: number, scale: number, remaining: number) => void;
   }) => {
@@ -391,7 +390,6 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
     if (!image) return;
     const now = performance.now();
     for (const burst of bursts) {
-      if ("fragment" in ctx && ctx.physical?.(burst.piece)) continue;
       if (!burst.parts.length) continue;
       const { piece: p, born, floor } = burst;
       const glass = p.material === "glass";
@@ -440,8 +438,7 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
         return t < 1;
       });
     }
-    for (const { piece, floor: { canvas }, left, top, parts } of bursts) {
-      if ("fragment" in ctx && ctx.physical?.(piece)) continue;
+    for (const { floor: { canvas }, left, top, parts } of bursts) {
       if ("settled" in ctx) ctx.settled(canvas, left, top, scale, parts.length);
       else ctx.drawImage(canvas, left, top, canvas.width / scale, canvas.height / scale);
     }

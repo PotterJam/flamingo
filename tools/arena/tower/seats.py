@@ -84,3 +84,9 @@ def chair():
         arm = Part('left' if side < 0 else 'right')
         arm.pad(side * 10, 0, 4, 10, 1, [(11, 0, 0x212033), (20, 0, 0x24273e), (21, .9, 0x51536b)])
         yield arm
+
+
+def foam(name, x, y, z, size):
+    lump = Part(name)
+    lump.disk(x, y, [(z, size * .8, 0xc98e5c), (z + size * .45, size, 0xf0c078), (z + size * .7, size * .66, 0xffe3a6)], 7)
+    return lump

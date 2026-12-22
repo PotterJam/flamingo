@@ -8,13 +8,13 @@ The `tower=3d` experiment shares Arena's WebGL 2 context, fixed orthographic cam
 
 The GPU takes unindexed triangles with eight floats per vertex: XYZ, unit normal XYZ, packed `0xRRGGBB` albedo and finish. The last two values stay constant across each triangle. Finish 0 to 1 mixes lit paint with self-lit paint. Named `surface` values select procedural finishes. Self-lit pixels alone cast no light. Keep shadow casters between Z 0 and 64 for the height map. The renderer owns buffers, draw order, shadow maps and shader bindings.
 
-From the repository root, run `blender -b tools/arena/tower/lounge.blend -P tools/arena/tower/export.py` to export edits to the terrace seats, chairs, bistro tables and palms. Use `office.blend` the same way for desks and sofas. Keep object names stable. `blender -b -P tools/arena/tower/build.py` rebuilds both source scenes from the recipes and overwrites the blend files.
+From the repository root, run `blender -b tools/arena/tower/lounge.blend -P tools/arena/tower/export.py` to export edits to the lounge seating. Do the same with `plants.blend`, `office.blend`, `kitchen.blend` and `washroom.blend`. Keep object names stable: `props.ts` lists by name which parts each hit knocks off. `blender -b -P tools/arena/tower/build.py` rebuilds every source scene from the recipes and overwrites the blend files.
 
 ## Parts and damage
 
 `model.part(name, build, lamp?)` records a contiguous triangle range in vertex units. Give detachable parts unique, stable names within a model. Keep ranges disjoint. Unnamed geometry stays with the parent. Instances share the same geometry for a given name, footprint and damage fraction. Never mutate the cached mesh to animate a single instance.
 
-An instance's `id` is its original index in `cover.pieces`. Decals have no ID. Identify a component by piece ID and part name, never by its current position in a draw list. On a cover revision, the displayed damage fraction selects the shape. Broken pieces leave all draw, shadow and lamp lists. Materials listed in `fracture.ts`, including glass, breakable walls, desks, seating, bookcases and copiers, shed model fragments. Missing parts detach first. The final hit splits the remaining body, including table tops, frames and seat plinths. Prediction corrections and round resets remove obsolete bursts. Other materials use Arena's debris sprites. Damage meshes and fractures are built while the map loads, so a break only starts motion.
+An instance's `id` is its original index in `cover.pieces`. Decals have no ID. Identify a component by piece ID and part name, never by its current position in a draw list. On a cover revision, the displayed damage fraction selects the shape. Broken pieces leave all draw, shadow and lamp lists. All breakable cover sheds model fragments. Missing parts detach first. The final hit releases the remaining parts whole and splits the ones named in `carcass` in `fracture.ts`, such as table tops, pots and frames. Prediction corrections and round resets remove obsolete bursts. Damage meshes and fractures are built while the map loads, so a break only starts motion.
 
 ## Light and exterior
 

@@ -1,13 +1,7 @@
 import type { Piece } from "../protocol";
 import { stride, type Model } from "./mesh";
 
-const shattering = new Set<Piece["material"]>([
-  "glass", "wood", "bistro", "terrace-seat", "desk", "workstation", "studio", "hotdesk", "conference-hub",
-  "sofa", "chair", "bookcase", "copier", "coffee-table",
-]);
-const carcass = new Set(["marble", "plinth", "worktop", "frame"]);
-
-export const physical = ({ material }: Piece) => shattering.has(material);
+const carcass = new Set(["marble", "plinth", "worktop", "frame", "crack", "pot", "basin", "hide", "tank"]);
 
 const split = (data: number[], distance: (x: number, y: number, z: number) => number, glint = false) => {
   const sides: [number[], number[]] = [[], []];

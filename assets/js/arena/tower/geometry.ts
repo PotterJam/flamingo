@@ -2,12 +2,14 @@ import type { World } from "../protocol";
 import type { Scene } from "../scene";
 import { model, stride, type Lamp, type Model } from "./mesh";
 import { decor, partition, slab } from "./structure";
-import { office } from "./office";
+import { display, tableLamp } from "./office";
 import { lounge } from "./lounge";
+import { prop } from "./props";
 import { destruction } from "./destruction";
 import { wall } from "./wall";
 
-const seating = new Set(["chair", "sofa", "terrace-seat", "banquette", "beanbag", "pouf", "agave", "plant", "rubber-tree", "palm"]);
+const lit = new Set(["bistro", "coffee-table"]);
+const seating = new Set(["sofa", "terrace-seat"]);
 const walls = new Set(["glass", "concrete"]);
 const fittings = new Set(["bay-window", "sconce", "display", "display-off"]);
 
@@ -17,11 +19,10 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
     if (name === "slab") slab(m, world);
     else if (name === "wood") wall(m, w, h, damage);
     else if (walls.has(name)) partition(m, name, w, h);
-    else if (seating.has(name)) lounge(m, name, w, h, damage);
-    else {
-      office(m, name, w, h, damage);
-      if (!m.data.length) decor(m, name, w, h);
-    }
+    else if (seating.has(name)) lounge(m, name, damage);
+    else if (name.startsWith("display")) display(m, name, w, h);
+    else if (!prop(m, name, damage)) decor(m, name, w, h);
+    if (lit.has(name)) tableLamp(m, damage > 0);
     return m;
   };
 

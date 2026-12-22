@@ -1,6 +1,6 @@
 import type { Piece } from "../protocol";
 import type { Scene } from "../scene";
-import { fracture, physical } from "./fracture";
+import { fracture } from "./fracture";
 import { stride, type Model } from "./mesh";
 import { tumble } from "./tumble";
 
@@ -10,7 +10,7 @@ export const destruction = (
   build: (name: string, w: number, h: number, damage: number) => Model,
   allocate: () => { vao: WebGLVertexArrayObject; buffer: WebGLBuffer },
 ) => {
-  const tiles = cover.props.tiles.filter(tile => physical(tile.piece) && tile.piece.hits);
+  const tiles = cover.props.tiles.filter(tile => tile.piece.hits);
   type Tile = typeof tiles[number];
 
   const fractures = new Map<string, number[][]>();

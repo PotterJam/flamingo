@@ -1,14 +1,16 @@
 from math import cos, sin
 
 from forms import Part
+from pots import pot
+
+planter = 0x814739, 0xcf9164, 0xffdfab, 0x503239
 
 
 def palm():
-    pot = Part('planter')
-    pot.disk(0, 0, [(0, 11, 0x814739), (11, 15, 0xcf9164), (13, 14, 0xffdfab),
-                    (13, 12, 0xffc990), (11, 11, 0x503239)], 20)
-    pot.disk(0, 0, [(11, 3, 0x7b5437), (22, 2, 0x9b8037)])
-    yield pot
+    yield from pot(15, planter)
+    trunk = Part('trunk')
+    trunk.disk(0, 0, [(11, 3, 0x7b5437), (22, 2, 0x9b8037)])
+    yield trunk
 
     for i, angle in enumerate((.18, 1.02, 2.02, 2.97, 3.76, 4.97, 5.6)):
         leaf = Part(f'frond-{i}')

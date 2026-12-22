@@ -1,55 +1,9 @@
 import type { Model } from "./mesh";
-import chair from "./models/chair";
-import palm from "./models/palm";
 import sofa from "./models/sofa";
 import terrace from "./models/terrace";
 import { parts } from "./parts";
 
 type Point = [number, number, number];
-
-function foliage(m: Model, name: string, w: number) {
-  const agave = name === "agave";
-  const rubber = name === "rubber-tree";
-  const pot = w * 0.8;
-  const rim = rubber ? 0xffe5bf : 0xef9457;
-  m.oval(0, 0, 6, pot, pot, 12, rim, 1);
-  m.oval(0, 0, 12, pot - 4, pot - 4, 1, 0x613c40);
-  m.oval(0, 0, 15, 4, 4, 6, 0xa87a45);
-
-  const count = agave ? 13 : 10;
-  for (let i = 0; i < count; i++) {
-    const upper = i >= 7;
-    const angle = i * (upper ? 2.4 : 0.9) + 0.14 * Math.sin(i * 4) - 0.32;
-    const length = w * (upper ? 0.32 : 0.49) * (1 - 0.09 * (i % 3));
-    const cos = Math.cos(angle) * length;
-    const sin = Math.sin(angle) * length;
-    const p = (r: number, side: number, z: number): Point => [
-      r * cos - side * sin,
-      r * sin + side * cos,
-      z,
-    ];
-
-    const peak = (upper ? 31 : 23) + (i % 3);
-    const root = p(0, 0, 18);
-    const ridge = p(0.53, 0, peak);
-    const tip = p(1, 0.06, peak - (agave ? 1 : 6));
-    for (const side of [-1, 1]) {
-      const edge = p(agave ? 0.36 : 0.45, side * (agave ? 0.17 : 0.31), peak - 3);
-      const shade = agave ? 0x499b94 : rubber ? 0x23795c : 0x5b9f43;
-      const light = agave ? 0xb9e596 : rubber ? 0x70bd58 : 0xc5d95b;
-      const color = side === (i % 2 ? 1 : -1) ? light : shade;
-      m.tri(root, edge, ridge, color);
-      if (agave) {
-        m.tri(edge, ridge, tip, color);
-      } else {
-        const shoulder = p(0.77, side * 0.22, peak - 3);
-        m.tri(edge, shoulder, ridge, color);
-        m.tri(shoulder, ridge, tip, name === "plant" && side > 0 ? 0xe8e779 : color);
-      }
-    }
-    m.tri(root, ridge, p(0.53, 0.05, peak), 0xe4dd84);
-  }
-}
 
 function tear(m: Model, x: number, y: number, z: number) {
   const a: Point = [x - 5, y + 3, z + 0.3];
@@ -60,64 +14,16 @@ function tear(m: Model, x: number, y: number, z: number) {
   m.oval(x, y, z + 1, 5, 3, 3, 0xffdf9a, 0.8, -0.6);
 }
 
-export function lounge(m: Model, name: string, w: number, h: number, damage: number) {
-  if (name === "chair") return parts(m, chair);
-  if (name === "palm") return parts(m, palm);
-
+export function lounge(m: Model, name: string, damage: number) {
+  const split = damage > 0.5;
   if (name === "terrace-seat") {
-    const split = damage > 0.5;
     parts(m, terrace, { pillow: damage ? null : 0, "wing-l": split ? null : 0, "back-1": split ? -8 : 0 });
     if (damage > 0) tear(m, -11, 8, 19.3);
     if (split) tear(m, -10, -8, 21);
     return;
   }
 
-  if (name === "sofa") {
-    const split = damage > 0.5;
-    parts(m, sofa, { pillow: damage ? null : 0, "arm-r": damage ? null : 0, "seat-l": split ? null : 0 });
-    if (damage > 0) tear(m, 26, 9, 19.8);
-    if (split) tear(m, -18, -13, 30.2);
-    return;
-  }
-
-  if (name === "pouf") {
-    m.oval(0, 0, 8, w, h, 16, 0x9e493b, 2);
-    m.oval(0, 0, 16, w - 2, h - 2, 9, 0xf58144, 4);
-    for (let i = 0; i < 9; i++) {
-      const r = i === 8 ? 0 : i % 2 ? 11 : 16;
-      const x = r * Math.cos(i * Math.PI / 4);
-      const y = r * Math.sin(i * Math.PI / 4);
-      for (const side of [-1, 1]) {
-        const a: Point = [x - 6, y + side * 6, 20.6];
-        const b: Point = [x + 6, y - side * 6, 20.6];
-        m.tri(a, b, [x, y + side * 2, 20.8], 0xaf4932);
-        m.tri(a, b, [x, y - side * 2, 20.8], 0xffac59);
-      }
-      m.box(x, y, 21, 2, 2, 1, 0xffd486, 0.4, 0.78);
-    }
-    return;
-  }
-
-  if (name === "beanbag") {
-    m.oval(0, 0, 9, w, h, 18, 0x38868b, 5);
-    m.oval(0, 5, 16, 36, 38, 6, 0x51a2a0, 2);
-    m.box(0, -h / 2 + 6, 20, w - 12, 12, 21, 0x61b2a7, 3);
-    for (const side of [-1, 1]) {
-      m.box(side * (w / 2 - 7), -3, 19, 12, h - 10, 19, 0x67bcb0, 3.5);
-    }
-  } else if (name === "banquette") {
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 16;
-      const y = 1.05 * i * i - 3;
-      const angle = i * 0.13;
-      const split = damage > 0.5 && i === -1;
-      m.box(x, y, 6, 18, 31, 12, 0x914039, 1, angle);
-      m.box(x - angle * 5, y + 5, 15, 16, 21, 8, 0xf97b41, 2, angle);
-      m.box(x + angle * 10, y - 10, split ? 11 : 19, 18, 11, 20, 0xff9257, 2.5, angle);
-      if (damage > 0 && i === -1) tear(m, x, y + 5, 19);
-      if (split) tear(m, x, y - 10, 21);
-    }
-  } else {
-    foliage(m, name, w);
-  }
+  parts(m, sofa, { pillow: damage ? null : 0, "arm-r": damage ? null : 0, "seat-l": split ? null : 0 });
+  if (damage > 0) tear(m, 26, 9, 19.8);
+  if (split) tear(m, -18, -13, 30.2);
 }
