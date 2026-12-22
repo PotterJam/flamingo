@@ -233,7 +233,7 @@ test("a local throw predicts the rebound before acknowledgement and yields to th
   const me = { ...cat, id: world.you, x: 30, y: 108 };
   const frame: Frame = {
     tick: 10, round: 1, phase: "playing", players: [me], winner: null, wins: {},
-    shots: [], broken: [], damage: {}, pickups: [], collected: [], grenades: [], blasts: [],
+    shots: [], broken: [], damage: {}, pickups: [], collected: [], pings: [], grenades: [], blasts: [],
   };
   view.push(frame);
   const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, reload: false, view_tick: 10 };
@@ -261,7 +261,7 @@ test("a pickup stays visible until the remote player reaches the collection tick
   const remote = interpolate(world);
   const frame: Frame = {
     tick: 10, round: 1, phase: "playing", countdown: null, players: [{ ...cat, grenades: 0 }], winner: null, wins: {},
-    shots: [], broken: [], damage: {}, pickups: [{ kind: "grenade", x: 234, y: 108 }], collected: [], grenades: [], blasts: [],
+    shots: [], broken: [], damage: {}, pickups: [{ kind: "grenade", x: 234, y: 108 }], collected: [], pings: [], grenades: [], blasts: [],
   };
   remote.push(frame);
   remote.push({ ...frame, tick: 11, phase: "impact", players: [{ ...cat, x: 208 }], pickups: [] });
@@ -285,7 +285,7 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
   const shot = { shooter: cat.id, hit: "victim", lethal: true, damage: 34, x1: 200, y1: 108, x2: 60, y2: 108 };
   const frame: Frame = {
     tick: 10, round: 1, phase: "playing", countdown: null, players: [cat], winner: null, wins: {},
-    shots: [shot], broken: [[0, 180]], damage: {}, pickups: [], collected: [], grenades: [], blasts: [],
+    shots: [shot], broken: [[0, 180]], damage: {}, pickups: [], collected: [], pings: [], grenades: [], blasts: [],
   };
   remote.push(frame);
   cover.receive(frame, 1);

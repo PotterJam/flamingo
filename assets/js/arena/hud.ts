@@ -1,6 +1,8 @@
 import { characterAccent } from "./characters";
+import type { Effects } from "./effects";
 import { layer } from "./office";
 import type { Player, World } from "./protocol";
+import { drawEdgePulse, drawMapPulse } from "./pulse";
 import type { Position } from "./rules";
 import type { Scene } from "./scene";
 
@@ -140,7 +142,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
   map.scale(scale * HUD_SCALE, scale * HUD_SCALE);
   let mapped: World["pieces"];
 
-  return (hud: Hud, aim: number, mouse: Position, view: World["view"], camera: Position & World["view"]) => {
+  return (hud: Hud, aim: number, mouse: Position, view: World["view"], camera: Position & World["view"], effects: Effects) => {
     const spectator = hud !== null && "roster" in hud;
     crosshair(mouse, spectator, view);
 
@@ -167,6 +169,13 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         ctx.fillText(name, x, top, 120);
       }
       ctx.restore();
+    }
+
+    if (hud && !spectator) {
+      const from = { x: hud.x - camera.x, y: hud.y - camera.y };
+      for (const { x, y, age } of effects.pulses) {
+        drawEdgePulse(ctx, from, { x: x - camera.x, y: y - camera.y }, view, age, effects.reduced);
+      }
     }
 
     if (hud) {
@@ -233,6 +242,10 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         }
         ctx.restore();
         return;
+      }
+
+      for (const { x, y, age } of effects.pulses) {
+        drawMapPulse(ctx, { x: x * scale, y: y * scale }, age, effects.reduced);
       }
 
       ctx.translate(hud.x * scale, hud.y * scale);

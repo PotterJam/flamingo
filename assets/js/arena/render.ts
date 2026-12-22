@@ -251,7 +251,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     }
     ctx.save();
     ctx.scale(width / view.width, height / view.height);
-    drawHud(hud, ownAim, mouse, view, camera);
+    drawHud(hud, ownAim, mouse, view, camera, effects);
     ctx.restore();
     ctx.canvas.style.filter = effects.grayscale > 0 ? `grayscale(${effects.grayscale})` : "";
     if (showPair) compare?.show();

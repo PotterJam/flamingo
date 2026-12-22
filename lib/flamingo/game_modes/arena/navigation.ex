@@ -38,6 +38,9 @@ defmodule Flamingo.GameModes.Arena.Navigation do
       else: spread(next, grid, [next | layers])
   end
 
+  def reached?({x, y}, {stride, reached, _}),
+    do: x < stride - 1 and (reached &&& bit(x, y, stride)) != 0
+
   def step({x, y}, {stride, reached, layers}) do
     options =
       for dx <- -1..1,

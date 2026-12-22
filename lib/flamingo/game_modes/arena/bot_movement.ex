@@ -7,7 +7,7 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
             {96 * :math.cos(angle), 96 * :math.sin(angle)}
           end)
 
-  def choose(state, me, target, plan, route) do
+  def choose(state, me, target, plan, lead, route) do
     pickup =
       Enum.find(state.pickups.active, fn item ->
         me.reloading == 0 and distance(me, item) <= 160 and Pickups.collect(item, me) != nil and
@@ -21,6 +21,8 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
       me.reloading > 0 -> retreat(state, me, target, route)
       target && plan == :blocked -> flank(state, me, target, route)
       target -> fight(state, me, target, route)
+      lead -> track(state, me, lead, route)
+      match?({:roam, %{player: _}, _, _}, route) -> roam(state, me, nil)
       true -> roam(state, me, route)
     end
   end
@@ -70,6 +72,15 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
         :fight -> {limit >= 1, -abs(range - 250)}
       end
     end)
+  end
+
+  defp track(state, me, lead, {:roam, lead, _, _} = route), do: roam(state, me, route)
+
+  defp track(state, me, lead, route) do
+    case step(state, me, lead, :roam) do
+      {_, nil} -> roam(state, me, route)
+      found -> found
+    end
   end
 
   defp roam(state, me, {:roam, goal, next, until} = route) when state.tick < until do

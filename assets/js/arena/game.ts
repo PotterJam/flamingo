@@ -142,6 +142,11 @@ const ArenaGame = {
             if (item.player === server.id) sounds.nearby(destruction.displayed, listener, item, `take-${item.kind}`);
           }
         }
+
+        for (const ping of next.pings) {
+          if (ping.player !== world?.you) effects.pulse(ping, performance.now());
+        }
+
         frame = next;
         others?.push(next);
         hits.forEach((shot) => {

@@ -1,10 +1,11 @@
 defmodule Flamingo.GameModes.Arena.Bots do
-  alias Flamingo.GameModes.Arena.{BotMovement, Grenades, Rules}
+  alias Flamingo.GameModes.Arena.{BotMovement, Grenades, Level, Navigation, Rules}
   import Flamingo.GameModes.Arena.Geometry, only: [distance: 2]
 
   @pistol_interval 10
 
-  def hunter, do: %{target: nil, ready: 0, scan: 0, next_shot: 0, danger: nil, route: nil}
+  def hunter,
+    do: %{target: nil, ready: 0, scan: 0, next_shot: 0, danger: nil, route: nil, lead: nil}
 
   def inputs(%{settings: %{practice: true}, bots: bots}), do: {%{}, bots}
 
@@ -18,7 +19,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
 
   defp decide(state, id, me, brain) do
     {danger, escape} = danger(state, me, brain.danger)
-    brain = %{brain | danger: danger}
+    brain = %{brain | danger: danger, lead: lead(state, id, me, brain.lead)}
 
     if escape do
       move = {me.x - escape.x, me.y - escape.y}
@@ -28,7 +29,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
       {brain, lane} = look(state, id, me, brain)
       target = state.players[brain.target]
       plan = if target && state.tick < brain.ready, do: :waiting, else: lane
-      {move, route} = BotMovement.choose(state, me, target, plan, brain.route)
+      {move, route} = BotMovement.choose(state, me, target, plan, brain.lead, brain.route)
       action = action(state, me, move, target, brain.ready, plan)
       brain = %{brain | route: route}
 
@@ -38,6 +39,22 @@ defmodule Flamingo.GameModes.Arena.Bots do
         true -> {action, %{brain | next_shot: state.tick + @pistol_interval}}
       end
     end
+  end
+
+  defp lead(state, id, me, current) do
+    heard = Enum.reject(state.pings.sent, &(&1.player == id))
+    stale = current && Enum.any?(heard, &(&1.player == current.player))
+    leads = if current && not stale, do: [current | heard], else: heard
+
+    leads
+    |> Enum.filter(&(match?(%{alive: true}, state.players[&1.player]) and distance(me, &1) >= 40))
+    |> Enum.sort_by(&distance(me, &1))
+    |> Enum.find(&(&1 == current or reachable?(me, &1, state.level.grid)))
+  end
+
+  defp reachable?(me, point, grid) do
+    field = Navigation.field(Level.cell_of(point), grid)
+    Navigation.step(Level.cell_of(me), field) != nil
   end
 
   defp danger(state, me, previous) do

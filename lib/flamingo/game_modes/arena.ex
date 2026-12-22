@@ -1,5 +1,15 @@
 defmodule Flamingo.GameModes.Arena do
-  alias Flamingo.GameModes.Arena.{Bots, Grenades, Level, Pickups, Rules, Shots, Spawns, Tosses}
+  alias Flamingo.GameModes.Arena.{
+    Bots,
+    Grenades,
+    Level,
+    Pickups,
+    Pings,
+    Rules,
+    Shots,
+    Spawns,
+    Tosses
+  }
 
   @load_wait_seconds 15
   @impact_ms 600
@@ -25,6 +35,7 @@ defmodule Flamingo.GameModes.Arena do
       tick: 0,
       level: Level.fresh(),
       pickups: Pickups.fresh([]),
+      pings: Pings.fresh(),
       history: [],
       tosses: [],
       grenades: [],
@@ -273,6 +284,7 @@ defmodule Flamingo.GameModes.Arena do
       state
       | players: players,
         pickups: pickups,
+        pings: Pings.step(state.pings, players, state.level),
         bots: bots,
         inputs: pending,
         tick: tick,
@@ -305,6 +317,7 @@ defmodule Flamingo.GameModes.Arena do
       winner: state.winner && state.winner.id,
       pickups: state.pickups.active ++ state.tosses,
       collected: state.pickups.collected,
+      pings: if(state.phase == :playing, do: state.pings.sent, else: []),
       grenades: state.grenades,
       blasts: state.blasts,
       players:
@@ -412,6 +425,7 @@ defmodule Flamingo.GameModes.Arena do
         bots: Map.new(state.bots, fn {id, _} -> {id, Bots.hunter()} end),
         inputs: %{},
         pickups: Pickups.fresh(state.level.layout.pickups),
+        pings: Pings.fresh(),
         level: Level.fresh(state.level.layout.id),
         history: [],
         tosses: [],

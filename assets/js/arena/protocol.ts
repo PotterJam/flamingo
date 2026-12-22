@@ -87,6 +87,7 @@ export type Frame = {
   players: Player[];
   pickups: Pickup[];
   collected: { player: string; kind: Pickup["kind"]; x: number; y: number }[];
+  pings: { player: string; x: number; y: number }[];
   grenades: Grenade[];
   blasts: { x: number; y: number; hits: Shot[]; pieces: number[] }[];
   shots: Shot[];

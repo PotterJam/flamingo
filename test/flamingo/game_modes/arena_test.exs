@@ -899,6 +899,125 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
+  defp pings(state, ticks) do
+    {pings, _} =
+      Enum.flat_map_reduce(1..ticks, state, fn tick, state ->
+        {:continue, next} = Arena.tick(state)
+        {Enum.map(Arena.frame(next).pings, &Map.put(&1, :at, tick)), next}
+      end)
+
+    pings
+  end
+
+  defp survivors(state, ids) do
+    update_in(state.players, &Map.new(&1, fn {id, p} -> {id, %{p | alive: id in ids}} end))
+  end
+
+  test "pings wait 90 seconds in a full room and 30 seconds once two of eight are left" do
+    full = game({35, 41}, {33, 41}, %{practice: true, bots: 6})
+
+    overtime = pings(full, 90 * 30 + 240)
+    assert Enum.min_by(overtime, & &1.at).at > 90 * 30
+    assert MapSet.new(overtime, & &1.player) == MapSet.new(Map.keys(full.players))
+
+    assert pings(survivors(full, [:a, :b, "bot-1"]), 60 * 30) == []
+
+    duel = pings(survivors(full, [:a, :b]), 30 * 30 + 240)
+    assert Enum.min_by(duel, & &1.at).at > 30 * 30
+    assert MapSet.new(duel, & &1.player) == MapSet.new([:a, :b])
+  end
+
+  test "pings start once a quarter of sixteen are left even if the fallen leave the room" do
+    full = game({35, 41}, {33, 41}, %{map: "santas_grotto", bots: 14})
+    ids = [:a, :b, "bot-1", "bot-2"]
+
+    assert pings(survivors(full, ["bot-3" | ids]), 60 * 30) == []
+
+    {:continue, quarter} = Arena.tick(survivors(full, ids))
+
+    emptied =
+      Enum.reduce(Map.keys(full.players) -- ids, quarter, fn id, state ->
+        {:ok, %{state: state}} = Arena.remove_member(state, id, nil, %{})
+        state
+      end)
+
+    assert pings(emptied, 30 * 30 + 240) != []
+  end
+
+  test "pings stop with the round and wait again in the next one" do
+    opening = game({35, 41}, {33, 41})
+    {:continue, late} = Arena.tick(put_in(opening.pings.clock, 30 * 30))
+
+    won =
+      Enum.reduce(1..240, late, fn _, state ->
+        {:continue, won} = Arena.tick(survivors(state, [:a]))
+        assert %{phase: :impact, pings: []} = Arena.frame(won)
+        {:continue, state} = Arena.tick(state)
+        state
+      end)
+      |> survivors([:a])
+
+    next =
+      Stream.iterate(won, &elem(Arena.tick(&1), 1))
+      |> Enum.find(&(&1.round == 2 and &1.phase == :playing))
+
+    assert pings(next, 30 * 30) == []
+  end
+
+  test "pings close in on a camper on the furthest terrace and come more often" do
+    camper = %{x: 1530, y: 78}
+    state = game({35, 41}, {33, 41}) |> update_in([:players, :a], &Map.merge(&1, camper))
+    pings = for %{player: :a} = ping <- pings(state, 120 * 30), do: ping
+
+    {early, rest} = Enum.split_with(pings, &(&1.at <= 60 * 30))
+    late = Enum.filter(rest, &(&1.at > 90 * 30))
+
+    assert Enum.all?(pings, &(Geometry.distance(&1, camper) <= 420))
+    assert Enum.all?(late, &(Geometry.distance(&1, camper) <= 60))
+    assert Enum.any?(early, &(Geometry.distance(&1, camper) > 60))
+    assert length(late) > length(early)
+  end
+
+  test "a bot follows a ping to a hidden player from every other start" do
+    state = game({35, 41}, {33, 41}, %{bots: 1})
+    [spot | starts] = state.level.layout.spawns
+
+    for start <- starts do
+      state =
+        survivors(state, [:a, "bot-1"])
+        |> update_in([:players, :a], &Map.merge(&1, spot))
+        |> update_in([:players, "bot-1"], &Map.merge(&1, start))
+        |> put_in([:pings, :sent], [Map.put(spot, :player, :a)])
+
+      assert Enum.reduce_while(1..450, state, fn _, state ->
+               {:continue, next} = Arena.tick(state)
+               if next.bots["bot-1"].target == :a, do: {:halt, :found}, else: {:cont, next}
+             end) == :found
+    end
+  end
+
+  test "a bot passes over closer pings it cannot reach or whose player has died" do
+    state = game({35, 41}, {33, 41}, %{bots: 1})
+    [spot | starts] = state.level.layout.spawns
+    sealed = %{x: 497, y: 1243}
+
+    for start <- starts,
+        {closer, living} <- [{sealed, [:a, :b]}, {%{start | x: start.x + 60}, [:b]}] do
+      state =
+        survivors(state, ["bot-1" | living])
+        |> update_in([:players, :a], &Map.merge(&1, %{x: 1530, y: 78}))
+        |> update_in([:players, :b], &Map.merge(&1, spot))
+        |> update_in([:players, "bot-1"], &Map.merge(&1, start))
+        |> put_in([:pings, :sent], [
+          Map.put(closer, :player, :a),
+          Map.put(spot, :player, :b)
+        ])
+
+      {:continue, next} = Arena.tick(state)
+      assert %{player: :b} = next.bots["bot-1"].lead
+    end
+  end
+
   test "bots roam from every other start regardless of the hidden player's position" do
     for {_, map} <- Level.options(),
         [target | starts] = Level.layout(map).spawns,

@@ -1,5 +1,6 @@
 import type { Position } from "./rules";
 import type { Shot } from "./protocol";
+import { PULSE_MS } from "./pulse";
 
 const SPECK_MS = 210;
 const DEATH = { release: 333, end: 500, fade: 1300 };
@@ -19,6 +20,7 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
   let flights: Flight[] = [];
   let blasts: (Position & { born: number; light: Position[] })[] = [];
   let splats: Splat[] = [];
+  let pulses: (Position & { born: number })[] = [];
 
   const spray = (at: Position, angle: number, { count, reach, size, spread }: typeof HIT) => {
     const born = performance.now();
@@ -89,7 +91,17 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
       if (now - blast.born >= 400) blast.light.length = 0;
     }
 
-    return { blasts, specks, splats: splats.filter((s) => now >= s.at), impact: impactCel(now, you), grayscale, reduced: reduced.matches };
+    pulses = pulses.filter(({ born }) => now - born < PULSE_MS);
+
+    return {
+      blasts,
+      specks,
+      splats: splats.filter((s) => now >= s.at),
+      pulses: pulses.map(({ x, y, born }) => ({ x, y, age: (now - born) / PULSE_MS })),
+      impact: impactCel(now, you),
+      grayscale,
+      reduced: reduced.matches,
+    };
   };
 
   const clear = () => {
@@ -98,6 +110,7 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
     flights = [];
     blasts = [];
     splats = [];
+    pulses = [];
   };
 
   const confirm = (shots: Shot[], you: string) => {
@@ -130,7 +143,9 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
 
   const explode = ({ x, y }: Position, born: number, light: Position[]) => blasts.push({ x, y, born, light });
 
-  return { hit, confirm, present, explode, frame, clear };
+  const pulse = ({ x, y }: Position, born: number) => pulses.push({ x, y, born });
+
+  return { hit, confirm, present, explode, pulse, frame, clear };
 };
 
 export type Effects = ReturnType<ReturnType<typeof createEffects>["frame"]>;
