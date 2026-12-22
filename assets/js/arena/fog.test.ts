@@ -187,7 +187,7 @@ test("prediction sees and shoots through a pane but only crosses it once broken"
   const [shot] = shoot(observer, 0, [target], room, "pistol", 1);
   expect(shot.hit).toEqual(target);
   expect(settle({ x: 123, y: 75 }, room).x).toBe(118);
-  expect(cover.predict(3, shot.impacts, 0)?.shattered).toEqual([pane]);
+  expect(cover.predict(3, [shot])?.shattered).toEqual([pane]);
   expect(room.pieces).toEqual([beyond]);
   expect(settle({ x: 123, y: 75 }, room).x).toBe(123);
   cover.receive({ ...frame, broken: [[0, 0]] }, 3);
@@ -238,7 +238,7 @@ test("only movement after the breaking input crosses the pane during replay", ()
   prediction.reconcile(player, "playing");
   for (const seq of [1, 2, 3, 4]) {
     prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, throw: false, toss: false, view_tick: 0 });
-    if (seq === 3) cover.predict(seq, [pane], 0);
+    if (seq === 3) cover.predict(seq, [{ impacts: [pane], aim: 0 }]);
   }
   expect(prediction.position()?.x).toBe(126);
   for (const seq of [0, 2, 3]) {
@@ -349,7 +349,7 @@ test("two local hits open wood before either acknowledgement and a correction re
   const cover = createDestruction(room);
   const frame = { broken: [], damage: {}, round: 1, blasts: [] };
   cover.receive(frame, 0);
-  const fire = (seq: number, aim: number) => cover.predict(seq, [wood], aim);
+  const fire = (seq: number, aim: number) => cover.predict(seq, [{ impacts: [wood], aim }]);
   expect(fire(1, 0)?.struck).toEqual([wood]);
   expect(room.pieces).toEqual([wood]);
   const broken = fire(5, -Math.PI / 4);
@@ -362,6 +362,18 @@ test("two local hits open wood before either acknowledgement and a correction re
   cover.receive(damaged, 5);
   expect(cover.present(damaged, 5)?.shattered).toEqual([]);
   expect(room.pieces).toEqual([wood]);
+});
+
+test("one spread breaks and chips every wall it hits in a single change, each in its own pellet's direction", () => {
+  const near = { ...world.pieces[0], material: "wood" as const, hits: 2 };
+  const far = { ...near, x: 300 };
+  const cover = createDestruction({ ...world, pieces: [near, far] });
+  cover.receive({ broken: [], damage: {}, round: 1, blasts: [] }, 0);
+
+  const change = cover.predict(1, [
+    { impacts: [near], aim: 0 }, { impacts: [far], aim: Math.PI / 4 }, { impacts: [near], aim: Math.PI / 2 },
+  ]);
+  expect(change).toMatchObject({ shattered: [near], struck: [far], broken: new Map([[0, 90]]), damage: { 1: 1 } });
 });
 
 test("a diagonal partition stops a ray and pushes a player along its normal", () => {

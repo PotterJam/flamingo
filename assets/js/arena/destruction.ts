@@ -64,9 +64,11 @@ export const createDestruction = (world: World) => {
     if (reset) return presentation.update(frame, seq);
   };
 
-  const predict = (seq: number, impacts: Piece[], aim: number) => {
-    const direction = Math.round(aim * 180 / Math.PI);
-    for (const piece of impacts) pending.push({ seq, id: ids.get(piece)!, direction });
+  const predict = (seq: number, rays: { impacts: Piece[]; aim: number }[]) => {
+    for (const { impacts, aim } of rays) {
+      const direction = Math.round(aim * 180 / Math.PI);
+      for (const piece of impacts) pending.push({ seq, id: ids.get(piece)!, direction });
+    }
     simulation.update();
     return presentation.update();
   };

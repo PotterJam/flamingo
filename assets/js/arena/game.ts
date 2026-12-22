@@ -199,11 +199,11 @@ const ArenaGame = {
         const rays = shoot(from, next.aim, targets, world, weapon, next.seq);
         const at = performance.now();
         sounds.shot(0, weapon);
-        for (const { aim, hit, to, impacts, expired, flash } of rays) {
+        for (const { aim, hit, to, expired, flash } of rays) {
           fired.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, hit: hit?.id ?? null, flash, expired, age: 0, at });
-          if (impacts.length) updateCover(destruction.predict(next.seq, impacts, aim));
           if (hit) effects.hit(to, aim);
         }
+        if (rays.some((ray) => ray.impacts.length)) updateCover(destruction.predict(next.seq, rays));
         if (rays.some((ray) => ray.hit)) sounds.hit();
         if (prediction.gun()!.reloading > 0) sounds.reload();
       }
