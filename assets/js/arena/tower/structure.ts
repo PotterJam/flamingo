@@ -18,7 +18,7 @@ export const slab = (m: Model, world: World) => {
   m.box(width / 2, height / 2, -80, width, height, 2, 0, 0, 0, surface.city);
 };
 
-export const partition = (m: Model, name: string, w: number, h: number, damage: number) => {
+export const partition = (m: Model, name: string, w: number, h: number) => {
   if (name === "glass") {
     m.box(0, 0, 21, w, h, 42, 0x318eb5, .75, 0, .7);
     m.box(0, -1, 42, w, 1, .5, 0xafffff, 0, 0, 1);
@@ -26,14 +26,8 @@ export const partition = (m: Model, name: string, w: number, h: number, damage: 
     return;
   }
 
-  const concrete = name === "concrete";
-  m.box(0, 0, 21, w + .3, h, 42, concrete ? 0x27283e : 0x493443);
-  for (const side of [-1, 1]) {
-    m.box(0, side * (h / 2 - 1.4), 42, w, 2, 2, concrete ? 0x565676 : 0xa76c51, .5);
-  }
-  if (!damage) return;
-  m.box(2, -1, 43, 12, h - 3, 1, 0xe4a173, 0, .22);
-  for (let i = -1; i <= 1; i++) m.box(i * 3, i, 44, 2, h, 1, 0x200e26, 0, -.4 + i * .2);
+  m.box(0, 0, 21, w + .3, h, 42, 0x27283e);
+  for (const side of [-1, 1]) m.box(0, side * (h / 2 - 1.4), 42, w, 2, 2, 0x565676, .5);
 };
 
 export const decor = (m: Model, name: string, w: number, h: number) => {

@@ -5,6 +5,7 @@ import { lounge } from "./lounge";
 import { model, stride } from "./mesh";
 import { partition } from "./structure";
 import { tumble } from "./tumble";
+import { wall } from "./wall";
 
 const pane: Piece = { x: 10, y: 30, w: 30, h: 6, c: 0, s: 1, material: "glass", hits: 1 };
 
@@ -39,7 +40,7 @@ test("the terrace seat releases its pillow and then its arm before breaking apar
 
 test("a rotated pane tumbles in the shot direction and settles identically with motion disabled", () => {
   const m = model();
-  partition(m, "glass", pane.w, pane.h, 0);
+  partition(m, "glass", pane.w, pane.h);
   const chunks = fracture(pane, m);
   expect(chunks.length).toBeGreaterThan(1);
 
@@ -61,4 +62,21 @@ test("a rotated pane tumbles in the shot direction and settles identically with 
     expect(Math.min(...heights().slice(offset / stride, end / stride))).toBeCloseTo(0);
     offset = end;
   }
+});
+
+test("a wall opens at the top on the first hit and falls flat on the second", () => {
+  const piece: Piece = { ...pane, material: "wood", hits: 2, w: 30, h: 12 };
+  const whole = model(), opened = model();
+  wall(whole, piece.w, piece.h, 0);
+  wall(opened, piece.w, piece.h, .5);
+
+  const levels = (data: ArrayLike<number>) => Array.from(data).filter((_, i) => i % stride === 2);
+  const lost = fracture(piece, whole, opened);
+  expect(lost.length).toBeGreaterThan(0);
+  for (const chunk of lost) expect(Math.min(...levels(chunk))).toBeGreaterThan(20);
+
+  const flight = tumble(fracture(piece, opened), piece, 7, 90);
+  expect(Math.max(...levels(flight.data))).toBeGreaterThan(40);
+  flight.pose(Infinity);
+  expect(Math.max(...levels(flight.data))).toBeLessThan(piece.h);
 });

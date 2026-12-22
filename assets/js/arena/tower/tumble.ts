@@ -23,7 +23,8 @@ export const tumble = (chunks: number[][], piece: Piece, id: number, direction?:
       data[start + i + 7] = glass || vertices[i + 7] < 1 ? vertices[i + 7] : 0;
     }
     const x = (left + right) / 2, y = (top + bottom) / 2, z = (low + high) / 2;
-    const heavy = !glass && Math.max(right - left, bottom - top) > 16;
+    const topples = piece.material === "wood" && high - low > bottom - top;
+    const heavy = topples || !glass && Math.max(right - left, bottom - top) > 16;
     const angle = glass ? random() * Math.PI * 2 : Math.atan2(y, x) + random() - .5;
     const drift = direction === undefined ? 0 : (glass ? 48 : heavy ? 14 : 24) * (.3 + random());
     const spread = direction === undefined ? 46 : (glass ? 38 : 19) * (.35 + random());
@@ -41,7 +42,7 @@ export const tumble = (chunks: number[][], piece: Piece, id: number, direction?:
       const arc = bounce ? (t - .72) / .28 : t / .72;
       const height = (bounce ? 0 : low * (1 - arc)) + 4 * lift * arc * (1 - arc) * (bounce ? .15 : 1);
       const turn = spin * travel;
-      const tilt = heavy ? roll * .2 * Math.sin(arc * Math.PI) * (bounce ? .12 : 1) : roll * (bounce ? 1 + .07 * arc * (1 - arc) : arc);
+      const tilt = topples ? -Math.sign(dy) * Math.PI / 2 * Math.min(1, t / .72) ** 2 : heavy ? roll * .2 * Math.sin(arc * Math.PI) * (bounce ? .12 : 1) : roll * (bounce ? 1 + .07 * arc * (1 - arc) : arc);
       const c = Math.cos(turn), s = Math.sin(turn), a = Math.cos(tilt), b = Math.sin(tilt);
       const lit = Number(t < 1 && Math.sin(age * 71) + Math.sin(age * 43) > .3);
       let floor = Infinity;

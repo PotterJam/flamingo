@@ -2,7 +2,7 @@ import type { Piece } from "../protocol";
 import { stride, type Model } from "./mesh";
 
 const shattering = new Set<Piece["material"]>([
-  "glass", "bistro", "terrace-seat", "desk", "workstation", "studio", "hotdesk", "conference-hub",
+  "glass", "wood", "bistro", "terrace-seat", "desk", "workstation", "studio", "hotdesk", "conference-hub",
   "sofa", "chair", "bookcase", "copier", "coffee-table",
 ]);
 const carcass = new Set(["marble", "plinth", "worktop", "frame"]);

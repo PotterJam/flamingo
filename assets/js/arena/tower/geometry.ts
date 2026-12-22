@@ -5,16 +5,18 @@ import { decor, partition, slab } from "./structure";
 import { office } from "./office";
 import { lounge } from "./lounge";
 import { destruction } from "./destruction";
+import { wall } from "./wall";
 
 const seating = new Set(["chair", "sofa", "terrace-seat", "banquette", "beanbag", "pouf", "agave", "plant", "rubber-tree", "palm"]);
-const walls = new Set(["wood", "glass", "concrete"]);
+const walls = new Set(["glass", "concrete"]);
 const fittings = new Set(["bay-window", "sconce", "display", "display-off"]);
 
 export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene["cover"]) => {
   const build = (name: string, w: number, h: number, damage: number) => {
     const m = model();
     if (name === "slab") slab(m, world);
-    else if (walls.has(name)) partition(m, name, w, h, damage);
+    else if (name === "wood") wall(m, w, h, damage);
+    else if (walls.has(name)) partition(m, name, w, h);
     else if (seating.has(name)) lounge(m, name, w, h, damage);
     else {
       office(m, name, w, h, damage);
