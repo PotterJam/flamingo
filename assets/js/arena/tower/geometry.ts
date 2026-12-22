@@ -63,9 +63,14 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
   }
 
   const tiles = new Map(cover.props.tiles.map(tile => [tile.piece, tile]));
+  for (const { piece: { sprite, material, w, h, hits } } of cover.props.tiles) {
+    for (let stage = 0; stage < (hits ?? 1); stage++) mesh(sprite ?? material, w, h, stage / (hits ?? 1));
+  }
+
   const furniture: typeof ground = [], partitions: typeof ground = [], casters: typeof ground = [];
   const lamps: Lamp[] = [];
   const update = () => {
+    const before = new Map(casters.map(({ id, shape }) => [id, shape]));
     furniture.length = partitions.length = casters.length = lamps.length = 0;
     for (const [id, piece] of cover.pieces.entries()) {
       if (cover.broken.has(id)) continue;
@@ -84,6 +89,7 @@ export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene[
         lamps.push({ ...lamp, at: [x + c * u - s * v, y + s * u + c * v, z] });
       }
     }
+    return casters.length !== before.size || casters.some(({ id, shape }) => before.get(id) !== shape);
   };
 
   return { ground, furniture, partitions, casters, lamps, update, ...destruction(gl, cover, build, allocate) };

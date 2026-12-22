@@ -183,7 +183,8 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     ? createTower(device, world, cover, room) : null;
   const cels = createCels(device, world, tower?.lighting ?? room.lighting, !!tower);
   const { sheets, scale, tiles } = cover.props;
-  cover.takeDamage();
+  if (!tower) cover.takeDamage();
+  cover.takeLight();
   let painted = cover.revision;
   const atlas = tower ? [] : sheets.map(sheet => upload(sheet, painted));
   const casts = !tower && upload(cover.casts, painted);
@@ -191,12 +192,12 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   const ground = !tower && upload(room.floor, room.lighting.revision);
   bind(6, upload(room.lighting.spill, room.lighting.revision));
   const refresh = () => {
+    const light = cover.takeLight();
+    if (light) upload(room.lighting.spill, room.lighting.revision, [light]);
+    if (tower) return;
+
     const area = cover.takeDamage();
     if (!area) return;
-    if (tower) {
-      if (area.light) upload(room.lighting.spill, room.lighting.revision, [area.light]);
-      return;
-    }
     const damage = sheets.map(() => [] as DOMRect[]);
     for (const { wide, high, left, top, revision, page } of tiles) {
       if (revision > painted) damage[page].push(new DOMRect(left, top, wide, high));
@@ -207,10 +208,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     });
     if (area.casts) upload(cover.casts, painted, [area.casts]);
     upload(cover.contact, painted, [area.contact]);
-    if (area.light) {
-      upload(room.floor, room.lighting.revision, [area.light]);
-      upload(room.lighting.spill, room.lighting.revision, [area.light]);
-    }
+    if (light) upload(room.floor, room.lighting.revision, [light]);
   };
   const props = (pass: "furniture" | "partitions") => {
     if (tower) return tower.layer(pass);
@@ -260,14 +258,9 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     physical: tower ? physical : undefined,
     fragment(image, sprite, x, y, size, angle, tilt, bright, glint) {
       if (!visible(x, y, size)) return;
-      if (!fragments) {
-        const atlas = layer(image.width, image.height);
-        atlas.drawImage(image, 0, 0);
-        fragments = upload(atlas.canvas);
-      }
       const row = image.width * 0.75 / 4 / image.height;
       if (bright) gl.blendFunc(gl.ONE, gl.ONE);
-      stamp(fragments, x, y, size, size * 0.75 * tilt, angle, 1, sprite % 4 / 4, Math.floor(sprite / 4) * row, 0.25, row);
+      stamp(fragments!, x, y, size, size * 0.75 * tilt, angle, 1, sprite % 4 / 4, Math.floor(sprite / 4) * row, 0.25, row);
       if (glint) {
         gl.blendFunc(gl.ONE, gl.ONE);
         stamp(upload(sparkle.canvas), x, y, size * 0.38, tilt, angle);
@@ -391,6 +384,13 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       const sheet = layer(blast.naturalWidth, blast.naturalHeight);
       sheet.drawImage(blast, 0, 0);
       explosion = upload(sheet.canvas);
+      sheet.canvas.width = 0;
+    }
+    if (!fragments && cover.fragments) {
+      const { width, height } = cover.fragments;
+      const sheet = layer(width, height);
+      sheet.drawImage(cover.fragments, 0, 0);
+      fragments = upload(sheet.canvas);
       sheet.canvas.width = 0;
     }
     if (size.width !== stage.width || size.height !== stage.height) {

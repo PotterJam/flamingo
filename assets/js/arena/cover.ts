@@ -74,17 +74,34 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   };
 
   const merge = (a: DOMRect | undefined, b: DOMRect) => a ? region(world, [a, b]) : b;
-  let dirty: { contact: DOMRect; casts?: DOMRect; light?: DOMRect } | undefined;
-  const paint = (changes: typeof props.tiles, light?: DOMRect) => {
+  let dirty: { contact: DOMRect; casts?: DOMRect } | undefined;
+  const stale = new Set<typeof props.tiles[number]>();
+  let shaded: DOMRect | undefined;
+  let relit: DOMRect | undefined;
+  const change = (tiles: typeof props.tiles, light?: DOMRect) => {
     if (!textures) return;
     revision++;
-    props.paint(textures, damage, revision, light);
+    for (const tile of tiles) {
+      tile.stage = damage[tile.id] ?? 0;
+      stale.add(tile);
+    }
+    if (!light) return;
+    shaded = merge(shaded, light);
+    relit = merge(relit, light);
+  };
+
+  const paint = () => {
+    if (!textures || (!stale.size && !shaded)) return;
+    const light = shaded;
+    const changes = [...stale];
+    shaded = undefined;
+    stale.clear();
+    props.paint(textures, changes, revision, light);
     const bounds = changes.map(tile => tile.bounds);
     if (light) bounds.push(light);
     const area = region(world, bounds);
     paintContact(area);
     dirty = { ...dirty, contact: merge(dirty?.contact, area) };
-    if (light) dirty.light = merge(dirty.light, light);
 
     const shadows: DOMRect[] = [];
     for (const tile of props.tiles) {
@@ -112,10 +129,10 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
   Promise.all(images).then((loaded) => {
     if (art.signal.aborted) return;
     textures = Object.fromEntries(loaded);
-    paint(props.tiles, full);
+    change(props.tiles, full);
   });
   lighting.ready.then(() => {
-    if (textures && !art.signal.aborted) paint(props.tiles, full);
+    if (textures && !art.signal.aborted) change(props.tiles, full);
   });
 
   const update = (ids: Map<number, number>, hits: Record<number, number>, animate: boolean) => {
@@ -131,23 +148,44 @@ export const createCover = (world: Level, lighting: Lighting, art: Textures) => 
     const changes = props.tiles.filter(({ id }) => damage[id] !== hits[id] || broken.has(id) !== ids.has(id));
     damage = hits;
     broken = ids;
-    if (changes.length || light) paint(changes, light);
+    if (changes.length || light) change(changes, light);
   };
 
   return {
-    pieces, props, casts: casts.canvas, contact: contact.canvas,
+    pieces, props,
+    get casts() {
+      paint();
+      return casts.canvas;
+    },
+    get contact() {
+      paint();
+      return contact.canvas;
+    },
+    takeLight() {
+      const area = relit;
+      relit = undefined;
+      return area;
+    },
     takeDamage() {
+      paint();
       const area = dirty;
       dirty = undefined;
       return area;
     },
     get revision() { return revision; },
     get broken() { return broken; },
+    get fragments() { return debris.sheet; },
     get ready() {
       return !!textures && lighting.revision > 0;
     },
-    furniture: (ctx: CanvasRenderingContext2D) => props.draw(ctx, broken, "furniture"),
-    partitions: (ctx: CanvasRenderingContext2D) => props.draw(ctx, broken, "partitions"),
+    furniture(ctx: CanvasRenderingContext2D) {
+      paint();
+      props.draw(ctx, broken, "furniture");
+    },
+    partitions(ctx: CanvasRenderingContext2D) {
+      paint();
+      props.draw(ctx, broken, "partitions");
+    },
     update, drawDebris: debris.draw,
   };
 };

@@ -1,3 +1,4 @@
+import type { Piece } from "../protocol";
 import type { Scene } from "../scene";
 import { fracture, physical } from "./fracture";
 import { stride, type Model } from "./mesh";
@@ -12,11 +13,29 @@ export const destruction = (
   const tiles = cover.props.tiles.filter(tile => physical(tile.piece) && tile.piece.hits);
   type Tile = typeof tiles[number];
 
+  const fractures = new Map<string, number[][]>();
+  const split = (piece: Piece, from: number, stage?: number) => {
+    const { w, h, sprite, material, hits } = piece;
+    const key = `${sprite ?? material}:${w}:${h}:${from}:${stage}`;
+    const cached = fractures.get(key);
+    if (cached) return cached;
+
+    const at = (index: number) => build(sprite ?? material, w, h, index / (hits ?? 1));
+    const chunks = fracture(piece, at(from), stage === undefined ? undefined : at(stage));
+    fractures.set(key, chunks);
+    return chunks;
+  };
+  for (const { piece } of tiles) {
+    for (let stage = 0; stage < piece.hits!; stage++) {
+      split(piece, stage);
+      if (stage) split(piece, stage - 1, stage);
+    }
+  }
+
   const scatter = (tile: Tile, from: number, stage: number, born: number, direction?: number) => {
     const { id, piece } = tile;
-    const { x, y, c, s, w, h, sprite, material, hits } = piece;
-    const at = (index: number) => build(sprite ?? material, w, h, index / (hits ?? 1));
-    const chunks = fracture(piece, at(from), direction === undefined ? at(stage) : undefined);
+    const { x, y, c, s, w, h } = piece;
+    const chunks = split(piece, from, direction === undefined ? stage : undefined);
     const flight = tumble(chunks, piece, id * 4 + stage, direction);
     const { vao, buffer } = allocate();
     const shape = { vao, count: flight.data.length / stride, parts: [] };

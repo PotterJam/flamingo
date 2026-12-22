@@ -18,7 +18,7 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
     const dy = (Math.abs(piece.s) * wide + Math.abs(piece.c) * high) / (2 * scale) + 1;
     const bounds = new DOMRect(piece.x - dx, piece.y - dy, dx * 2, dy * 2);
     const light = lighting.at(piece.x, piece.y);
-    return [{ piece, id, pass, wide, high, bounds, light, page: 0, left: 0, top: 0, revision: -1, stage: 0 }];
+    return [{ piece, id, pass, wide, high, bounds, light, page: 0, left: 0, top: 0, revision: -1, stage: 0, painted: -1 }];
   });
 
   const limit = 4096;
@@ -42,15 +42,16 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
   const sheets = heights.map(height => layer(limit, height, { willReadFrequently: true }));
 
   const lit = new Map<number, HTMLCanvasElement>();
-  const paint = (images: Record<string, ImageBitmap | undefined>, damage: Record<number, number>, revision: number, light?: DOMRect) => {
-    for (const tile of tiles) {
-      const { id, piece, left, top, wide, high } = tile;
-      const stage = damage[id] ?? 0;
-      if (lit.size && light && overlaps(tile.bounds, light)) lit.delete(id);
-      if (tile.revision >= 0 && tile.stage === stage) continue;
+  const paint = (images: Record<string, ImageBitmap | undefined>, changes: typeof tiles, revision: number, light?: DOMRect) => {
+    if (light) {
+      for (const { id, bounds } of tiles) if (overlaps(bounds, light)) lit.delete(id);
+    }
+    for (const tile of changes) {
+      const { id, piece, left, top, wide, high, stage } = tile;
+      if (tile.painted === stage) continue;
       lit.delete(id);
       tile.revision = revision;
-      tile.stage = stage;
+      tile.painted = stage;
 
       const { material, hits, sprite } = piece;
       const image = images[sprite ?? material];

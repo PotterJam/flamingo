@@ -71,7 +71,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
   const shadows = () => {
     if (revision === cover.revision) return;
     revision = cover.revision;
-    models.update();
+    const recast = models.update();
     for (const items of [models.casters, models.furniture, models.partitions]) {
       const batches = new Map<WebGLVertexArrayObject, typeof items>();
       for (const item of items) {
@@ -83,6 +83,8 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
       for (const batch of batches.values()) items.push(...batch);
     }
     walls.pieces = cover.pieces.filter((p, id) => !p.sprite && !cover.broken.has(id));
+    if (!recast) return;
+
     heights.use();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);

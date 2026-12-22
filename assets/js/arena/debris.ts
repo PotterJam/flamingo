@@ -450,5 +450,8 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
   const clear = () => {
     bursts.length = 0;
   };
-  return { scatter, draw, clear };
+  return {
+    scatter, draw, clear,
+    get sheet() { return sheet; },
+  };
 };
