@@ -60,6 +60,7 @@ const profiles: Record<Piece["material"], Profile> = {
 };
 
 const step = { gain: 0.48, range: 560 };
+const take = { gain: 0.5, range: 480 };
 
 export const cues = {
   "step-carpet0": step, "step-carpet1": step,
@@ -86,6 +87,7 @@ export const cues = {
   porcelain: { gain: 0.5, range: 840 },
   glass: { gain: 0.95, range: 1200 },
 
+  "take-grenade": take, "take-medkit": take, "take-shotgun": take,
   toss: { gain: 0.35, range: 360 },
   smack: { gain: 0.8, range: 780 },
   bounce: { gain: 0.36, range: 780 },

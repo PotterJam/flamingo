@@ -10,12 +10,12 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   def fresh(spots) do
     ready = Map.new(spots, &{&1, 0})
     due = List.duplicate(0, min(@limit, map_size(ready)))
-    stock(%{active: [], ready: ready, due: due}, 0)
+    stock(%{active: [], ready: ready, due: due, collected: []}, 0)
   end
 
   def step(pool, players, tick, paths \\ %{}) do
     active = pool.active
-    pool = stock(pool, tick)
+    pool = stock(%{pool | collected: []}, tick)
 
     Enum.reduce(pool.active, {pool, players}, fn item, {pool, players} ->
       paths = if item in active, do: paths, else: %{}
@@ -25,19 +25,28 @@ defmodule Flamingo.GameModes.Arena.Pickups do
         nil ->
           {pool, players}
 
-        {_, id, player} when is_map_key(item, :ammo) ->
-          {%{pool | active: List.delete(pool.active, item)}, Map.put(players, id, player)}
-
         {_, id, player} ->
+          collected = %{player: id, kind: item.kind, x: item.x, y: item.y}
+
           pool = %{
-            active: List.delete(pool.active, item),
-            ready: Map.put(pool.ready, Map.delete(item, :kind), after_seconds(tick, @cooldown)),
-            due: Enum.sort([after_seconds(tick, @replacement) | pool.due])
+            pool
+            | active: List.delete(pool.active, item),
+              collected: [collected | pool.collected]
           }
 
-          {pool, Map.put(players, id, player)}
+          {replace(pool, item, tick), Map.put(players, id, player)}
       end
     end)
+  end
+
+  defp replace(pool, %{ammo: _}, _tick), do: pool
+
+  defp replace(pool, item, tick) do
+    %{
+      pool
+      | ready: Map.put(pool.ready, Map.delete(item, :kind), after_seconds(tick, @cooldown)),
+        due: Enum.sort([after_seconds(tick, @replacement) | pool.due])
+    }
   end
 
   defp release(%{owner: id} = drop, paths, players, pool) do

@@ -243,10 +243,11 @@ defmodule Flamingo.GameModes.ArenaTest do
 
       if ammo == 0 do
         assert next.players.a.weapon == :pistol
-        assert Arena.frame(next).pickups == [drop]
+        assert %{pickups: [^drop], collected: []} = Arena.frame(next)
       else
         assert %{weapon: :shotgun, ammo: 2} = next.players.a
-        assert next.pickups == Pickups.fresh([])
+        taken = %{player: :a, kind: :shotgun, x: drop.x, y: drop.y}
+        assert %{pickups: [], collected: [^taken]} = Arena.frame(next)
       end
     end
   end
@@ -382,7 +383,13 @@ defmodule Flamingo.GameModes.ArenaTest do
     {:continue, state} = Arena.tick(%{state | players: %{a: a, b: b, dead: dead}})
 
     assert %{a: ^a, b: %{grenades: 1}, dead: ^dead} = state.players
-    assert Arena.frame(state).pickups == []
+    taken = %{player: :b, kind: :grenade, x: spot.x, y: spot.y}
+    assert %{pickups: [], collected: [^taken]} = Arena.frame(state)
+
+    for phase <- [:playing, :round_over] do
+      {:continue, next} = Arena.tick(%{state | phase: phase, resume_at: state.tick + 10})
+      assert Arena.frame(next).collected == []
+    end
   end
 
   test "a medkit stays for healthy players and fully heals a hurt or critical player on contact" do

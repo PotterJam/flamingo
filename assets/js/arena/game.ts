@@ -137,6 +137,10 @@ const ArenaGame = {
             if (player.stun !== 1 || frame?.players.some((p) => p.id === player.id && p.stun === 1)) continue;
             sounds.nearby(destruction.displayed, listener, player, "smack");
           }
+
+          for (const item of next.collected) {
+            if (item.player === server.id) sounds.nearby(destruction.displayed, listener, item, `take-${item.kind}`);
+          }
         }
         frame = next;
         others?.push(next);
@@ -245,6 +249,10 @@ const ArenaGame = {
           if (!before?.bounced) sounds.nearby(destruction.displayed, listener, g, "bounce");
         }
         previousGrenades = next.grenades;
+
+        for (const item of next.collected) {
+          if (item.player !== you) sounds.nearby(destruction.displayed, listener, item, `take-${item.kind}`);
+        }
 
         for (const blast of next.blasts) {
           effects.explode(blast, now, reducedMotion.matches ? [] : fog!.polygon(blast));
