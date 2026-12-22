@@ -250,7 +250,7 @@ export function office(world: Level, { load, signal }: Textures) {
         glow.fillRect(-44, -44, 88, 88);
         glow.restore();
       }
-      const brush = layer(512, 512);
+      const brush = layer(512, 512, { willReadFrequently: true });
       for (let i = 0; i < 1280; i++) {
         const x = random() * 512, y = random() * 512;
         brush.strokeStyle = random() > 0.5 ? "#603955" : "#fff2be";
