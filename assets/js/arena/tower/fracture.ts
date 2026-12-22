@@ -1,7 +1,13 @@
 import type { Piece } from "../protocol";
 import { stride, type Model } from "./mesh";
 
-export const physical = ({ material }: Piece) => material === "bistro" || material === "terrace-seat" || material === "glass";
+const shattering = new Set<Piece["material"]>([
+  "glass", "bistro", "terrace-seat", "desk", "workstation", "studio", "hotdesk", "conference-hub",
+  "sofa", "chair", "bookcase", "copier", "coffee-table",
+]);
+const carcass = new Set(["marble", "plinth", "worktop", "frame"]);
+
+export const physical = ({ material }: Piece) => shattering.has(material);
 
 const split = (data: number[], distance: (x: number, y: number, z: number) => number, glint = false) => {
   const sides: [number[], number[]] = [[], []];
@@ -44,7 +50,7 @@ export const fracture = (piece: Piece, before: Model, after?: Model) => {
   const body: number[] = [];
   let offset = 0;
   for (const { name, first, count } of before.parts) {
-    if (name === "marble" || name === "plinth") continue;
+    if (carcass.has(name)) continue;
     if (!after) body.push(...before.data.slice(offset, first * stride));
     offset = (first + count) * stride;
     if (!after?.parts.some(part => part.name === name)) chunks.push(before.data.slice(first * stride, offset));

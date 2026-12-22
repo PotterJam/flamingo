@@ -20,7 +20,7 @@ export const tumble = (chunks: number[][], piece: Piece, id: number, direction?:
       bottom = Math.max(bottom, vertices[i + 1]);
       low = Math.min(low, vertices[i + 2]);
       high = Math.max(high, vertices[i + 2]);
-      data[start + i + 7] = glass ? vertices[i + 7] : Math.min(vertices[i + 7], .06);
+      data[start + i + 7] = glass || vertices[i + 7] < 1 ? vertices[i + 7] : 0;
     }
     const x = (left + right) / 2, y = (top + bottom) / 2, z = (low + high) / 2;
     const heavy = !glass && Math.max(right - left, bottom - top) > 16;
@@ -43,6 +43,7 @@ export const tumble = (chunks: number[][], piece: Piece, id: number, direction?:
       const turn = spin * travel;
       const tilt = heavy ? roll * .2 * Math.sin(arc * Math.PI) * (bounce ? .12 : 1) : roll * (bounce ? 1 + .07 * arc * (1 - arc) : arc);
       const c = Math.cos(turn), s = Math.sin(turn), a = Math.cos(tilt), b = Math.sin(tilt);
+      const lit = Number(t < 1 && Math.sin(age * 71) + Math.sin(age * 43) > .3);
       let floor = Infinity;
       for (let i = 0; i < vertices.length; i += stride) {
         const j = start + i;
@@ -55,6 +56,7 @@ export const tumble = (chunks: number[][], piece: Piece, id: number, direction?:
         data[j + 3] = c * vertices[i + 3] - s * ny;
         data[j + 4] = s * vertices[i + 3] + c * ny;
         data[j + 5] = b * vertices[i + 4] + a * vertices[i + 5];
+        if (!glass && vertices[i + 7] === 1) data[j + 7] = lit;
       }
       for (let i = start + 2; i < start + vertices.length; i += stride) data[i] += height - floor;
       return t < 1;

@@ -1,6 +1,7 @@
 import type { Model } from "./mesh";
 import chair from "./models/chair";
 import palm from "./models/palm";
+import sofa from "./models/sofa";
 import terrace from "./models/terrace";
 import { parts } from "./parts";
 
@@ -71,6 +72,14 @@ export function lounge(m: Model, name: string, w: number, h: number, damage: num
     return;
   }
 
+  if (name === "sofa") {
+    const split = damage > 0.5;
+    parts(m, sofa, { pillow: damage ? null : 0, "arm-r": damage ? null : 0, "seat-l": split ? null : 0 });
+    if (damage > 0) tear(m, 26, 9, 19.8);
+    if (split) tear(m, -18, -13, 30.2);
+    return;
+  }
+
   if (name === "pouf") {
     m.oval(0, 0, 8, w, h, 16, 0x9e493b, 2);
     m.oval(0, 0, 16, w - 2, h - 2, 9, 0xf58144, 4);
@@ -89,22 +98,13 @@ export function lounge(m: Model, name: string, w: number, h: number, damage: num
     return;
   }
 
-  if (name === "beanbag" || name === "sofa") {
-    const round = name === "beanbag";
-    if (round) {
-      m.oval(0, 0, 9, w, h, 18, 0x38868b, 5);
-      m.oval(0, 5, 16, 36, 38, 6, 0x51a2a0, 2);
-    } else {
-      m.box(0, 0, 7, w, h, 14, 0x255c68, 3);
-      for (const x of [-15, 15]) m.box(x, 5, 15, 30, 33, 8, 0x519c99, 3);
-    }
+  if (name === "beanbag") {
+    m.oval(0, 0, 9, w, h, 18, 0x38868b, 5);
+    m.oval(0, 5, 16, 36, 38, 6, 0x51a2a0, 2);
     m.box(0, -h / 2 + 6, 20, w - 12, 12, 21, 0x61b2a7, 3);
     for (const side of [-1, 1]) {
       m.box(side * (w / 2 - 7), -3, 19, 12, h - 10, 19, 0x67bcb0, 3.5);
     }
-    if (round) return;
-    if (damage > 0) tear(m, -15, 6, 19);
-    if (damage > 0.5) tear(m, -6, -16, 30.5);
   } else if (name === "banquette") {
     for (let i = -2; i <= 2; i++) {
       const x = i * 16;
@@ -117,13 +117,7 @@ export function lounge(m: Model, name: string, w: number, h: number, damage: num
       if (damage > 0 && i === -1) tear(m, x, y + 5, 19);
       if (split) tear(m, x, y - 10, 21);
     }
-    return;
   } else {
-    return foliage(m, name, w);
+    foliage(m, name, w);
   }
-
-  const x = 18;
-  m.box(x, 2, 22, 20, 16, 7, 0xffbb56, 3, 0.3);
-  m.tri([x - 7, -5, 25.6], [x, 2, 25.7], [x - 2, 2, 25.7], 0xd47742);
-  m.tri([x + 7, 9, 25.6], [x, 2, 25.7], [x + 3, 3, 25.7], 0xffdf8b);
 }

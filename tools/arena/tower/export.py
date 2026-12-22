@@ -6,7 +6,7 @@ from mathutils import Color
 
 def paint(material):
     rgb = Color(material.diffuse_color[:3]).from_scene_linear_to_srgb()
-    return sum(round(v * 255) << shift for v, shift in zip(rgb, (16, 8, 0)))
+    return sum(round(v * 255) << shift for v, shift in zip(rgb, (16, 8, 0))) + (material.get('lit', 0) << 24)
 
 
 def export(collection):
@@ -24,7 +24,7 @@ def export(collection):
             a, b, c = tri.vertices
             faces.extend((a, c, b, colors[tri.material_index]))
 
-        lines.append(f'  "{obj.name}": [')
+        lines.append(f'  "{obj.name.split(".")[0]}": [')
         for values in (points, faces):
             lines.append('    [' + ','.join(map(str, values)) + '],')
         lines.append('  ],')

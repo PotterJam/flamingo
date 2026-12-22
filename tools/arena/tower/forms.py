@@ -5,11 +5,12 @@ from mathutils import Color
 
 
 def material(rgb):
-    name = f'{rgb:06x}'
+    name = f'{rgb & 0xffffff:06x}' + ('-lit' if rgb >> 24 else '')
     if name not in bpy.data.materials:
         mat = bpy.data.materials.new(name)
         color = Color([(rgb >> shift & 255) / 255 for shift in (16, 8, 0)])
         mat.diffuse_color = (*color.from_srgb_to_scene_linear(), 1)
+        mat['lit'] = rgb >> 24
     return bpy.data.materials[name]
 
 

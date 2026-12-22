@@ -1,6 +1,9 @@
-import type { Model } from "./mesh";
+import type { Lamp, Model } from "./mesh";
 
-export function parts(m: Model, shapes: Record<string, number[][]>, offsets: Record<string, number | null> = {}) {
+export function parts(
+  m: Model, shapes: Record<string, number[][]>,
+  offsets: Record<string, number | null> = {}, lamps: Record<string, Lamp> = {},
+) {
   for (const [name, [vertices, faces]] of Object.entries(shapes)) {
     if (offsets[name] === null) continue;
     const dz = offsets[name] ?? 0;
@@ -11,8 +14,8 @@ export function parts(m: Model, shapes: Record<string, number[][]>, offsets: Rec
 
     m.part(name, () => {
       for (let i = 0; i < faces.length; i += 4) {
-        m.tri(points[faces[i]], points[faces[i + 1]], points[faces[i + 2]], faces[i + 3]);
+        m.tri(points[faces[i]], points[faces[i + 1]], points[faces[i + 2]], faces[i + 3] & 0xffffff, faces[i + 3] >> 24);
       }
-    });
+    }, lamps[name]);
   }
 }

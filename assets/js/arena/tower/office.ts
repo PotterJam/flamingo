@@ -1,4 +1,5 @@
 import type { Model } from "./mesh";
+import { desk } from "./desk";
 import bistro from "./models/bistro";
 import { parts } from "./parts";
 
@@ -15,27 +16,6 @@ function cup(m: Model, x: number, y: number, z: number) {
   m.box(x + 4, y, z + 4, 3, 3, 2, ivory, 0.6);
   m.oval(x, y, z + 3.5, 8, 8, 5, ivory);
   m.oval(x, y, z + 6.15, 6, 6, 0, 0x592834);
-}
-
-function terminal(m: Model, w: number, h: number, damage: number) {
-  const y = 4 - h / 4;
-  const broken = damage > 0.5;
-  m.box(0, y, 24, 25, 12, 8, steel, 1);
-  m.box(0, y, 30, w - 27, h - 10, 8, 0x434455, 2);
-  m.box(0, y, 34, w - 31, h - 14, 1, 0x16353c, 0.4);
-  m.part("screen", () => {
-    m.box(0, y, 34.6, w - 34, h - 17, 0.6, broken ? ink : 0x82fbb6, 0.25, 0, broken ? 0 : 1);
-  }, broken ? undefined : { at: [0, 0, 52], color: [.19, 1, .68], radius: 91, power: .91 });
-  if (damage > 0) {
-    m.tri([-10, y - 5, 35], [-3, y, 35], [-12, y + 3, 35], 0x274549);
-    m.tri([-5, y, 35.1], [9, y + 4, 35.1], [-4, y - 2, 35.1], 0x569981);
-  } else {
-    m.box(-6, y - 2, 35, 10, 1, 0.2, 0xc7ffdb, 0, 0, 1);
-    m.box(-10, y + 1, 35, 2, 1, 0.2, 0x409b79, 0, 0, 1);
-  }
-  m.box(0, 8, 21, 29, 8, 2, ink, 0.8);
-  for (const row of [6, 8, 10]) m.box(0, row, 22, row === 10 ? 13 : 25, 1.3, 0.7, chrome);
-  m.box(20, 7, 21.5, 5, 7, 3, 0x5d6271, 1.4);
 }
 
 function roundTable(m: Model, name: string, w: number, h: number, damaged: boolean) {
@@ -91,37 +71,15 @@ function roundTable(m: Model, name: string, w: number, h: number, damaged: boole
   }
 }
 
-function desk(m: Model, name: string, w: number, h: number, damage: number) {
-  const pale = name === "hotdesk" || name === "conference-hub" || name === "workstation";
-  for (const side of [-1, 1]) m.box(side * (w / 2 - 6), 0, 8, 5, h - 5, 16, pale ? steel : walnut, 1);
-  m.box(0, 0, 16, w - 1, h - 1, 3, pale ? steel : walnut);
-  m.box(0, 0, 18.5, w, h, 3, pale ? 0xe1d4bf : 0xd89358, 1.3);
+function bench(m: Model, name: string, w: number, h: number, damage: number) {
+  for (const side of [-1, 1]) m.box(side * (w / 2 - 6), 0, 8, 5, h - 5, 16, walnut, 1);
+  m.box(0, 0, 16, w - 1, h - 1, 3, walnut);
+  m.box(0, 0, 18.5, w, h, 3, 0xd89358, 1.3);
   if (damage > 0) {
     m.tri([-w / 2, 9, 20.2], [-18, 3, 20.2], [-w / 2, 4, 20.2], walnut);
     if (damage > 0.5) m.tri([-26, 6, 20.3], [-15, h / 2 - 1, 20.3], [-23, 5, 20.3], ink);
   }
   switch (name) {
-    case "desk":
-    case "workstation":
-    case "studio":
-      terminal(m, w, h, damage);
-      if (!damage) m.box(-22, 6, 20.6, 8, 7, 1.2, 0xff9174, 0, -0.16);
-      cup(m, w / 2 - 7, -6, 20);
-      if (name === "studio") m.box(-23, -6, 21, 10, 14, 2, ivory, 0.6, -0.15);
-      break;
-    case "hotdesk":
-      m.box(0, 0, 20.4, 24, 9, 1, steel, 0.4);
-      m.box(0, 0, 21, 22, 7, 0.5, ink);
-      for (const x of [-6, 6]) m.oval(x, 0, 21.3, 5, 5, 0.3, 0x575263);
-      break;
-    case "conference-hub":
-      m.oval(-3, 0, 22, 27, 27, 4, ink, 1);
-      m.oval(-3, 0, 24, 24, 24, 1, 0x74ffdf, 0, 0, damage ? 0 : 0.8);
-      m.oval(-3, 0, 25, 22, 22, 2, 0x434555, 0.7);
-      m.oval(-3, 0, 26, 6, 6, 2, chrome, 0.6);
-      m.box(20, 0, 21, 9, 17, 2, ink, 0.8);
-      m.box(20, -1, 22, 7, 12, 0.5, 0x416993);
-      break;
     case "drafting-table":
       m.box(-6, 0, 20.3, 38, 26, 0.6, 0x346697);
       for (const y of [-9, 5]) m.box(-7, y, 20.7, 29, 0.7, 0.3, chrome);
@@ -155,9 +113,10 @@ export function office(m: Model, name: string, w: number, h: number, damage: num
     case "studio":
     case "hotdesk":
     case "conference-hub":
+      return desk(m, name, damage);
     case "drafting-table":
     case "coffee-station":
-      return desk(m, name, w, h, damage);
+      return bench(m, name, w, h, damage);
     case "coffee-table":
     case "bistro":
     case "chess-table":
@@ -209,10 +168,17 @@ export function office(m: Model, name: string, w: number, h: number, damage: num
     case "copier":
       m.box(0, 0, 12, w - 4, h - 2, 24, steel, 1);
       m.box(0, 0, 23, w - 2, h, 4, ink, 1);
-      m.box(0, -3, 27, w, h - 6, 6, 0xd5cbbe, 1.5);
-      m.box(0, -6, 30, 19, 24, 2, 0x48495c);
-      m.box(-10, -6, 32, 6, 26, 5, chrome, 1);
-      if (damage < 0.5) m.box(0, -6, 32, 14, 20, 2, ivory, 0.5, damage ? 0.35 : 0);
+      m.box(0, -3, 25, w, h - 6, 2, 0x48495c);
+      if (damage < 0.5) {
+        m.part("lid", () => {
+          m.box(0, -3, 27, w, h - 6, 6, 0xd5cbbe, 1.5);
+          m.box(0, -6, 30, 19, 24, 2, 0x48495c);
+          m.box(-10, -6, 32, 6, 26, 5, chrome, 1);
+        });
+      } else {
+        for (const y of [-12, -4, 4]) m.box(0, y, 27, w - 8, 4, 3, y === -4 ? chrome : steel, 1);
+      }
+      if (!damage) m.part("paper", () => m.box(0, -6, 32, 14, 20, 2, ivory, 0.5));
       m.box(7, 13, 29, 19, 10, 4, ink, 1);
       m.box(5, 13, 31, 10, 6, 0.5, damage ? steel : 0x64d5ff, 0, 0, damage ? 0 : 1);
       m.oval(13, 13, 31, 3, 3, 1, enamel);
@@ -225,8 +191,10 @@ export function office(m: Model, name: string, w: number, h: number, damage: num
         if (damage && i >= 3 && i < 3 + damage * 10) continue;
         const x = (i - 7.5) * 5;
         const z = 34 - (i % 3);
-        m.box(x, 0, z - 2, 4.7, 18 - (i % 4), 4, covers[i % covers.length], 0.6);
-        if (i % 3 !== 1) m.box(x, 5, z, 4, 1, 0.3, brass);
+        m.part(`book-${i}`, () => {
+          m.box(x, 0, z - 2, 4.7, 18 - (i % 4), 4, covers[i % covers.length], 0.6);
+          if (i % 3 !== 1) m.box(x, 5, z, 4, 1, 0.3, brass);
+        });
       }
       break;
     }
