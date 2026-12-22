@@ -135,6 +135,26 @@ test("low furniture leaves both the visible floor and opponents unobstructed", (
   expect(view.polygons).toEqual(createFog({ ...world, pieces: [wall] }).view(at, []).polygons);
 });
 
+test("walls that overlap close the corner between them, and breaking one opens it until it is restored", () => {
+  const wall = { ...world.pieces[0], c: 1, s: 0, material: "wood" as const, hits: 2, blocks_view: true };
+  const north = { ...wall, x: 200, y: 100, w: 300, h: 10 };
+  const east = { ...wall, x: 340, y: 200, w: 10, h: 300 };
+  const at = { x: 200, y: 200 };
+  const hidden = { ...cat, x: 400, y: 200 };
+  const fog = createFog({ ...world, pieces: [north, east] });
+
+  const inner = { x: 335, y: 105 };
+  const { polygons, visible } = fog.view(at, [hidden]);
+  const nearest = polygons[0].map(({ x, y }) => Math.hypot(x - inner.x, y - inner.y)).sort((a, b) => a - b)[0];
+  expect(nearest).toBeLessThan(0.01);
+  expect(visible).toEqual([]);
+
+  fog.update([north]);
+  expect(fog.view(at, [hidden]).visible).toEqual([hidden]);
+  fog.update([north, east]);
+  expect(fog.view(at, [hidden])).toMatchObject({ polygons, visible: [] });
+});
+
 test("the near rack is visible but hides the rack and player behind it", () => {
   const rack = { ...world.pieces[0], material: "rack" as const, sprite: "rack", hits: 2 };
   const fog = createFog({ ...world, pieces: [rack, { ...rack, x: 240 }] });

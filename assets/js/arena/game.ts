@@ -94,7 +94,7 @@ const ArenaGame = {
     const updateCover = (update: ReturnType<typeof destruction.present>) => {
       if (!update) return;
       const { displayed } = destruction;
-      if (update.changed) fog = createFog(displayed);
+      if (update.changed) fog?.update(displayed.pieces);
       renderer?.cover(update.broken, update.damage, !!frame && !reducedMotion.matches);
       const listener = camera.listener() ?? prediction?.position();
       if (listener) sounds.environment(displayed, listener, update.struck, update.shattered);
@@ -104,6 +104,7 @@ const ArenaGame = {
       onJoin: (joined) => {
         meter?.reset();
         world = joined;
+        fog = createFog(joined);
         destruction = createDestruction(joined);
         frame = null;
         ready = false;

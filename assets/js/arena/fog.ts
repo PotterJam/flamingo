@@ -1,14 +1,19 @@
 import type { Piece, Player, World } from "./protocol";
-import { sight, type Position } from "./rules";
+import { outline } from "./outline";
+import { distance, sight, type Position } from "./rules";
 
 const NUDGE = 0.0001;
+const GRAZE = 0.00001;
 const SECTORS = 64;
 const TURN = Math.PI * 2;
 const sector = (angle: number) => Math.floor((angle / TURN + 1) * SECTORS);
 
+const blocked = (from: Position, dx: number, dy: number, { pieces }: Pick<World, "pieces">) =>
+  pieces.some((p) => distance(from, dx, dy, p) < 1 - GRAZE);
+
 export const createFog = (world: World) => {
   const blockers = { pieces: world.pieces.filter((p) => p.blocks_view) };
-  const walls = blockers.pieces.map((p) => {
+  const all = blockers.pieces.map((p) => {
     const corners: Position[] = [];
     for (const x of [-p.w / 2, p.w / 2])
       for (const y of [-p.h / 2, p.h / 2])
@@ -23,30 +28,59 @@ export const createFog = (world: World) => {
       return { x: at.x + Math.cos(angle) * reach, y: at.y + Math.sin(angle) * reach };
     });
 
+  const outlines = outline(all);
+  let walls: typeof all;
+  let rims: typeof outlines;
+  let last: Position | undefined;
+
+  const arrange = () => {
+    const standing = new Set(blockers.pieces);
+    walls = all.filter(({ p }) => standing.has(p));
+    rims = outlines.filter(({ of, inside }) => of.every((p) => standing.has(p)) && !inside.some((p) => standing.has(p)));
+    last = undefined;
+  };
+  arrange();
+
+  const update = (pieces: Piece[]) => {
+    const next = pieces.filter((p) => p.blocks_view);
+    if (next.length === blockers.pieces.length && next.every((p, i) => p === blockers.pieces[i])) return;
+
+    blockers.pieces = next;
+    arrange();
+  };
+
   const polygon = (from: Position, exposed?: Set<Piece>) => {
     const buckets = Array.from({ length: SECTORS }, () => ({ pieces: [] as Piece[] }));
-    const angles: number[] = [];
     for (const { p, corners } of walls) {
       const centre = Math.atan2(p.y - from.y, p.x - from.x);
       let low = centre, high = centre;
       for (const corner of corners) {
         const a = Math.atan2(corner.y - from.y, corner.x - from.x);
-        angles.push(a - NUDGE, a, a + NUDGE);
         const unwrapped = a + Math.round((centre - a) / TURN) * TURN;
         low = Math.min(low, unwrapped);
         high = Math.max(high, unwrapped);
       }
       for (let i = sector(low); i <= sector(high); i++) buckets[i % SECTORS].pieces.push(p);
     }
-    return angles.sort((a, b) => a - b).map((angle) => {
+
+    const points: (Position & { angle: number })[] = [];
+    const cast = (angle: number) => {
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
       const reach = sight(from, dx, dy, buckets[sector(angle) % SECTORS], exposed);
-      return { x: from.x + dx * reach, y: from.y + dy * reach };
-    });
+      points.push({ x: from.x + dx * reach, y: from.y + dy * reach, angle });
+    };
+    for (const { x, y } of rims) {
+      const angle = Math.atan2(y - from.y, x - from.x);
+      if (blocked(from, x - from.x, y - from.y, buckets[sector(angle) % SECTORS])) continue;
+
+      cast(angle - NUDGE);
+      points.push({ x, y, angle });
+      cast(angle + NUDGE);
+    }
+    return points.sort((a, b) => a.angle - b.angle);
   };
 
-  let last: Position | undefined;
   let origins: Position[] = [];
   let polygons: Position[][] = [];
   const view = (at: Position, opponents: Player[]) => {
@@ -68,11 +102,11 @@ export const createFog = (world: World) => {
       }
       const samples = eyes(other);
       const exposed = origins.some((from) =>
-        samples.some((to) => sight(from, to.x - from.x, to.y - from.y, blockers) >= 1),
+        samples.some((to) => !blocked(from, to.x - from.x, to.y - from.y, blockers)),
       );
       if (exposed) visible.push(other);
     }
     return { origins, polygons, sensed, visible };
   };
-  return { view, polygon };
+  return { update, view, polygon };
 };
