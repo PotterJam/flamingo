@@ -12,10 +12,7 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     gl.bindTexture(gl.TEXTURE_2D, image);
   };
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  let allocated = false;
   const checkTextures = () => {
-    if (!allocated) return;
-    allocated = false;
     if (gl.getError() !== gl.NO_ERROR) throw Error("Unable to load Arena textures");
   };
   const texture = (width: number, height: number, format: number = gl.RGBA8) => {
@@ -23,7 +20,6 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     const image = gl.createTexture()!;
     bind(0, image);
     gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
-    allocated = true;
     for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     return image;
@@ -37,7 +33,6 @@ export const createDevice = (gl: WebGL2RenderingContext) => {
     };
     use();
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error("Incomplete Arena framebuffer");
     const dispose = () => {
       gl.deleteFramebuffer(buffer);
       gl.deleteTexture(image);

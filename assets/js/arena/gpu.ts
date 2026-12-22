@@ -384,7 +384,6 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   let fade: WebGLTexture;
   let fading = false;
   const begin = (size: World["view"], next: Camera, seen: Sight | null, lights: ReturnType<typeof createGroundLights>, time: number, effects: Effects, tracers: Tracer[]) => {
-    device.checkTextures();
     camera = next;
     const capacity = Math.max(tiles.length, effects.splats.length) * 10;
     if (batch.length < capacity) batch = new Float32Array(capacity * 2);
@@ -399,6 +398,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       gl.canvas.height = size.height;
       stage.dispose();
       stage = target(size.width, size.height);
+      device.checkTextures();
     }
     const fog = visibility(camera, seen);
     fade = fog.fade;
