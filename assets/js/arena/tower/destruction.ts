@@ -70,11 +70,11 @@ export const destruction = (
     revision = cover.revision;
   };
 
-  const advance = (time: number, reduced: boolean) => {
+  const advance = (time: number) => {
     if (previous !== cover.broken || revision !== cover.revision) reconcile(time);
     for (const burst of wreckage) {
       if (!burst.flight) continue;
-      const moving = burst.flight.pose(reduced ? Infinity : time - burst.born);
+      const moving = burst.flight.pose(time - burst.born);
       gl.bindBuffer(gl.ARRAY_BUFFER, burst.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, burst.flight.data, moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
       if (!moving) delete burst.flight;

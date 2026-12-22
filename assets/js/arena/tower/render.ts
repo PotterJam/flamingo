@@ -107,7 +107,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
 
   const begin = (next: Camera, time: number, effects: Effects, tracers: Tracer[], fog: boolean) => {
     shadows();
-    models.advance(time, effects.reduced);
+    models.advance(time);
     camera = next;
     if (width !== gl.canvas.width || height !== gl.canvas.height) {
       width = gl.canvas.width;
@@ -124,14 +124,12 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
       radiance[used + 3] = power;
       used += 4;
     };
-    if (!effects.reduced) {
-      for (const shot of tracers) {
-        if (shot.flash) add(shot.x1, shot.y1, 52, 115, 1.6 - shot.age * 15 / world.tick_rate, fire);
-      }
-      for (const blast of effects.blasts) add(blast.x, blast.y, 52, 210, 2 - (time * 1000 - blast.born) / 150, fire);
+    for (const shot of tracers) {
+      if (shot.flash) add(shot.x1, shot.y1, 52, 115, 1.6 - shot.age * 15 / world.tick_rate, fire);
     }
+    for (const blast of effects.blasts) add(blast.x, blast.y, 52, 210, 2 - (time * 1000 - blast.born) / 150, fire);
     gl.useProgram(shade.program);
-    gl.uniform1f(cityTime, effects.reduced ? 0 : time);
+    gl.uniform1f(cityTime, time);
     gl.uniform1i(clipped, Number(fog));
 
     gl.uniform4f(shade.camera, camera.x, camera.y, camera.width, camera.height);
