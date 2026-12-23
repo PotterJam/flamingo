@@ -1,7 +1,10 @@
 import type { Lamp, Model } from "./mesh";
 
+type Shapes = Record<string, number[][]>;
+export type Models = Record<string, Shapes>;
+
 export function parts(
-  m: Model, shapes: Record<string, number[][]>,
+  m: Model, shapes: Shapes,
   offsets: Record<string, number | null> = {}, lamps: Record<string, Lamp> = {},
 ) {
   for (const [name, [vertices, faces]] of Object.entries(shapes)) {

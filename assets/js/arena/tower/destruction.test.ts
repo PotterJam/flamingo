@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import models from "../../../../priv/static/images/arena/tower.json";
 import type { Piece } from "../protocol";
 import { fracture } from "./fracture";
 import { lounge } from "./lounge";
@@ -25,7 +26,7 @@ test("the terrace seat releases its pillow and then its arm before breaking apar
   const seat: Piece = { ...pane, material: "terrace-seat", hits: 3, w: 84, h: 38 };
   const stages = [0, 1, 2].map(stage => {
     const m = model();
-    lounge(m, seat.material, stage / 3);
+    lounge(m, models, seat.material, stage / 3);
     return m;
   });
 

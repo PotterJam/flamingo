@@ -8,7 +8,7 @@ The `tower=3d` experiment shares Arena's WebGL 2 context, fixed orthographic cam
 
 The GPU takes unindexed triangles with eight floats per vertex: XYZ, unit normal XYZ, packed `0xRRGGBB` albedo and finish. The last two values stay constant across each triangle. Finish 0 to 1 mixes lit paint with self-lit paint. Named `surface` values select procedural finishes. Self-lit pixels alone cast no light. Keep shadow casters between Z 0 and 64 for the height map. The renderer owns buffers, draw order, shadow maps and shader bindings.
 
-From the repository root, run `blender -b tools/arena/tower/lounge.blend -P tools/arena/tower/export.py` to export edits to the lounge seating. Do the same with `plants.blend`, `office.blend`, `kitchen.blend` and `washroom.blend`. Keep object names stable: `props.ts` lists by name which parts each hit knocks off. `blender -b -P tools/arena/tower/build.py` rebuilds every source scene from the recipes and overwrites the blend files.
+From the repository root, run `blender -b tools/arena/tower/lounge.blend -P tools/arena/tower/export.py` to export edits to the lounge seating. Do the same with `plants.blend`, `office.blend`, `kitchen.blend` and `washroom.blend`. The export updates those models in `priv/static/images/arena/tower.json`, which only the 3D tower downloads. The match waits for that file and falls back to the 2D tower if it fails to load. Keep object names stable: `props.ts` lists by name which parts each hit knocks off. `blender -b -P tools/arena/tower/build.py` rebuilds every source scene from the recipes and overwrites the blend files.
 
 ## Parts and damage
 

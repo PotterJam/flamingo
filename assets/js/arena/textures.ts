@@ -4,12 +4,11 @@ export const createTextures = () => {
   let activate: () => void;
   const playing = new Promise<void>((resolve) => { activate = resolve; });
 
-  const read = async (name: string) => {
-    const priority = name === "fragments" ? "low" : "high";
+  const read = async (path: string, priority: RequestPriority = "high") => {
     const timeout = AbortSignal.timeout(6000);
-    const response = await fetch(`/assets/arena/${name}.webp`, { signal: AbortSignal.any([signal, timeout]), priority });
-    if (!response.ok) throw new Error(`${response.status} loading ${name}`);
-    return createImageBitmap(await response.blob());
+    const response = await fetch(path, { signal: AbortSignal.any([signal, timeout]), priority });
+    if (!response.ok) throw new Error(`${response.status} loading ${path}`);
+    return response;
   };
 
   const prepare = async <T>(name: string, request: () => Promise<T>) => {
@@ -38,7 +37,11 @@ export const createTextures = () => {
   };
 
   return {
-    load: (name: string) => prepare(name, () => read(name)),
+    load: (name: string) => prepare(name, async () => {
+      const response = await read(`/assets/arena/${name}.webp`, name === "fragments" ? "low" : "high");
+      return createImageBitmap(await response.blob());
+    }),
+    json: <T>(file: string) => prepare(file, async (): Promise<T> => (await read(`/images/arena/${file}`)).json()),
     image,
     prepare,
     signal,

@@ -7,15 +7,16 @@ import type { Device, Camera, Sight } from "../webgl";
 import { geometry } from "./geometry";
 import { vertex, fragment, shadow, maxLights, batchSize } from "./light";
 import type { Lamp } from "./mesh";
+import type { Models } from "./parts";
 import { characterLight, createPools } from "./pools";
 
 const fire: Lamp["color"] = [1, .55, .21];
 
-export const createTower = (device: Device, world: World, cover: Scene["cover"], room: Scene["room"]) => {
+export const createTower = (device: Device, world: World, cover: Scene["cover"], room: Scene["room"], models: Models) => {
   const { gl, target, bind } = device;
-  const models = geometry(gl, world, cover);
+  const scenery = geometry(gl, world, cover, models);
   const walls = { pieces: [] as World["pieces"] };
-  const lighting = characterLight(room.lighting, models.lamps, walls);
+  const lighting = characterLight(room.lighting, scenery.lamps, walls);
   const pools = createPools(device, world);
   const heights = target(world.width, world.height, gl.RG8);
   const depth = gl.createRenderbuffer();
@@ -46,7 +47,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
     y >= camera.y - r && y <= camera.y + camera.height + r;
 
   const placements = new Float32Array(batchSize * 4);
-  const draw = (items: typeof models.ground, mode: typeof shade) => {
+  const draw = (items: typeof scenery.ground, mode: typeof shade) => {
     let current, used = 0;
     const flush = (shape: typeof items[number]["shape"]) => {
       gl.bindVertexArray(shape.vao);
@@ -71,8 +72,8 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
   const shadows = () => {
     if (revision === cover.revision) return;
     revision = cover.revision;
-    const recast = models.update();
-    for (const items of [models.casters, models.furniture, models.partitions]) {
+    const recast = scenery.update();
+    for (const items of [scenery.casters, scenery.furniture, scenery.partitions]) {
       const batches = new Map<WebGLVertexArrayObject, typeof items>();
       for (const item of items) {
         const batch = batches.get(item.shape.vao);
@@ -94,20 +95,20 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
     gl.uniform4f(cast.camera, 0, 0, world.width, world.height);
     gl.uniform2fv(cast.projection, slope);
     gl.colorMask(true, false, false, false);
-    draw(models.casters, cast);
+    draw(scenery.casters, cast);
     gl.uniform2f(cast.projection, 0, 0);
     gl.colorMask(false, true, false, false);
-    draw(models.casters, cast);
+    draw(scenery.casters, cast);
     gl.colorMask(true, true, true, true);
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
     bind(7, heights.image);
-    pools(models.lamps);
+    pools(scenery.lamps);
   };
 
   const begin = (next: Camera, time: number, effects: Effects, tracers: Tracer[], seen: Sight | null) => {
     shadows();
-    models.advance(time);
+    scenery.advance(time);
     camera = next;
     if (width !== gl.canvas.width || height !== gl.canvas.height) {
       width = gl.canvas.width;
@@ -143,7 +144,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
   };
 
   const layer = (name: "ground" | "partitions" | "furniture" | "wreckage") => {
-    if (!models[name].length) return;
+    if (!scenery[name].length) return;
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -153,12 +154,12 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
       gl.depthFunc(gl.LESS);
       gl.depthRange(.99, .99);
       gl.uniform2f(shade.projection, slope[0] * .32, slope[1] * .32);
-      draw(models.wreckage, shade);
+      draw(scenery.wreckage, shade);
       gl.uniform2f(shade.projection, 0, 0);
       gl.depthRange(0, 1);
     }
     gl.depthFunc(gl.LEQUAL);
-    draw(models[name], shade);
+    draw(scenery[name], shade);
     gl.disable(gl.DEPTH_TEST);
   };
   return { begin, layer, lighting };

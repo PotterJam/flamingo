@@ -268,7 +268,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     get mode() { return mode; },
     get actors() { return actors; },
     get revision() { return cover.revision; },
-    ready: (animal: string) => cover.ready && !!models(animal),
+    ready: (animal: string) => cover.ready && (output?.ready ?? true) && !!models(animal),
     advance: strides.advance,
     cover: cover.update,
     reset(players: Player[]) {

@@ -1,4 +1,5 @@
 import { filmProgram, linkProgram } from "./film";
+import type { Models } from "./tower/parts";
 import { createTower } from "./tower/render";
 import { createCels } from "./gpuCels";
 import { clip, createDevice, createVisibility, type Camera, type Sight } from "./webgl";
@@ -28,7 +29,7 @@ void main(){
   uv=source.xy+p*source.zw;
 }`;
 
-const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast }: Scene) => {
+const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast }: Scene, models?: Models) => {
   const device = createDevice(gl);
   const { bind, target, upload } = device;
   const visibility = createVisibility(device);
@@ -178,8 +179,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const { width, height } = world;
-  const tower = world.level === "twilight_tower" && new URLSearchParams(location.search).get("tower") === "3d"
-    ? createTower(device, world, cover, room) : null;
+  const tower = models ? createTower(device, world, cover, room, models) : null;
   const cels = createCels(device, world, tower?.lighting ?? room.lighting, !!tower);
   const { sheets, scale, tiles } = cover.props;
   if (!tower) cover.takeDamage();
@@ -502,6 +502,15 @@ export const createWorld = (host: HTMLElement, world: World, scene: Scene) => {
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return;
   }
+  let models: Models | undefined;
+  let loading = world.level === "twilight_tower" && new URLSearchParams(location.search).get("tower") === "3d";
+  if (loading) {
+    scene.art.json<Models>("tower.json").then((loaded) => {
+      models = loaded;
+      loading = false;
+    });
+  }
+
   let renderer: ReturnType<typeof prepare> | undefined;
   let stopped = false;
   const stop = () => {
@@ -511,11 +520,11 @@ export const createWorld = (host: HTMLElement, world: World, scene: Scene) => {
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   };
   const start = (...args: Parameters<ReturnType<typeof prepare>["begin"]>) => {
-    if (stopped || !scene.room.glow || !scene.cover.ready || gl.isContextLost()) return;
+    if (stopped || loading || !scene.room.glow || !scene.cover.ready || gl.isContextLost()) return;
     try {
       if (!renderer) {
         scene.cover.props.clearLightingCache();
-        renderer = prepare(gl, world, scene);
+        renderer = prepare(gl, world, scene, models);
         host.append(canvas);
       }
       renderer.begin(...args);
@@ -531,5 +540,8 @@ export const createWorld = (host: HTMLElement, world: World, scene: Scene) => {
     renderer = undefined;
     canvas.remove();
   });
-  return { start, stop };
+  return {
+    start, stop,
+    get ready() { return stopped || !loading; },
+  };
 };

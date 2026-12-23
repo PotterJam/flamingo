@@ -1,7 +1,5 @@
 import type { Model } from "./mesh";
-import sofa from "./models/sofa";
-import terrace from "./models/terrace";
-import { parts } from "./parts";
+import { parts, type Models } from "./parts";
 
 type Point = [number, number, number];
 
@@ -14,7 +12,7 @@ function tear(m: Model, x: number, y: number, z: number) {
   m.oval(x, y, z + 1, 5, 3, 3, 0xffdf9a, 0.8, -0.6);
 }
 
-export function lounge(m: Model, name: string, damage: number) {
+export function lounge(m: Model, { sofa, terrace }: Models, name: string, damage: number) {
   const split = damage > 0.5;
   if (name === "terrace-seat") {
     parts(m, terrace, { pillow: damage ? null : 0, "wing-l": split ? null : 0, "back-1": split ? -8 : 0 });

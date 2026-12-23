@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import bpy
@@ -10,7 +11,7 @@ def paint(material):
 
 
 def export(collection):
-    lines = ['export default {']
+    shapes = {}
     for obj in collection.objects:
         mesh = obj.data
         colors = [paint(m) for m in mesh.materials]
@@ -24,14 +25,13 @@ def export(collection):
             a, b, c = tri.vertices
             faces.extend((a, c, b, colors[tri.material_index]))
 
-        lines.append(f'  "{obj.name.split(".")[0]}": [')
-        for values in (points, faces):
-            lines.append('    [' + ','.join(map(str, values)) + '],')
-        lines.append('  ],')
+        shapes[obj.name.split('.')[0]] = [points, faces]
 
-    path = Path('assets/js/arena/tower/models')
-    path.mkdir(exist_ok=True)
-    (path / f'{collection.name}.ts').write_text('\n'.join(lines) + '\n};\n')
+    path = Path('priv/static/images/arena/tower.json')
+    models = json.loads(path.read_text()) if path.exists() else {}
+    models[collection.name] = shapes
+    lines = [f'{json.dumps(name)}:{json.dumps(models[name], separators=(",", ":"))}' for name in sorted(models)]
+    path.write_text('{\n' + ',\n'.join(lines) + '\n}\n')
 
 
 if __name__ == '__main__':

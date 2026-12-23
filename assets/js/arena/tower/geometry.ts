@@ -4,6 +4,7 @@ import { model, stride, type Lamp, type Model } from "./mesh";
 import { decor, partition, slab } from "./structure";
 import { display, tableLamp } from "./office";
 import { lounge } from "./lounge";
+import type { Models } from "./parts";
 import { prop } from "./props";
 import { destruction } from "./destruction";
 import { wall } from "./wall";
@@ -13,15 +14,15 @@ const seating = new Set(["sofa", "terrace-seat"]);
 const walls = new Set(["glass", "concrete"]);
 const fittings = new Set(["bay-window", "sconce", "display", "display-off"]);
 
-export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene["cover"]) => {
+export const geometry = (gl: WebGL2RenderingContext, world: World, cover: Scene["cover"], models: Models) => {
   const build = (name: string, w: number, h: number, damage: number) => {
     const m = model();
     if (name === "slab") slab(m, world);
     else if (name === "wood") wall(m, w, h, damage);
     else if (walls.has(name)) partition(m, name, w, h);
-    else if (seating.has(name)) lounge(m, name, damage);
+    else if (seating.has(name)) lounge(m, models, name, damage);
     else if (name.startsWith("display")) display(m, name, w, h);
-    else if (!prop(m, name, damage)) decor(m, name, w, h);
+    else if (!prop(m, models, name, damage)) decor(m, name, w, h);
     if (lit.has(name)) tableLamp(m, damage > 0);
     return m;
   };
