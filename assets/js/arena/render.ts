@@ -101,7 +101,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       if (!rush) return;
 
       const middle = { x: (rush.from.x + rush.to.x) / 2, y: (rush.from.y + rush.to.y) / 2 };
-      if (gpu) gpu.paint(middle.x, middle.y, 160, c => drawSmear(c, rush, time));
+      if (gpu) gpu.paint(middle.x, middle.y, 160, c => drawSmear(c, rush, time), 40, rush.heading);
       else drawSmear(ctx, rush, time);
     };
     const drawPlayer = (player: Player) => {

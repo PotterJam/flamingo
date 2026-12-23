@@ -10,7 +10,7 @@ import { animals } from "./stride";
 
 export const characterLayer = () => {
   const scale = 4;
-  const image = layer(96 * scale, 96 * scale);
+  const image = layer(96 * scale, 96 * scale, { willReadFrequently: true });
   image.scale(scale, scale);
   return image;
 };

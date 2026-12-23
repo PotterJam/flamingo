@@ -134,7 +134,7 @@ const prepare = (sheet: ImageData, animal: string, level: string) => {
       Math.abs(light.level - cached.level) >= threshold
     ) {
       shade(frame, width, x, y, light.elevation, light.level);
-      const surface = cached?.surface ?? layer(size, size);
+      const surface = cached?.surface ?? layer(size, size, { willReadFrequently: true });
       surface.putImageData(output, 0, 0);
       cached = { frame, time, x, y, elevation: light.elevation, level: light.level, surface };
       cache.set(id, cached);

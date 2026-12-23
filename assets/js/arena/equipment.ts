@@ -17,7 +17,7 @@ export const equipmentPalette = inkPalette([
 
 const prepare = (image: ImageData) => {
   const { width, height } = image;
-  const cel = layer(width, height);
+  const cel = layer(width, height, { willReadFrequently: true });
   const normals = decodeSurface(image, equipmentPalette.length);
   const output = cel.createImageData(width, height);
   const pixels = new Uint32Array(output.data.buffer);

@@ -24,4 +24,4 @@ An instance's `id` is its original index in `cover.pieces`. Decals have no ID. I
 
 ## Frame time
 
-Avoid WebGL calls that wait for the GPU, such as `getError` and `checkFramebufferStatus`, after loading. `checkTextures` runs only when the canvas is created or resized. The 2D props, contact shadows and casts are painted when a 2D renderer reads them, so 3D matches never pay for them.
+Avoid WebGL calls that wait for the GPU, such as `getError` and `checkFramebufferStatus`, after loading. A canvas read with `getImageData` needs `willReadFrequently`, and so does every canvas drawn into it, or Chrome reads it back from the GPU. Texture units 7 and 8 hold the height map and lamp light for the whole match, so character drawing uses 9. `checkTextures` runs only when the canvas is created or resized. The 2D props, contact shadows and casts are painted when a 2D renderer reads them, so 3D matches never pay for them.

@@ -309,24 +309,26 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       stamp(explosion, x, y, radius * 2, radius * 2, x + y, frame.alpha, frame.x / w, frame.y / h, size / w, size / h);
     }
   };
-  const brushes = new Map<number, CanvasRenderingContext2D>();
+  const brushes = new Map<string, CanvasRenderingContext2D>();
   let serial = 0;
-  const paint = (x: number, y: number, radius: number, draw: (ctx: CanvasRenderingContext2D) => void) => {
+  const paint = (x: number, y: number, radius: number, draw: (ctx: CanvasRenderingContext2D) => void, breadth = radius, angle = 0) => {
     if (!visible(x, y, radius)) return;
-    const size = radius * 4;
-    let ctx = brushes.get(size);
+    const width = radius * 4, height = breadth * 4;
+    const key = `${width}x${height}`;
+    let ctx = brushes.get(key);
     if (!ctx) {
-      ctx = Object.assign(document.createElement("canvas"), { width: size, height: size }).getContext("2d", { willReadFrequently: true })!;
-      brushes.set(size, ctx);
+      ctx = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", { willReadFrequently: true })!;
+      brushes.set(key, ctx);
     }
     ctx.save();
-    ctx.clearRect(0, 0, size, size);
-    ctx.translate(size / 2, size / 2);
+    ctx.clearRect(0, 0, width, height);
+    ctx.translate(width / 2, height / 2);
     ctx.scale(2, 2);
+    ctx.rotate(-angle);
     ctx.translate(-x, -y);
     draw(ctx);
     ctx.restore();
-    stamp(upload(ctx.canvas, ++serial), x, y, radius * 2, radius * 2);
+    stamp(upload(ctx.canvas, ++serial), x, y, radius * 2, breadth * 2, angle);
   };
   const trails = new Map<keyof typeof marks, { image: WebGLTexture; width: number; height: number; centre: number }>();
   for (const name of Object.keys(marks) as (keyof typeof marks)[]) {
