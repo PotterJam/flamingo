@@ -26,33 +26,8 @@ const profiles: Record<Piece["material"], Profile> = {
   "conference-hub": computerDesk, studio: computerDesk, hotdesk: timber, workstation: computerDesk,
   desk: computerDesk,
   copier: { strike: ["plastic"], break: ["snap", "rattle", "paper"] },
-  espresso: machinery, conveyor: machinery, wrapper: machinery, press: machinery,
-  cars: machinery, bears: machinery, planes: machinery, toolbox: machinery,
-  plans: paperGoods, pallet: paperGoods,
-  wrapping: { strike: ["tap"], break: ["tear", "wood"] },
-  rack: { strike: ["tap"], break: ["metal", "paper"] },
-  tack: { strike: ["chip"], break: ["snap", "rattle"] },
-  hay: { strike: ["soft"], break: ["tear", "paper"] },
-  bales: { strike: ["soft"], break: ["tear", "paper"] },
-  baking: crockery,
-  fir: { strike: ["soft"], break: ["snap", "glass"] },
-  snowman: { strike: ["soft"], break: ["soft"] },
-  "wicker-reindeer": { strike: ["chip"], break: ["snap", "glass"] },
-  orchard: { strike: ["soft"], break: ["snap", "wood"] },
-  beehive: timber,
-  gifts: { strike: ["soft"], break: ["tear", "paper"] },
-  bed: { strike: ["soft"], break: ["wood", "tear"] },
-  feast: crockery,
-  toys: { strike: ["chip"], break: ["wood", "rattle"] },
-  sleigh: { strike: ["tap"], break: ["wood", "metal"] },
-  "record-player": { strike: ["chip"], break: ["wood", "clack"] },
+  espresso: machinery,
   aquarium: { strike: ["knock"], break: ["glass"] },
-  "show-jump": { strike: ["clack"], break: ["wood", "clack"] },
-  console: { strike: ["tap"], break: ["wood", "metal", "rattle"] },
-  fuel: machinery,
-  boosters: { strike: ["tap"], break: ["wood", "paper"] },
-  winch: machinery,
-  beacons: { strike: ["chip"], break: ["wood", "glass"] },
   chair: { break: ["snap", "rattle"] },
   "terrace-seat": upholstery,
   sofa: upholstery, banquette: upholstery, beanbag: upholstery, pouf: upholstery, bistro: computerDesk,
@@ -66,9 +41,6 @@ export const cues = {
   "step-carpet0": step, "step-carpet1": step,
   "step-hard0": step, "step-hard1": step,
   "step-boards0": step, "step-boards1": step,
-  "step-frost0": step, "step-frost1": step,
-  "step-mud0": step, "step-mud1": step,
-  "step-grass0": step, "step-grass1": step,
   paper: { gain: 0.32, range: 300 },
   soft: { gain: 0.22, range: 300 },
   rattle: { gain: 0.32, range: 360 },
@@ -134,9 +106,7 @@ export const footstep = (
 ) => {
   const floor = surface(world.floors, source.x, source.y);
   const carpet = floor === "carpet" || floor === "lagoon" || floor === "oat";
-  const boards = floor === "oak" || floor === "barn" || floor === "cedar";
-  const ground = floor === "mud" || floor === "grass" ? floor : "hard";
-  const tread = carpet ? "carpet" : boards ? "boards" : floor === "steel" ? "frost" : ground;
+  const tread = carpet ? "carpet" : floor === "cedar" ? "boards" : "hard";
   const mix = spatial(world, listener, source, `step-${tread}${foot}`);
   if (!mix) return;
 

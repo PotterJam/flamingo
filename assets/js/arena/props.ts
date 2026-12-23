@@ -1,11 +1,11 @@
-import { layer, walnut, type Lighting } from "./office";
+import { layer, type Lighting } from "./office";
 import type { Level } from "./protocol";
 
 const scale = 4;
 
 const overlaps = (a: DOMRect, b: DOMRect) => a.right >= b.left && a.left <= b.right && a.bottom >= b.top && a.top <= b.bottom;
 
-export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
+export const createProps = ({ pieces }: Level, lighting: Lighting) => {
   const tiles = pieces.flatMap((piece, id) => {
     const { material, blocks_view, w, h } = piece;
     if (material === "concrete") return [];
@@ -80,14 +80,13 @@ export const createProps = ({ pieces, level }: Level, lighting: Lighting) => {
           sheet.fillRect(8, 3, 6 + glint * 42, high - 7);
         }
       } else if (material === "wood") {
-        const timber = level === "santas_grotto";
         if (image) {
           const half = image.width / 2;
-          const row = image.height / 4;
+          const row = image.height / 2;
           const start = stage ? (id % 2) * half : id * 73 % half;
-          sheet.drawImage(image, start, (timber ? stage : stage + 2) * row, half, row, 0, 0, wide, high);
+          sheet.drawImage(image, start, stage * row, half, row, 0, 0, wide, high);
         } else {
-          sheet.fillStyle = timber ? walnut : "#dad7d5";
+          sheet.fillStyle = "#dad7d5";
           sheet.fillRect(0, 0, wide, high);
         }
       } else if (image && hits) {

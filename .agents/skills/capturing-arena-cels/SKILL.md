@@ -1,6 +1,6 @@
 ---
 name: capturing-arena-cels
-description: "Builds and reviews Flamingo Arena character models, poses and animation using Blender captures and live cel shading. Use for new animals, injuries, Grotto outfits, sprite lighting, or giving dynamic equipment, weapons and pickups the same 3D-to-2D art treatment. Skip portraits, HUD, scenery and gameplay mechanics."
+description: "Builds and reviews Flamingo Arena character models, poses and animation using Blender captures and live cel shading. Use for new animals, injuries, sprite lighting, or giving dynamic equipment, weapons and pickups the same 3D-to-2D art treatment. Skip portraits, HUD, scenery and gameplay mechanics."
 ---
 
 # Capturing Arena cels

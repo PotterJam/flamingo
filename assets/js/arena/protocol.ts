@@ -3,10 +3,7 @@ export type Piece = {
   sprite?: string;
   material: "glass" | "wood" | "concrete" | "basin" | "toilet" | "desk" | "workstation" | "chair" | "sofa" | "copier"
     | "coffee-table" | "chess-table" | "lunch-table" | "bookcase" | "drafting-table" | "coffee-station" | "conference-hub"
-    | "tack" | "hay" | "press" | "baking" | "plans" | "toolbox" | "wrapping" | "rack" | "cars" | "bears" | "planes"
-    | "fir" | "gifts" | "bed" | "feast" | "conveyor" | "toys" | "wrapper" | "sleigh" | "record-player" | "aquarium"
-    | "bales" | "show-jump" | "orchard" | "beehive" | "pallet" | "snowman" | "wicker-reindeer"
-    | "console" | "fuel" | "boosters" | "winch" | "beacons"
+    | "aquarium"
     | "plant" | "espresso" | "studio" | "hotdesk" | "bistro" | "beanbag" | "pouf" | "banquette" | "terrace-seat";
   hits: number | null;
   blocks_view?: boolean;

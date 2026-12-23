@@ -1,6 +1,4 @@
 import { layer, type Lighting } from "./office";
-import { paints } from "./celPaint";
-import { festive } from "./festive";
 import type { DrawModel } from "./blender";
 import type { Equipment } from "./equipment";
 import type { Player, World } from "./protocol";
@@ -717,7 +715,6 @@ export function drawCharacter(
     cel("M-5.5 0Q-6 -7 0 -7T5.5 0Q5 8 0 8Q-5 8 -5.5 0Z", "#79f1cc", "#268595", [[0, 0, 6, 8.4]]);
   }
 
-  if (world.level === "santas_grotto" && !paints[player.animal].relief) festive(player.animal, p);
   finish();
 
   function finish() {

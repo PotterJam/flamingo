@@ -18,17 +18,17 @@ For a playable addition, register the sprite and unrotated `size` in `priv/stati
 - For walkable decoration, omit `hits`. A rug needs no damage sheet or debris.
 - For breakable cover, `hits` makes the footprint solid. Set `blocks_view` only when it should hide players. The sprite name doubles as the material unless `material` names another. Reuse a material when its sound and debris fit. For a new one, follow an existing entry in `assets/js/arena/protocol.ts`, `acoustics.ts` and `debris.ts`.
 
-**Repainting instead?** Capture the existing prop first. Resolve the placed sprite, preserve its gameplay and identify what reads poorly. The Grotto sofa uses `hearth-sofa`, not `sofa`. Check the PNG against the catalogue size before inheriting its resolution.
+**Repainting instead?** Capture the existing prop first. Resolve the placed sprite, preserve its gameplay and identify what reads poorly. Check the PNG against the catalogue size before inheriting its resolution.
 
 ## Borrow the handling of the material
 
-Open the closest approved painting in `priv/static/images/arena/` and its damage sheet. Borrow how it treats the material. Give the new object its own silhouette and the palette of its room. [Sam’s Grotto review](https://ampcode.com/threads/T-01a2764c-3eb7-767a-8578-34295db88e4c) explains which versions he kept.
+Open the closest approved painting in `priv/static/images/arena/` and its damage sheet. Borrow how it treats the material. Give the new object its own silhouette and the palette of its room. [Sam’s review of earlier paintings](https://ampcode.com/threads/T-01a2764c-3eb7-767a-8578-34295db88e4c) explains which versions he kept.
 
-- `fir.png`: group foliage into a few overlapping washes of saturated colour. Pick out a few ornaments. Individual needles look noisy, a single soft mass looks like a bush. Compare the canopy in [Kiki’s Delivery Service](https://www.ghibli.jp/gallery/majo048.jpg).
-- `hearth-sofa.png`: broad strokes turn the cushions. Pool darker paint where fabric meets fabric. Leave the weave out.
-- `gifts.png`: a fold and a dab of light describe the bow. Quiet a busy surface by removing repeated patterns while keeping the paper colourful.
-- `sleigh.png`: distinguish lacquer from velvet with one band of light along the rim. Follow the hooked runner from the [intact sleigh to the wreckage](https://ampcode.com/threads/T-45268651-8004-4bfc-9ee4-edc6d48026c6). The hook survives the break and still identifies the sleigh.
-- `feast.png`: let hard materials keep fine, broken edges. A crescent on a plate, a cast shadow beneath it and a long reflection across the wood distinguish three surfaces. Compare [the food in Spirited Away](https://www.ghibli.jp/gallery/chihiro004.jpg) for where to spend highlights.
+- Foliage: group foliage into a few overlapping washes of saturated colour. Individual needles look noisy, a single soft mass looks like a bush. Compare the canopy in [Kiki’s Delivery Service](https://www.ghibli.jp/gallery/majo048.jpg).
+- Upholstery: broad strokes turn the cushions. Pool darker paint where fabric meets fabric. Leave the weave out.
+- Paper: a fold and a dab of light describe the shape. Quiet a busy surface by removing repeated patterns while keeping the paper colourful.
+- Lacquer and velvet: distinguish them with one band of light along the rim.
+- Crockery and polished wood: let hard materials keep fine, broken edges. A crescent on a plate, a cast shadow beneath it and a long reflection across the wood distinguish three surfaces. Compare [the food in Spirited Away](https://www.ghibli.jp/gallery/chihiro004.jpg) for where to spend highlights.
 
 For a different material, inspect a relevant anime still and choose one painting decision to borrow. Use a real overhead view for geometry. Check every object within the prop: the table was overhead but the roast looked side-on until both drumsticks and tucked wings were visible. Rotate the whole painting a quarter turn. Redraw anything that tips over.
 
@@ -60,7 +60,7 @@ Compare settled pieces with the intact prop under the same room light. The floor
 
 ## Review at gameplay size
 
-Run `mix assets.arena` and open `/dev/arena?map=santas_grotto&bots=0&fog=off` or substitute `twilight_tower`. Check the placed angle, room lighting and walking clearance. Reload without `fog=off` to check visibility. For breakable props damage through each stage, break them and check the opening, shadow and debris. For a shared sprite check both maps.
+Run `mix assets.arena` and open `/dev/arena?map=twilight_tower&bots=0&fog=off`. Block `tower.json` in the browser to see the painted sprites, because the tower otherwise renders in 3D. Check the placed angle, room lighting and walking clearance. Reload without `fog=off` to check visibility. For breakable props damage through each stage, break them and check the opening, shadow and debris. For a shared sprite check every map that places it.
 
 For matched captures away from spawn, temporarily put a nearby player marker first in the dev map. Restore the original markers before handoff. If rotating repeated props, compare `Geometry.cells` before and after: rounding at a grid boundary can change bot navigation even when the footprint looks identical.
 

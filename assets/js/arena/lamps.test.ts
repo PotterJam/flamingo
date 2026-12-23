@@ -137,24 +137,6 @@ test("globe spill surrounds its source but stops at a partition", () => {
   expect(lighting.at(100, 160).strength).toEqual(lighting.at(40, 100).strength);
 });
 
-test("editor props light the grotto without explicit colours and respect overrides", () => {
-  const lighting = createLamps({
-    level: "santas_grotto",
-    floors: [], pieces: [],
-    decals: [
-      { sprite: "hearth", at: [10, 20], angle: 0, size: [80, 32] },
-      { sprite: "dresser", at: [100, 40], angle: 90, size: [96, 36] },
-      { sprite: "garland", at: [300, 40], angle: 0, size: [100, 24] },
-      { sprite: "striplight", at: [400, 40], angle: 0, size: [100, 7] },
-      { sprite: "linear", at: [500, 40], angle: 0, size: [112, 7] },
-      { sprite: "linear", at: [750, 40], angle: 0, size: [112, 7], light: "warm" },
-    ],
-  });
-
-  expect(lighting.lamps.map(lamp => lamp.light)).toEqual(["warm", "warm", "warm", "cold", "cold", "warm"]);
-  expect(lighting.lamps[1]).toMatchObject({ x: 112, y: 72 });
-});
-
 test("linear pendants follow the table axis and stop at walls", () => {
   const lighting = createLamps({
     floors: [],

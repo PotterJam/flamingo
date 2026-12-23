@@ -4,11 +4,6 @@ import { sight } from "./rules";
 
 const moon = { x: -0.6, y: 0.8 };
 const bulbs: Record<string, "cold" | "warm"> = { display: "cold", sconce: "warm", globe: "warm", linear: "warm" };
-const grottoBulbs: typeof bulbs = {
-  ...bulbs, hearth: "warm", dresser: "warm", garland: "warm", striplight: "cold", linear: "cold",
-  "post-lantern": "warm",
-};
-
 type Bulb = { radius: number; aspect: number; intensity: number };
 const standard: Record<string, Bulb> = {
   linear: { radius: 165, aspect: 0.48, intensity: 0.58 },
@@ -22,20 +17,7 @@ const twilight: Record<string, Bulb> = {
   display: { radius: 126, aspect: 1, intensity: 0.56 },
   "bay-window": { radius: 410, aspect: 1, intensity: 0.89 },
 };
-const grottoLights: Record<string, Bulb> = {
-  ...standard,
-  "post-lantern": { radius: 224, aspect: 1, intensity: 0.64 },
-  hearth: { radius: 208, aspect: 1, intensity: 0.83 },
-  dresser: { radius: 132, aspect: 1, intensity: 0.72 },
-  sconce: { radius: 126, aspect: 1, intensity: 0.76 },
-  garland: { radius: 144, aspect: 0.64, intensity: 0.58 },
-  globe: { radius: 119, aspect: 1, intensity: 0.75 },
-  striplight: { radius: 170, aspect: 0.75, intensity: 0.59 },
-  linear: { radius: 226, aspect: 0.6, intensity: 0.82 },
-};
-
 const moonlight = ["#91caffcf", "#669cff9a", "#526fff56", "#4956d900"];
-const firelight = ["#ff601c70", "#ff851ce8", "#ff391380", "#eb163800"];
 const daylight = {
   cold: ["#dbffff", "#74e5ffbe", "#438aff69", "#4956d900"],
   warm: ["#ffde89", "#ffad5ebe", "#ff785369", "#ea588000"],
@@ -44,30 +26,19 @@ const dusk = {
   cold: ["#b0f6ff", "#58d6ffd0", "#437bff85", "#4956d900"],
   warm: ["#ffce75", "#ff9043e0", "#ff563986", "#ea588000"],
 };
-const winter = {
-  cold: ["#abfaff", "#49d5ffd6", "#346aff92", "#3227c400"],
-  warm: ["#ffca5c", "#ff8229ed", "#ff472496", "#dc194b00"],
-};
-
 type LightMap = Pick<World, "pieces" | "floors" | "decals"> & { level?: string };
 
 export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
-  const grotto = level === "santas_grotto";
   const tower = level === "twilight_tower";
-  const palette = grotto ? winter : tower ? dusk : daylight;
-  const profiles = grotto ? grottoLights : tower ? twilight : standard;
+  const palette = tower ? dusk : daylight;
+  const profiles = tower ? twilight : standard;
   const walls = pieces.flatMap((piece, id) =>
     piece.blocks_view !== false && (piece.material === "concrete" || piece.material === "wood") ? [{ piece, id }] : [],
   );
 
-  const defaults = grotto ? grottoBulbs : bulbs;
-  const sources = decals.flatMap(({ at: [x, y], angle, sprite, light = defaults[sprite] }) => {
+  const sources = decals.flatMap(({ at: [x, y], angle, sprite, light = bulbs[sprite] }) => {
     const radians = angle * Math.PI / 180;
     const c = Math.cos(radians), s = Math.sin(radians);
-    if (sprite === "dresser") {
-      x += 32 * c + 12 * s;
-      y += 32 * s - 12 * c;
-    }
     if (sprite !== "bay-window") return light ? [{ x, y, angle: radians, light, sprite }] : [];
 
     if (moon.y * c - moon.x * s < 0.3) return [];
@@ -96,8 +67,7 @@ export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
     const halfWidth = window ? 61 : sprite === "display" ? 50 : 24;
     const spread = window ? 0 : 94 / radius;
     const overhead = sprite === "globe" || sprite === "linear";
-    const radial = overhead || (sprite === "sconce" && !fixtures) ||
-      ["hearth", "dresser", "garland", "striplight", "post-lantern"].includes(sprite);
+    const radial = overhead || (sprite === "sconce" && !fixtures);
     const nearby = walls.filter(({ piece: p }) => {
       const dx = (Math.abs(p.c) * p.w + Math.abs(p.s) * p.h) / 2;
       const dy = (Math.abs(p.s) * p.w + Math.abs(p.c) * p.h) / 2;
@@ -181,7 +151,7 @@ export const createLamps = ({ pieces, floors, decals, level }: LightMap) => {
       spill.transform(c, s, -s * lamp.aspect, c * lamp.aspect, x, y);
       const window = lamp.sprite === "bay-window";
       const g = window ? spill.createLinearGradient(0, 0, 0, depth) : spill.createRadialGradient(0, 0, 0, 0, 0, radius);
-      const colours = window ? moonlight : lamp.sprite === "hearth" ? firelight : palette[light];
+      const colours = window ? moonlight : palette[light];
       colours.forEach((colour, i) => g.addColorStop([0, 0.28, 0.58, 1][i], colour));
       spill.fillStyle = g;
       spill.beginPath();

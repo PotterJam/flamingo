@@ -2,8 +2,6 @@ import type { Level } from "./protocol";
 import type { Textures } from "./textures";
 import { createLamps } from "./lamps";
 
-export const walnut = "#49333a";
-
 export const layer = (width: number, height: number, options?: CanvasRenderingContext2DSettings) =>
   Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", options)!;
 
@@ -27,7 +25,6 @@ export const region = ({ width, height }: Level, areas: Pick<DOMRect, "left" | "
 
 export function office(world: Level, { load, signal }: Textures) {
   const { width, height, pieces } = world;
-  const grotto = world.level === "santas_grotto";
   const floor = layer(width, height, { willReadFrequently: true }),
     walls = layer(width, height),
     spill = layer(width, height, { willReadFrequently: true });
@@ -58,11 +55,11 @@ export function office(world: Level, { load, signal }: Textures) {
     patch.globalAlpha = 0.88;
     patch.drawImage(glow.canvas, padded.x - x, padded.y - y);
     patch.globalCompositeOperation = "soft-light";
-    patch.globalAlpha = grotto ? 0.1 : 0.09;
+    patch.globalAlpha = 0.09;
     patch.fillStyle = "#ff8936";
     patch.fillRect(0, 0, w, h);
     lit.save();
-    lit.filter = grotto ? "saturate(125%)" : "saturate(140%)";
+    lit.filter = "saturate(140%)";
     lit.drawImage(patch.canvas, x, y);
     lit.restore();
     lit.save();
@@ -74,7 +71,7 @@ export function office(world: Level, { load, signal }: Textures) {
     lit.restore();
     spill.save();
     spill.clearRect(x, y, w, h);
-    spill.globalAlpha = grotto ? 0.34 : 0.33;
+    spill.globalAlpha = 0.33;
     spill.drawImage(glow.canvas, x - padded.x, y - padded.y, w, h, x, y, w, h);
     spill.restore();
     patch.canvas.width = glow.canvas.width = 0;
@@ -82,7 +79,7 @@ export function office(world: Level, { load, signal }: Textures) {
 
   floor.fillStyle = "#16172c";
   floor.fillRect(0, 0, width, height);
-  walls.fillStyle = grotto ? walnut : "#f2eee6";
+  walls.fillStyle = "#f2eee6";
   walls.beginPath();
   for (const { material, x, y, c, s, w, h, inward, blocks_view } of pieces) {
     if (material !== "concrete" || blocks_view === false) continue;
@@ -107,7 +104,7 @@ export function office(world: Level, { load, signal }: Textures) {
   const tiles = Promise.all(world.floors.map(async ({ texture, points }) => {
     const path = new Path2D();
     for (const [x, y] of points) path.lineTo(x, y);
-    floor.fillStyle = grotto ? walnut : "#44455c";
+    floor.fillStyle = "#44455c";
     floor.fill(path);
     return { path, image: await floors.get(texture) };
   })).then((tiles) => {
@@ -128,28 +125,19 @@ export function office(world: Level, { load, signal }: Textures) {
     .then(([loaded]) => {
       if (signal.aborted) return;
       const images = Object.fromEntries(loaded);
-      function drawDecal(layer: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
+      function drawDecal(ctx: CanvasRenderingContext2D, { sprite, at, angle, size: [w, h] }: Level["decals"][number]) {
         const image = images[sprite];
         if (!image) return;
 
-        const fence = sprite.startsWith("fence");
-        const ctx = fence ? walls : layer;
         ctx.save();
         ctx.translate(...at);
         ctx.rotate(angle * Math.PI / 180);
-        if (fence) ctx.clearRect(-w / 2, -h / 2, w, h);
-
         const width = sprite === "bay-window" ? w + 4 : w;
         ctx.drawImage(image, -width / 2, -h / 2, width, h);
         ctx.restore();
       }
-      const windows = decals.filter(({ sprite }) =>
-        ["bay-window", "elevators", "threshold", "shutter", "post-lantern"].includes(sprite),
-      );
-      const fixturesOnFloor = decals.filter(({ sprite }) =>
-        (!grotto && sprite === "sconce") ||
-        ["hearth", "range", "dresser", "spares", "pantry", "mudroom", "striplight", "garland", "pipes"].includes(sprite),
-      );
+      const windows = decals.filter(({ sprite }) => sprite === "bay-window" || sprite === "elevators");
+      const fixturesOnFloor = decals.filter(({ sprite }) => sprite === "sconce");
       for (const decal of decals) {
         if (!windows.includes(decal) && !fixturesOnFloor.includes(decal)) drawDecal(floor, decal);
       }
@@ -169,7 +157,7 @@ export function office(world: Level, { load, signal }: Textures) {
 
       walls.save();
       walls.globalCompositeOperation = "destination-over";
-      walls.shadowColor = grotto ? "#181625" : "#63617b";
+      walls.shadowColor = "#63617b";
       walls.shadowOffsetY = 4;
       walls.drawImage(walls.canvas, 0, 0);
       walls.restore();
@@ -181,7 +169,6 @@ export function office(world: Level, { load, signal }: Textures) {
       floor.restore();
       let seed = 21;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      const shade = grotto ? 0.62 : 0.68;
 
       const grain = layer(512, 512);
       const strokes = 45000 * (512 + 25) * (512 + 3) / (width * height);
@@ -202,7 +189,7 @@ export function office(world: Level, { load, signal }: Textures) {
         ctx.globalCompositeOperation = "source-atop";
         ctx.fillStyle = ctx.createPattern(grain.canvas, "repeat")!;
         ctx.fillRect(0, 0, width, height);
-        ctx.globalAlpha = ctx === floor ? shade : 0.11;
+        ctx.globalAlpha = ctx === floor ? 0.68 : 0.11;
         ctx.fillStyle = "#0d1c49";
         ctx.fillRect(0, 0, width, height);
         ctx.restore();

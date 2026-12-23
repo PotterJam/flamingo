@@ -1,12 +1,8 @@
-type Paint = { ink: number; colours: number[][] } & (
-  | { relief: true; seam: number }
-  | { relief?: false; head: number[]; reach: number; cut: number; glint: number }
-);
+type Paint = { ink: number; seam: number; colours: number[][] };
 
 export const paints: Record<string, Paint> = {
   flamingo: {
     ink: 0x21192f,
-    relief: true,
     seam: 0x34182f,
     colours: [
       [0x8c6b86, 0xf7d3a0, 0xffedc4],
@@ -28,7 +24,6 @@ export const paints: Record<string, Paint> = {
   },
   axolotl: {
     ink: 0x19172a,
-    relief: true,
     seam: 0x1b1c38,
     colours: [
       [0x1d3350, 0x2f7082, 0x86b4ac],
@@ -50,7 +45,6 @@ export const paints: Record<string, Paint> = {
   },
   bunny: {
     ink: 0x1c1630,
-    relief: true,
     seam: 0x2f2042,
     colours: [
       [0x26297a, 0x3f58c8, 0x8aa8f8],
@@ -72,7 +66,6 @@ export const paints: Record<string, Paint> = {
   },
   bear: {
     ink: 0x1f1524,
-    relief: true,
     seam: 0x2f1723,
     colours: [
       [0x34434a, 0x62744f, 0xbfba78],
@@ -94,7 +87,6 @@ export const paints: Record<string, Paint> = {
   },
   duck: {
     ink: 0x211827,
-    relief: true,
     seam: 0x2a1829,
     colours: [
       [0x173040, 0x2f6a62, 0x86b89a],
@@ -116,7 +108,6 @@ export const paints: Record<string, Paint> = {
   },
   cat: {
     ink: 0x161020,
-    relief: true,
     seam: 0x1d1530,
     colours: [
       [0x642854, 0xa03d6e, 0xf08a72],
@@ -138,7 +129,6 @@ export const paints: Record<string, Paint> = {
   },
   pig: {
     ink: 0x1c1325,
-    relief: true,
     seam: 0x32183a,
     colours: [
       [0x4a58a4, 0x8aa8f0, 0xd0dfff],
@@ -160,7 +150,6 @@ export const paints: Record<string, Paint> = {
   },
   frog: {
     ink: 0x171424,
-    relief: true,
     seam: 0x261d30,
     colours: [
       [0x913132, 0xed6231, 0xffb952],
@@ -182,7 +171,6 @@ export const paints: Record<string, Paint> = {
   },
   dog: {
     ink: 0x1b1223,
-    relief: true,
     seam: 0x2e1426,
     colours: [
       [0x7a1c40, 0xd8383f, 0xff8a52],
@@ -204,7 +192,6 @@ export const paints: Record<string, Paint> = {
   },
   penguin: {
     ink: 0x100f20,
-    relief: true,
     seam: 0x1a1836,
     colours: [
       [0x272858, 0x4a5aa2, 0xffb765],

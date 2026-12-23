@@ -4,7 +4,7 @@ defmodule Flamingo.GameModes.Arena.Level do
   @catalog "priv/static/images/arena/catalog.json"
   @external_resource @catalog
   @props (@catalog |> File.read!() |> Jason.decode!())["props"]
-  @maps [{"twilight_tower", 8}, {"santas_grotto", 16}]
+  @maps [{"twilight_tower", 8}]
   @ids Enum.map(@maps, &elem(&1, 0))
 
   def options, do: Enum.map(@ids, &{layout(&1).name, &1})

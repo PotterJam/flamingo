@@ -62,7 +62,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Arena.input(countdown, :b, :ready) == countdown
   end
 
-  test "both maps count down three seconds without running bots or banking player actions" do
+  test "every map counts down three seconds without running bots or banking player actions" do
     for {_, map} <- Level.options() do
       state = start(%{map: map, bots: 1, bots_fire: true})
       input = %{move: {1, 0}, aim: 0, fire: true, throw: true, reload: false, view_tick: 0}
@@ -1004,27 +1004,11 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert {:error, :arena_full} = Arena.admit_member(state, %{id: :c, name: "c"}, %{})
   end
 
-  test "grotto starts are at least 1.5 seconds apart with cover within half a second" do
-    %{spawns: starts, pieces: pieces} = Level.layout("santas_grotto")
-    speed = Rules.world("santas_grotto").speed
-    cover = Enum.filter(pieces, &(&1.blocks_view and not Map.has_key?(&1, :inward)))
-
-    for a <- starts do
-      assert Enum.any?(cover, &(Geometry.separation(a, &1) <= speed / 2))
-
-      for b <- starts, a < b do
-        assert Geometry.distance(a, b) >= 1.5 * speed
-      end
-    end
-  end
-
-  test "bots fill only vacant grotto starts and players spawn out of sight each round" do
-    state = start(%{map: "santas_grotto", bots: 15})
+  test "bots fill only vacant starts and players spawn out of sight each round" do
+    state = start(%{bots: 7})
     {:continue, reset} = Arena.tick(%{state | phase: :round_over, resume_at: state.tick})
-    starts = Level.layout("santas_grotto").spawns
+    starts = state.level.layout.spawns
 
-    assert map_size(state.bots) == 14
-    assert map_size(state.players) == 16
     assert Map.take(state.players.b, [:x, :y]) == hd(starts)
     assert Map.take(reset.players.b, [:x, :y]) == Enum.at(starts, 1)
 
@@ -1033,13 +1017,13 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert {:error, :arena_full} = Arena.admit_member(reset, candidate, context)
     {:ok, %{state: vacancy}} = Arena.remove_member(reset, :a, %{}, %{})
     {:ok, %{state: joined}} = Arena.admit_member(vacancy, candidate, context)
-    assert Map.take(joined.players.c, [:x, :y]) == Enum.at(starts, 2)
+    assert Map.take(joined.players.c, [:x, :y]) == hd(starts)
 
     for round <- [state, reset] do
       positions = for {_, player} <- round.players, do: Map.take(player, [:x, :y])
 
       assert length(Arena.frame(round).pickups) == 2
-      assert length(Enum.uniq(positions)) == 16
+      assert length(Enum.uniq(positions)) == 8
       assert positions -- starts == []
     end
   end
@@ -1072,16 +1056,13 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert MapSet.new(duel, & &1.player) == MapSet.new([:a, :b])
   end
 
-  test "pings start once a quarter of sixteen are left even if the fallen leave the room" do
-    full = game({35, 41}, {33, 41}, %{map: "santas_grotto", bots: 14})
-    ids = [:a, :b, "bot-1", "bot-2"]
-
-    assert pings(survivors(full, ["bot-3" | ids]), 60 * 30) == []
-
-    {:continue, quarter} = Arena.tick(survivors(full, ids))
+  test "pings start for the last two of eight even if the fallen leave the room" do
+    full = game({35, 41}, {33, 41}, %{bots: 6})
+    ids = [:a, :b]
+    {:continue, duel} = Arena.tick(survivors(full, ids))
 
     emptied =
-      Enum.reduce(Map.keys(full.players) -- ids, quarter, fn id, state ->
+      Enum.reduce(Map.keys(full.players) -- ids, duel, fn id, state ->
         {:ok, %{state: state}} = Arena.remove_member(state, id, nil, %{})
         state
       end)

@@ -15,7 +15,6 @@ import type { Scene } from "./scene";
 import { drawBlast, drawGrenade, drawScorch } from "./grenades";
 import { drawPickup } from "./pickups";
 import { createStrides } from "./stride";
-import { createGroundLights } from "./groundLights";
 import { layer } from "./office";
 import { createWorld } from "./gpu";
 import type { Sight } from "./webgl";
@@ -25,10 +24,9 @@ const YOU = "#f472b6";
 export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scene: Scene, host?: HTMLElement) => {
   const { room, cover } = scene;
   const fog = createFogMask();
-  const groundLights = createGroundLights(world.decals);
   const drawHud = createHud(ctx, world, scene);
   const study = document.querySelector("#arena-respawn") && location.hash;
-  const models = prepareModels(scene.art, world.level);
+  const models = prepareModels(scene.art);
   const compare = study === "#compare" ? compareModels(ctx, world, room.lighting) : null;
   const output = host && !compare ? createWorld(host, world, scene) : undefined;
   let film: ReturnType<typeof createFilm> | undefined;
@@ -69,7 +67,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     actors = 0;
     heldSize = hold ? { width, height } : null;
     let showPair = false;
-    const gpu = output?.start(ctx.canvas, camera, seen, groundLights, time, effects, tracers);
+    const gpu = output?.start(ctx.canvas, camera, seen, time, effects, tracers);
     mode = gpu?.mode ?? "Canvas 2D";
     if (gpu && film) {
       film.stop();
@@ -202,7 +200,6 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       }
       const { left, top } = scenery.area;
       ctx.drawImage(scenery.floor, left, top);
-      groundLights?.(ctx, camera, time);
       ctx.save();
       ctx.globalAlpha = 0.55;
       ctx.drawImage(scenery.casts, left, top);

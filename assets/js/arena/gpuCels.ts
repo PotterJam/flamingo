@@ -7,7 +7,6 @@ import { linkProgram } from "./film";
 import type { Lighting } from "./office";
 import type { Player, World } from "./protocol";
 import { reliefShader } from "./relief";
-import { animals } from "./stride";
 import { clip, type Camera, type Device } from "./webgl";
 
 const vertex = `
@@ -26,11 +25,10 @@ ${clip}
 uniform sampler2D sheet, palette, limbs, held, metal, spill, stride;
 uniform mat3 bodyPose, grip, stridePose;
 uniform vec4 light, itemRect;
-uniform vec3 paint;
 uniform vec2 centre, itemLight, shadow, strideLight;
 uniform float scale;
-uniform int species, count, heads, brim;
-uniform bool striding, relief;
+uniform int count;
+uniform bool striding;
 in vec2 local, point;
 out vec4 result;
 
@@ -38,7 +36,6 @@ vec3 surface(sampler2D cel, ivec2 p){
   if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,ivec2(288))))return vec3(0.);
   return texelFetch(cel,p,0).rgb;
 }
-int material(sampler2D cel, ivec2 p){return int(round(surface(cel,p).b*255.))%count;}
 ${reliefShader}
 float depth(vec2 n){return round(127.5*sqrt(max(0.,1.-dot(n,n))))/127.5;}
 vec4 colour(sampler2D lut,int id,int band){
@@ -51,23 +48,7 @@ vec4 shade(sampler2D cel, ivec2 p, vec4 light, float scale, bool lit){
   if(id==0||id>=count*10)return vec4(0.);
   if(!lit)return colour(palette,id,1);
   vec2 n=data.rg*2.-1.;
-  if(relief)return colour(palette,id,reliefBand(cel,p,id%count,vec3(n,depth(n)),light,scale));
-  float z=depth(n), side=dot(n,light.xy), d=side+z*light.z, len=length(light.xyz);
-  float cut=(paint.x+(.5-light.w)*.18)*len, glint=paint.y*len;
-  int m=id%count;
-  int caster=material(cel,p+ivec2(round(light.xy*scale*paint.z/light.z)));
-  bool receiver=(heads&(1<<m))==0;
-  int band=d<cut?0:1;
-  if(m>=brim)band=d<.29*len?0:d>.935*len?2:1;
-  else if(caster>=brim)band=0;
-  else if(m>=brim-2){if(d>.96*len)band=2;}
-  else if(receiver&&(heads&(1<<caster))!=0)band=0;
-  else if(species==${animals.indexOf("axolotl")}&&(m<=9||m==14)&&side>.82&&z<.4)band=3;
-  else if(species==${animals.indexOf("bunny")}&&(m<=6||(m>=8&&m<=10)||m==12||m==15)&&side>.73)band=2;
-  else if(species==${animals.indexOf("bear")}){
-    if(((m<=8||m==10)&&side>.764&&z<.625)||(m==4&&side>.53))band=2;
-  }else if(d>glint)band=2;
-  return colour(palette,id,band);
+  return colour(palette,id,reliefBand(cel,p,id%count,vec3(n,depth(n)),light,scale));
 }
 vec4 equipment(vec2 uv){
   if(any(lessThan(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))return vec4(0.);
@@ -110,9 +91,9 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
   gl.uniform1i(uniform("stride"), 9);
   const camera = uniform("camera"), centre = uniform("centre"), light = uniform("light"), shadow = uniform("shadow");
   const bodyPose = uniform("bodyPose"), grip = uniform("grip"), itemRect = uniform("itemRect"), itemLight = uniform("itemLight");
-  const scale = uniform("scale"), species = uniform("species"), brim = uniform("brim"), clipped = uniform("clipped");
+  const scale = uniform("scale"), clipped = uniform("clipped");
   const striding = uniform("striding"), stridePose = uniform("stridePose"), strideLight = uniform("strideLight");
-  const relief = uniform("relief"), paint = uniform("paint"), count = uniform("count"), heads = uniform("heads");
+  const count = uniform("count");
   const packed = (width: number, height: number, data: Uint8Array | Uint8ClampedArray) => {
     const image = texture(width, height);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -122,7 +103,7 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
   const metal = lut(equipmentPalette);
   const models = new Map<string, ReturnType<typeof prepare>>();
   const prepare = (animal: string, sheet: ImageData) => {
-    const { palette, colours, head, paint, brim } = modelPalette(animal, world.level);
+    const { palette, colours } = modelPalette(animal);
     const frames: WebGLTexture[] = [];
     const size = 288;
     const columns = sheet.width / size;
@@ -134,10 +115,7 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
       return frames[index];
     };
-    return {
-      surface, lut: lut(palette), paint, brim,
-      count: colours.length, heads: head.reduce((bits, flag, i) => bits | (Number(flag) << i), 0),
-    };
+    return { surface, lut: lut(palette), count: colours.length };
   };
   const items = new Map<Equipment, WebGLTexture>();
   const limbLayer = (size: number) => {
@@ -169,12 +147,7 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
     bind(5, metal);
     gl.uniform4f(camera, view.x, view.y, view.width, view.height);
     gl.uniform2f(centre, p.x, p.y);
-    if (!model.paint.relief) gl.uniform3f(paint, model.paint.cut, model.paint.glint, model.paint.reach);
-    gl.uniform1i(heads, model.heads);
     gl.uniform1i(count, model.count);
-    gl.uniform1i(brim, model.brim);
-    gl.uniform1i(relief, Number(!!model.paint.relief));
-    gl.uniform1i(species, animals.indexOf(p.animal));
     gl.uniform1i(clipped, Number(clip));
     if (p.weapon === "shotgun") gl.uniform4f(itemRect, -7, 10, 14, 32);
     else gl.uniform4f(itemRect, -4.75, 13, 9.5, 23);

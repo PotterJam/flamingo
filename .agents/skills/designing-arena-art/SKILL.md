@@ -48,7 +48,7 @@ For damage, follow [Arena destruction art](https://ampcode.com/artifacts/arena-d
 
 Check `film.ts` on the whole scene. Look for slight optical softness, grain and warmth bleeding around bright light. Keep camera motion smooth and the HUD crisp. Fix a weak silhouette in the drawing before turning up bloom or reducing resolution.
 
-For scenery, load [designing-arena-levels](../designing-arena-levels/SKILL.md). The period describes the paint. The [office](https://ampcode.com/threads/T-01a26b88-f78b-77b2-8b01-b95c90bc637e) is contemporary; its white walls were a poor fit for the [grotto](https://ampcode.com/threads/T-01a26b7b-7ac6-705f-b4e8-338b4f1b0529).
+For scenery, load [designing-arena-levels](../designing-arena-levels/SKILL.md). The period describes the paint. The [office](https://ampcode.com/threads/T-01a26b88-f78b-77b2-8b01-b95c90bc637e) is contemporary.
 
 ## Keep the previous version in view
 

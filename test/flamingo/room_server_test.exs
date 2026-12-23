@@ -345,10 +345,12 @@ defmodule Flamingo.RoomServerTest do
   test "guests can prepare the host's map without seeing private settings", %{room_id: room_id} do
     {:ok, alice, _} = join_connected(room_id, "Alice")
     {:ok, bob, _} = join_connected(room_id, "Bob")
-    draft = %{"map" => "santas_grotto", "custom_words" => "penguin"}
+    draft = %{"map" => "twilight_tower", "custom_words" => "penguin"}
     :ok = as_player(alice, fn -> Rooms.update_lobby(room_id, :arena, draft) end)
 
-    assert {:ok, %{arena_map: "santas_grotto", settings_draft: draft}} = snapshot_as(room_id, bob)
+    assert {:ok, %{arena_map: "twilight_tower", settings_draft: draft}} =
+             snapshot_as(room_id, bob)
+
     assert draft == %{}
   end
 
@@ -1260,20 +1262,16 @@ defmodule Flamingo.RoomServerTest do
 
   test "an oversized lobby can retry Arena after a player leaves", %{room_id: room_id} do
     tokens =
-      for n <- 1..17 do
+      for n <- 1..9 do
         {:ok, token, _} = join_connected(room_id, "Player #{n}")
         token
       end
 
-    assert {:error, {:arena_capacity, 16}} =
-             start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "santas_grotto"})
-
-    :ok = leave_as(room_id, List.last(tokens))
-
     assert {:error, {:arena_capacity, 8}} =
              start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "twilight_tower"})
 
-    assert :ok = start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "santas_grotto"})
+    :ok = leave_as(room_id, List.last(tokens))
+    assert :ok = start_game_as(room_id, hd(tokens), %{game_mode: :arena, map: "twilight_tower"})
     assert {:error, :arena_full} = Rooms.join(room_id, "Late")
   end
 
@@ -1281,9 +1279,9 @@ defmodule Flamingo.RoomServerTest do
     room_id: room_id
   } do
     {:ok, token, _} = join_connected(room_id, "Sam", %{"head" => 9})
-    :ok = start_game_as(room_id, token, %{game_mode: :arena, map: "santas_grotto"})
+    :ok = start_game_as(room_id, token, %{game_mode: :arena, map: "twilight_tower"})
 
-    {:ok, %{map: "santas_grotto"}} = Rooms.open_channel(room_id, token)
+    {:ok, %{map: "twilight_tower"}} = Rooms.open_channel(room_id, token)
     assert_receive {:frame, %{phase: :loading, countdown: nil}}, 1_000
     Rooms.input(room_id, :ready)
 

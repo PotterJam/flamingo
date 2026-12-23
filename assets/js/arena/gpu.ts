@@ -7,7 +7,6 @@ import { layer } from "./office";
 import type { World } from "./protocol";
 import type { Scene } from "./scene";
 import type { Effects } from "./effects";
-import type { createGroundLights } from "./groundLights";
 import { drawTracer, marks, type Tracer } from "./tracer";
 import { blastFrame, blastLight, drawScorch } from "./grenades";
 import { drawImpact, drawRays, drawSpray, drawStains, washes } from "./ink";
@@ -376,7 +375,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   let fade: WebGLTexture;
   let fading = false;
-  const begin = (size: World["view"], next: Camera, seen: Sight | null, lights: ReturnType<typeof createGroundLights>, time: number, effects: Effects, tracers: Tracer[]) => {
+  const begin = (size: World["view"], next: Camera, seen: Sight | null, time: number, effects: Effects, tracers: Tracer[]) => {
     camera = next;
     const capacity = Math.max(tiles.length, effects.splats.length) * 10;
     if (batch.length < capacity) batch = new Float32Array(capacity * 2);
@@ -424,11 +423,6 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     }
     if (tower) tower.layer("ground");
     if (ground) stamp(ground, width / 2, height / 2, width, height);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-    for (const { x, y, halo, brightness } of lights?.bulbs ?? []) {
-      if (visible(x, y, halo.width / 2)) stamp(upload(halo), x, y, halo.width, halo.height, 0, brightness(time));
-    }
-    over();
     if (casts) stamp(casts, width / 2, height / 2, width, height, 0, 0.55);
     gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
     if (contact) stamp(contact, width / 2 + 1, height / 2 + 3, width, height, 0, 0.55);

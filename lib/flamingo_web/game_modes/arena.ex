@@ -41,6 +41,7 @@ defmodule FlamingoWeb.GameModes.Arena do
     ~H"""
     <div class="mb-4 space-y-1">
       <.input
+        :if={length(Level.options()) > 1}
         field={@form[:map]}
         type="select"
         label="Map"

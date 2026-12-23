@@ -44,7 +44,7 @@ Choose wall colours for this map. White plaster might suit an office and drain t
 
 ## Light the activity in each room
 
-Pick the first thing the eye should find on either side of a doorway. Vary the size, colour and spacing of the pools to tell those rooms apart. In the grotto, small amber pools gather around the hearth and dinner table. Broad blue overheads run along the warehouse aisles. The workshop mixes cool assembly lines with warm task lights at the benches. Choose a fresh balance for each setting.
+Pick the first thing the eye should find on either side of a doorway. Vary the size, colour and spacing of the pools to tell those rooms apart. For example, small amber pools gather around a hearth and dinner table, while broad blue overheads run along warehouse aisles. Choose a fresh balance for each setting.
 
 **The roof is invisible. Keep the light from ceiling fixtures, but never draw the fixtures in play.** This includes pendants over desks and tables. Keep their placement in the editor. A lamp standing on a desk is visible. Start its glow at the bulb, even when the desk rotates.
 
