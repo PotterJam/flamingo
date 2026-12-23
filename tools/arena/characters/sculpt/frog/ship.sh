@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/../../../../.."; cp /tmp/frog3d/model.blend tools/arena/characters/frog.blend; ~/pv/bin/python -B tools/arena/characters/sculpt/frog/movests.py > /tmp/moves.log; ANIMAL=frog bash tools/arena/characters/sculpt/frog/sheet.sh; ls -la priv/static/images/arena/frog*.webp >> /tmp/sheet.log

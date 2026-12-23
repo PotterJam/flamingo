@@ -1,6 +1,6 @@
 # Arena character capture contract
 
-For a fresh interpretation, use only the matching `priv/static/images/arena/winners/<animal>.webp`, primary reference crops, technique notes and geometry-free `tools/arena/characters/relief.py`. Keep existing models, sprite sheets, gameplay comparisons and drawing code out of the design pass. If separate artists are requested, give each an isolated workspace with those inputs. Collect the self-contained model, palette, numbered studies, motion preview and decisions before comparing with the game. For a revision, edit the selected `.blend` directly.
+For a fresh interpretation, use only the matching `priv/static/images/arena/winners/<animal>.webp`, primary reference crops, technique notes and geometry-free `tools/arena/characters/relief.py`. Keep existing models, sprite sheets, gameplay comparisons and drawing code out of the design pass. If separate artists are requested, give each an isolated workspace with those inputs. Collect the self-contained model, palette, numbered studies, motion preview and decisions before comparing with the game. For a small revision, edit the selected `.blend` directly. To reshape an animal or start a new one, use the [sculpting scripts](../../../../tools/arena/characters/sculpt/README.md).
 
 ## Fit the player and animate the weight
 
