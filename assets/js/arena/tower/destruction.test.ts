@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import models from "../../../../priv/static/images/arena/tower.json";
 import type { Piece } from "../protocol";
+import { destruction } from "./destruction";
 import { fracture } from "./fracture";
 import { lounge } from "./lounge";
 import { model, stride } from "./mesh";
 import { partition } from "./structure";
-import { tumble } from "./tumble";
+import { pack, tumble } from "./tumble";
 import { wall } from "./wall";
 
 const pane: Piece = { x: 10, y: 30, w: 30, h: 6, c: 0, s: 1, material: "glass", hits: 1 };
@@ -39,22 +40,22 @@ test("the terrace seat releases its pillow and then its arm before breaking apar
   expect(fracture(seat, stages[2]).length).toBeGreaterThan(stages[2].parts.length);
 });
 
-test("a rotated pane tumbles in the shot direction and settles identically with motion disabled", () => {
+test("a rotated pane tumbles in the shot direction and settles where a finished flight would", () => {
   const m = model();
   partition(m, "glass", pane.w, pane.h);
   const chunks = fracture(pane, m);
   expect(chunks.length).toBeGreaterThan(1);
 
-  const flight = tumble(chunks, pane, 7, 0);
+  const flight = tumble(pack(chunks), pane, 7, 0);
   expect(flight.pose(.14)).toBe(true);
   const heights = () => flight.data.filter((_, i) => i % stride === 2);
   expect(Math.min(...heights())).toBeGreaterThan(0);
   expect(flight.pose(1)).toBe(false);
 
-  const still = tumble(chunks, pane, 7, 0);
+  const still = tumble(pack(chunks), pane, 7, 0);
   expect(still.pose(Infinity)).toBe(false);
   expect(still.data).toEqual(flight.data);
-  const reverse = tumble(chunks, pane, 7, 180);
+  const reverse = tumble(pack(chunks), pane, 7, 180);
   reverse.pose(1);
   let offset = 0;
   for (const chunk of chunks) {
@@ -76,8 +77,62 @@ test("a wall opens at the top on the first hit and falls flat on the second", ()
   expect(lost.length).toBeGreaterThan(0);
   for (const chunk of lost) expect(Math.min(...levels(chunk))).toBeGreaterThan(20);
 
-  const flight = tumble(fracture(piece, opened), piece, 7, 90);
+  const flight = tumble(pack(fracture(piece, opened)), piece, 7, 90);
   expect(Math.max(...levels(flight.data))).toBeGreaterThan(40);
   flight.pose(Infinity);
   expect(Math.max(...levels(flight.data))).toBeLessThan(piece.h);
+});
+
+const demolish = (piece: Piece) => {
+  const uploads: number[][] = [];
+  const gl = {
+    bindBuffer() {}, deleteBuffer() {}, deleteVertexArray() {},
+    bufferData: (_: number, data: Float32Array) => uploads.push(Array.from(data)),
+  };
+  const cover = { props: { tiles: [{ id: 0, piece, stage: 0 }] }, broken: new Map<number, number>(), revision: 0 };
+  const build = (name: string, w: number, h: number, damage: number) => {
+    const m = model();
+    if (name === "glass") partition(m, name, w, h);
+    else lounge(m, models, name, damage);
+    return m;
+  };
+  const { advance, wreckage } = destruction(gl as never, cover as never, build, () => ({}) as never);
+  advance(0);
+
+  return {
+    wreckage,
+    show(time: number, stage: number, direction?: number) {
+      cover.props.tiles[0].stage = stage;
+      cover.broken = new Map(direction === undefined ? [] : [[0, direction]]);
+      cover.revision++;
+      uploads.length = 0;
+      advance(time);
+      return uploads;
+    },
+  };
+};
+
+test("a corrected shot direction moves the debris without launching it again", () => {
+  for (const age of [.1, 5]) {
+    const predicted = demolish(pane), confirmed = demolish(pane);
+    predicted.show(1, 0, 0);
+    confirmed.show(1, 0, 180);
+
+    expect(predicted.show(1 + age, 0, 180)).toEqual(confirmed.show(1 + age, 0, 180));
+    expect(predicted.wreckage.length).toBe(1);
+  }
+});
+
+test("a prop that skips a stage drops both parts at once, and a new round clears them", () => {
+  const seat: Piece = { ...pane, material: "terrace-seat", hits: 3, w: 84, h: 38 };
+  const intact = model();
+  lounge(intact, models, seat.material, 0);
+  const lost = intact.parts.filter(({ name }) => name === "pillow" || name === "wing-l");
+
+  const prop = demolish(seat);
+  const [dropped] = prop.show(1, 2);
+  expect(dropped.length / stride).toBe(lost.reduce((sum, { count }) => sum + count, 0));
+
+  prop.show(2, 0);
+  expect(prop.wreckage).toEqual([]);
 });
