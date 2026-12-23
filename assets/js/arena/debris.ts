@@ -370,16 +370,21 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
       bottom = Math.max(bottom, y + radius);
     }
 
-    const floor = layer(Math.ceil((right - left) * scale), Math.ceil((bottom - top) * scale));
+    const born = animate ? performance.now() : -Infinity;
+    return { piece, born, parts, left, top, width: right - left, height: bottom - top };
+  };
+
+  const bursts: (ReturnType<typeof burst> & { floor?: CanvasRenderingContext2D })[] = [];
+  const scatter = (id: number, direction: number, animate: boolean) => {
+    bursts.push(burst(id, direction, animate));
+  };
+
+  const prepareFloor = ({ left, top, width, height }: ReturnType<typeof burst>) => {
+    const floor = layer(Math.ceil(width * scale), Math.ceil(height * scale));
     floor.scale(scale, scale);
     floor.translate(-left, -top);
     floor.imageSmoothingQuality = "high";
-    return { piece, born: animate ? performance.now() : -Infinity, parts, floor, left, top };
-  };
-
-  const bursts: ReturnType<typeof burst>[] = [];
-  const scatter = (id: number, direction: number, animate: boolean) => {
-    bursts.push(burst(id, direction, animate));
+    return floor;
   };
 
   const draw = (ctx: CanvasRenderingContext2D | {
@@ -391,7 +396,8 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
     const now = performance.now();
     for (const burst of bursts) {
       if (!burst.parts.length) continue;
-      const { piece: p, born, floor } = burst;
+      const { piece: p, born } = burst;
+      const floor = burst.floor ??= prepareFloor(burst);
       const glass = p.material === "glass";
       burst.parts = burst.parts.filter((part) => {
         const { sprite, size, start, duration } = part;
@@ -438,7 +444,9 @@ export const createDebris = ({ pieces, level }: Level, lighting: Lighting, { loa
         return t < 1;
       });
     }
-    for (const { floor: { canvas }, left, top, parts } of bursts) {
+    for (const { floor, left, top, parts } of bursts) {
+      if (!floor) continue;
+      const { canvas } = floor;
       if ("settled" in ctx) ctx.settled(canvas, left, top, scale, parts.length);
       else ctx.drawImage(canvas, left, top, canvas.width / scale, canvas.height / scale);
     }

@@ -384,7 +384,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       explosion = upload(sheet.canvas);
       sheet.canvas.width = 0;
     }
-    if (!fragments && cover.fragments) {
+    if (!tower && !fragments && cover.fragments) {
       const { width, height } = cover.fragments;
       const sheet = layer(width, height);
       sheet.drawImage(cover.fragments, 0, 0);
