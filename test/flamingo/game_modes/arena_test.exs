@@ -337,6 +337,57 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{shots: [%{hit: :b}], players: %{a: %{ammo: 10, seq: 20}, b: %{health: 32}}} = state
   end
 
+  test "flooding moves cannot outrun the clock beyond one burst of lag" do
+    state = game({10, 3}, {14, 3})
+    state = put_in(state.level.walls, [])
+    start = state.players.a.x
+
+    flood = fn state ->
+      state =
+        Enum.reduce(1..44, state, fn n, state ->
+          input = %{
+            seq: state.players.a.seq + n,
+            move: {1, 0},
+            aim: 0,
+            fire: false,
+            reload: false
+          }
+
+          Arena.input(state, :a, input)
+        end)
+
+      elem(Arena.tick(state), 1)
+    end
+
+    first = flood.(state)
+    assert %{x: x, seq: 44} = first.players.a
+    assert x == start + 176
+
+    later = Enum.reduce(1..30, first, fn _, state -> flood.(state) end)
+    assert later.players.a.x == start + 176 + 240
+  end
+
+  test "moves delayed by a lag spike all count, again and again" do
+    state = game({10, 3}, {14, 3})
+    state = put_in(state.level.walls, [])
+    move = %{move: {1, 0}, aim: 0, fire: false, reload: false}
+
+    lagged =
+      Enum.reduce(1..210, state, fn seq, state ->
+        state = Arena.input(state, :a, Map.put(move, :seq, seq))
+        if rem(seq, 21) == 0, do: deliver(state), else: hold(state)
+      end)
+
+    assert lagged.players.a.x == state.players.a.x + 210 * 8
+  end
+
+  defp hold(state) do
+    {:continue, next} = Arena.tick(%{state | inputs: %{}})
+    %{next | inputs: state.inputs}
+  end
+
+  defp deliver(state), do: elem(Arena.tick(state), 1)
+
   test "a throw queued with an early shot executes once on the first ready tick" do
     state = game({10, 3}, {14, 3}) |> fire()
     state = Enum.reduce(1..3, state, fn _, state -> elem(Arena.tick(state), 1) end)

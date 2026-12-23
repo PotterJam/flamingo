@@ -3,6 +3,7 @@ defmodule Flamingo.GameModes.Arena do
     Bots,
     Grenades,
     Level,
+    Pace,
     Pickups,
     Pings,
     Rules,
@@ -219,7 +220,7 @@ defmodule Flamingo.GameModes.Arena do
 
     {players, {fired, grenades, tosses}, pending, paths} =
       Enum.reduce(state.players, initial, fn {id, player}, {players, actions, pending, paths} ->
-        player = Shots.tick(player)
+        player = player |> Shots.tick() |> Pace.tick()
 
         batch = Enum.reverse(Map.get(inputs, id, []))
 
@@ -472,6 +473,7 @@ defmodule Flamingo.GameModes.Arena do
   defp fresh(point, seq, name, animal) do
     point
     |> Map.merge(Shots.loaded())
+    |> Map.merge(Pace.rested())
     |> Map.merge(%{
       seq: seq,
       stun: 0,
@@ -517,7 +519,7 @@ defmodule Flamingo.GameModes.Arena do
          {%{alive: true, stun: 0} = before, {fired, grenades, tosses}},
          walls
        ) do
-    player = %{Rules.move(before, input.move, walls) | aim: input.aim, seq: input.seq}
+    player = %{Pace.move(before, input, walls) | aim: input.aim, seq: input.seq}
 
     if input[:toss] && player.weapon == :shotgun do
       gun = Tosses.launch(id, player)
