@@ -80,6 +80,21 @@ test("blur preserves free camera but a round reset follows even without a living
   input.stop();
 });
 
+test("Space dashes once per press while playing and leaves the spectator camera alone", () => {
+  const { input } = mount();
+  const press = (repeat: boolean) => window.dispatchEvent(Object.assign(new Event("keydown"), { code: "Space", repeat }));
+
+  press(false);
+  expect(input.sample(player).dash).toBe(true);
+  press(true);
+  expect(input.sample(player).dash).toBe(false);
+
+  input.spectator(true);
+  press(false);
+  expect(input.sample(player).dash).toBe(false);
+  input.stop();
+});
+
 test("F throws once per press even when held", () => {
   const { input } = mount();
   const press = (repeat: boolean) => window.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyF", repeat }));

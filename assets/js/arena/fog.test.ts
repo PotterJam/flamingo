@@ -23,6 +23,7 @@ const world: World = {
   speed: 240,
   tick_rate: 30,
   toss: { step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24 },
+  dash: { ticks: 6, recharge: 36, boost: 3 },
   pistol: { magazine: 12, cooldown: 5, reload: 36, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, variation: 0, spread: [-0.3, 0, 0.3] },
 };
@@ -41,6 +42,8 @@ const cat = {
   ammo: world.pistol.magazine,
   grenades: 1,
   stun: 0,
+  dash: 0,
+  heading: 0,
   cooldown: 0,
   reloading: 0,
 };
@@ -81,7 +84,7 @@ test("a refreshed player keeps a five-tick cadence with three ticks of input lag
     const cooldown = ack === 0 ? 0 : 5 - ((ack - 1) % 5);
     prediction.reconcile({ ...cat, seq: 500 + ack, ammo, cooldown }, "playing");
 
-    const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: tick === 7, toss: false, reload: false, view_tick: tick });
+    const { input, event } = prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: tick === 7, toss: false, dash: false, reload: false, view_tick: tick });
     expect(input.throw).toBe(tick === 7);
     expect(input.fire).toBe(event === "fired");
     if (input.fire) fired.push(input.seq);
@@ -93,7 +96,7 @@ test("a refreshed player keeps a five-tick cadence with three ticks of input lag
 test("a toss predicts the pistol immediately and a stun cancels pending movement", () => {
   const prediction = predict(world, () => world);
   prediction.reconcile({ ...cat, weapon: "shotgun", ammo: 0, cooldown: 20 }, "playing");
-  const action = { x: 1, y: 0, aim: 0, fire: true, throw: false, toss: true, reload: false, view_tick: 0 };
+  const action = { x: 1, y: 0, aim: 0, fire: true, throw: false, toss: true, dash: false, reload: false, view_tick: 0 };
   expect(prediction.apply(action).input).toMatchObject({ toss: true, fire: false });
   expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 12 });
   expect(prediction.apply({ ...action, toss: false }).event).toBe("fired");
@@ -102,9 +105,25 @@ test("a toss predicts the pistol immediately and a stun cancels pending movement
   expect(prediction.gun()?.ammo).toBe(cat.ammo);
 });
 
+test("a predicted dash holds its heading and stays put when the server confirms it", () => {
+  const prediction = predict(world, () => world);
+  const step = (x: number, y: number) =>
+    prediction.apply({ x, y, aim: 0, fire: true, throw: true, toss: false, dash: true, reload: false, view_tick: 0 });
+
+  prediction.reconcile({ ...cat, x: 40, y: 20 }, "playing");
+  expect(step(1, 0).input).toMatchObject({ fire: false, throw: false });
+  for (let i = 0; i < 5; i++) step(0, 1);
+  expect(prediction.position()).toMatchObject({ x: 184, y: 20, dash: 37 });
+
+  prediction.reconcile({ ...cat, seq: 2, x: 88, y: 20, dash: 41 }, "playing");
+  expect(prediction.position()).toMatchObject({ x: 184, y: 20, dash: 37 });
+  expect(step(0, 1).event).toBe("fired");
+  expect(prediction.position()).toMatchObject({ x: 184, y: 28 });
+});
+
 test("a batched acknowledgment does not restart the cooldown or replay blocked clicks", () => {
   const prediction = predict(world, () => world);
-  const click = (toss = false) => prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: toss, toss: false, reload: false, view_tick: 0 });
+  const click = (toss = false) => prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: toss, toss: false, dash: false, reload: false, view_tick: 0 });
 
   prediction.reconcile(cat, "playing");
   expect(click().event).toBe("fired");
@@ -206,7 +225,7 @@ test("the last step stops at impact and cannot replay at the next spawn", () => 
   const prediction = predict(world, () => world);
   prediction.reconcile(cat, "playing");
 
-  const step = (attack = false) => prediction.apply({ x: 1, y: 0, aim: 0, fire: attack, throw: attack, toss: false, reload: false, view_tick: 0 });
+  const step = (attack = false) => prediction.apply({ x: 1, y: 0, aim: 0, fire: attack, throw: attack, toss: false, dash: false, reload: false, view_tick: 0 });
   step();
   step(true);
   expect(prediction.drawn(0.5)?.x).toBe(212);
@@ -241,7 +260,7 @@ test("only movement after the breaking input crosses the pane during replay", ()
   cover.receive(frame, 0);
   prediction.reconcile(player, "playing");
   for (const seq of [1, 2, 3, 4]) {
-    prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, throw: false, toss: false, view_tick: 0 });
+    prediction.apply({ x: 1, y: 0, aim: 0, fire: seq === 3, reload: false, throw: false, toss: false, dash: false, view_tick: 0 });
     if (seq === 3) cover.predict(seq, [{ impacts: [pane], aim: 0 }]);
   }
   expect(prediction.position()?.x).toBe(126);
@@ -260,7 +279,7 @@ test("a local throw predicts the rebound before acknowledgement and yields to th
     shots: [], broken: [], damage: {}, pickups: [], collected: [], pings: [], grenades: [], blasts: [],
   };
   view.push(frame);
-  const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, reload: false, view_tick: 10 };
+  const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, dash: false, reload: false, view_tick: 10 };
   view.toss(me, input, 0);
   expect(view.snapshot(10).pickups).toMatchObject([{ x: 55, ammo: 0 }]);
   expect(view.snapshot(10.5).pickups[0].x).toBeGreaterThan(55);
@@ -303,8 +322,8 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
   const room = { ...world, pieces: [pane] };
   const remote = interpolate(room);
   const cover = createDestruction(room);
-  const observer = createEffects({ matches: true });
-  const victim = createEffects({ matches: true });
+  const observer = createEffects();
+  const victim = createEffects();
   cover.receive({ round: 1, broken: [], damage: {}, blasts: [] }, 0);
   const shot = { shooter: cat.id, hit: "victim", lethal: true, damage: 34, x1: 200, y1: 108, x2: 60, y2: 108 };
   const frame: Frame = {
@@ -326,8 +345,9 @@ test("a remote break and lethal spray arrive once with the tracer, even when ren
     observer.present(due, room.you);
     victim.present(due, shot.hit);
   }
-  const count = victim.frame(performance.now(), shot.hit).splats.length;
-  expect(observer.frame(performance.now(), room.you).splats).toHaveLength(count);
+  const landed = performance.now() + 1000;
+  const count = victim.frame(landed, shot.hit).splats.length;
+  expect(observer.frame(landed, room.you).splats).toHaveLength(count);
   expect(cover.present(visible.due[0], 1)?.shattered).toEqual([pane]);
   expect(cover.displayed.pieces).toEqual([]);
   expect(remote.shots(12)).toEqual({ due: [], tracers: [{ ...shot, age: 2 }] });

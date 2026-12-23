@@ -1,8 +1,11 @@
 import { layer, type Lighting } from "./office";
+import { paints } from "./celPaint";
 import { festive } from "./festive";
 import type { DrawModel } from "./blender";
 import type { Equipment } from "./equipment";
 import type { Player, World } from "./protocol";
+import { choreography, divePose, fallPose, recoilPose } from "./choreography";
+import { turnHips, type Hips } from "./hips";
 import { animals } from "./stride";
 
 export const characterLayer = () => {
@@ -13,9 +16,6 @@ export const characterLayer = () => {
 };
 
 const character = characterLayer();
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const breakfall = [2, 2, 2, 2, 12, 2, 2, 2, 2, 2].flatMap((ticks, pose) => Array<number>(ticks).fill(pose));
-const grip = [0.32, 0.71, 1, 0.96, 1, 0.945, 0.8, 0.56, 0.3, 0.06];
 
 type Pose = { x: number; y: number; time: number; angle: number };
 type Link = { dx: number; dy: number; dz: number; vx: number; vy: number; vz: number };
@@ -30,6 +30,7 @@ export type Motion = Pose & {
     turn: number;
     pivot: number;
     release: number;
+    hips: Hips;
   };
 };
 const ink = "#21192f",
@@ -79,11 +80,10 @@ export function drawCharacter(
   const id = Math.max(0, animals.indexOf(player.animal));
   const light = lighting.at(x, y);
   const { speed } = world;
-  const kick = player.cooldown / world[player.weapon].cooldown;
   const hurt = player.health < world.max_health;
   const critical = player.health <= world.max_health / 3;
   const droop = critical ? 1 : hurt ? 0.45 : 0;
-  const breath = reducedMotion.matches ? 0 : Math.sin(Math.floor(time * 12) * 0.22) * 0.32;
+  const breath = Math.sin(Math.floor(time * 12) * 0.22) * 0.32;
   const [hair, low, shine, coat, fold, skin] = colours[id];
   const flamingo = id === 0,
     penguin = id === 1;
@@ -266,13 +266,23 @@ export function drawCharacter(
   }
 
   if (drawModel && player.stun) {
-    const remaining = Math.round(player.stun * breakfall.length);
-    const pose = reducedMotion.matches ? 4 : breakfall[breakfall.length - remaining];
-    drawModel(c, light, 38 + pose, player.id, time);
-    const lean = grip[pose];
-    c.translate(-11 * lean, 18 - lean);
-    c.rotate(-1.17 * lean);
+    const { fall } = choreography(player.animal);
+    const pose = fallPose(fall, player.stun);
+    const [gripX, gripY, tilt] = fall.grips[pose];
+
+    drawModel(c, light, fall.start + pose, player.id, time);
+    c.translate(gripX, gripY);
+    c.rotate(tilt);
     c.translate(0, -14);
+    return drawHeld();
+  }
+
+  const dive = drawModel && divePose(player.animal, world, player);
+  if (dive) {
+    const lead = player.heading - angle;
+    c.rotate(Math.atan2(Math.sin(lead), Math.cos(lead)) * dive.lean);
+    drawModel(c, light, dive.frame, player.id, time);
+    c.translate(0, dive.grip - 14);
     return drawHeld();
   }
 
@@ -288,6 +298,7 @@ export function drawCharacter(
     turn: 0,
     pivot: 0,
     release: time,
+    hips: { angle: 0, reversed: false },
   });
   const dt = time - gait.time;
   if (dt > 0) {
@@ -333,9 +344,33 @@ export function drawCharacter(
   const pivot = gait.pivot * [1, 0.72, 0.32, 0][beat];
   const brace = Math.abs(pivot);
   const sink = compression[step % 4] * pace + brace * (stocky ? 1.5 : 0.95);
+  const poseFor = (step: number) => {
+    if (brace > 0.45) return pivot < 0 ? 9 : 10;
+    if (Math.hypot(carry, drift) - pace > 0.2) return 11;
+    return pace > 0.25 ? step + 1 : 0;
+  };
+
+  const { stride, guns } = choreography(player.animal);
+  const gun = guns[player.weapon];
+  const { cooldown } = world[player.weapon];
+  const wounds = critical ? 2 : hurt ? 1 : 0;
+  const posed = drawModel && gun.recoil;
+  const kick = posed ? 0 : player.cooldown / cooldown;
+  const recoil = posed && player.cooldown ? recoilPose(posed, wounds, cooldown - player.cooldown) : undefined;
+
+  if (drawModel && stride !== null) {
+    turnHips(gait.hips, across, forward, dt);
+    const { angle: hips, reversed } = gait.hips;
+
+    c.save();
+    c.rotate(hips - gait.turn * 0.4);
+    drawModel(c, light, stride + poseFor(reversed ? (8 - step) % 8 : step), `${player.id}/stride`, time);
+    c.restore();
+  }
+
   c.save();
   c.rotate(-gait.turn * (flamingo ? 0.7 : stocky ? 0.54 : 0.84));
-  both((side) => {
+  const drawFoot = (side: number) => {
     const pose = (step + (side === 1 ? 0 : 4)) % 8;
     const reach = [12, 6, -1, -8, -14, -10, -2, 7][pose] * [1.23, 0.77, 1, 1.1, 1.15, 1.3, 0.8, 1.12, 0.89, 0.82][id];
     const outside = side * pivot > 0;
@@ -408,10 +443,11 @@ export function drawCharacter(
       cel("M-3 8L-4 5 -2 0 2 -1 6 -5 4 3 5 7Z", "#31999c", "#1a526e", [[0, 3, 5, 6]]);
       p("#94ead2", "M1 3L6 -5 4 2Z", 0);
     }
-  });
+  };
+  if (!drawModel || stride === null) both(drawFoot);
   c.restore();
-  if ((flamingo && !drawModel) || id === 2 || cat || dog) drawTrail(support);
-  if (bunny) cel("M-4 -13Q-5 -19 0 -19Q5 -19 4 -13L0 -10Z", hair, low, [[0, -15, 5, 5]]);
+  if (((flamingo || id === 2) && !drawModel) || cat || dog) drawTrail(support);
+  if (bunny && !drawModel) cel("M-4 -13Q-5 -19 0 -19Q5 -19 4 -13L0 -10Z", hair, low, [[0, -15, 5, 5]]);
   if (pig) {
     p(null, "M0 -11Q6 -19 0 -19C-5 -19 -4 -14 -1 -16Q1 -18 -2 -19", 2.6);
     c.strokeStyle = hair;
@@ -427,15 +463,7 @@ export function drawCharacter(
 
   if (drawModel) {
     if (flamingo) drawTrail(support);
-    const row = critical ? 2 : hurt ? 1 : 0;
-    let pose = 0;
-    if (!reducedMotion.matches) {
-      if (brace > 0.45) pose = pivot < 0 ? 9 : 10;
-      else if (Math.hypot(carry, drift) - pace > 0.2) pose = 11;
-      else if (pace > 0.25) pose = step + 1;
-    }
-
-    drawModel(c, light, row * 12 + pose, player.id, time);
+    drawModel(c, light, recoil?.frame ?? gun.start + wounds * 12 + poseFor(step), player.id, time);
     return finish();
   }
 
@@ -689,12 +717,17 @@ export function drawCharacter(
     cel("M-5.5 0Q-6 -7 0 -7T5.5 0Q5 8 0 8Q-5 8 -5.5 0Z", "#79f1cc", "#268595", [[0, 0, 6, 8.4]]);
   }
 
-  if (world.level === "santas_grotto") festive(player.animal, p);
+  if (world.level === "santas_grotto" && !paints[player.animal].relief) festive(player.animal, p);
   finish();
 
   function finish() {
     c.restore();
-    c.translate(0, 4 - kick * 3);
+    const hold = drawModel ? gun.hold : 18;
+    const [gripX, gripY, tilt, length] = recoil?.grip ?? [0, hold - kick * 3, 0, 1];
+    c.translate(gripX, gripY);
+    c.rotate(tilt);
+    c.scale(1, length);
+    c.translate(0, -14);
     drawHeld();
   }
 

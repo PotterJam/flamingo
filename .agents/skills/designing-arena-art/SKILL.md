@@ -42,7 +42,7 @@ For menus and results, start with flat navy, ivory type and thin amber accents. 
 
 ## Time the interruption
 
-Step through `effects.ts` and `ink.ts` in `assets/js/arena/`, then watch at full speed. Sam wanted the [three-cel impact](https://ampcode.com/threads/T-01a269a5-36a2-717f-b5e5-26f734ed1e23) “directly on the kill frame”. Reserve the full-frame contrast change for the decisive hit. Use character colour for the finisher, monochrome and a brief hold for the victim. Check the recovery too: let colour return gradually. Preserve the reduced-motion version.
+Step through `effects.ts` and `ink.ts` in `assets/js/arena/`, then watch at full speed. Sam wanted the [three-cel impact](https://ampcode.com/threads/T-01a269a5-36a2-717f-b5e5-26f734ed1e23) “directly on the kill frame”. Reserve the full-frame contrast change for the decisive hit. Use character colour for the finisher, monochrome and a brief hold for the victim. Check the recovery too: let colour return gradually.
 
 For damage, follow [Arena destruction art](https://ampcode.com/artifacts/arena-destruction-art-b994b1c8-a532-42a1-bdc4-9fa69795afde). Sam rejected [generic cracks and plain triangles](https://ampcode.com/threads/T-ca421667-7086-423b-ab04-f6fdc8d9bf9a). Once the action stops, can someone tell what broke from the painted pieces alone?
 

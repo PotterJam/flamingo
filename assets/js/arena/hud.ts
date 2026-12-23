@@ -40,6 +40,7 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 type Style = ReturnType<typeof readStyle>;
 
 const drawHint = (ctx: CanvasRenderingContext2D, style: Style, key: string, label: string, color = style.ivory) => {
+  const width = key.length > 1 ? 44 : 18;
   ctx.save();
   ctx.scale(2 / 3, 2 / 3);
   ctx.font = style.name;
@@ -48,15 +49,15 @@ const drawHint = (ctx: CanvasRenderingContext2D, style: Style, key: string, labe
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.roundRect(-9, -17, 18, 17, 3);
+  ctx.roundRect(-9, -17, width, 17, 3);
   ctx.stroke();
   ctx.fill();
-  ctx.strokeText(label, 14, -4);
-  ctx.fillText(label, 14, -4);
+  ctx.strokeText(label, width - 4, -4);
+  ctx.fillText(label, width - 4, -4);
   ctx.shadowColor = "transparent";
   ctx.fillStyle = style.ink;
   ctx.textAlign = "center";
-  ctx.fillText(key, 0, -4);
+  ctx.fillText(key, width / 2 - 9, -4);
   ctx.restore();
 };
 
@@ -174,7 +175,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
     if (hud && !spectator) {
       const from = { x: hud.x - camera.x, y: hud.y - camera.y };
       for (const { x, y, age } of effects.pulses) {
-        drawEdgePulse(ctx, from, { x: x - camera.x, y: y - camera.y }, view, age, effects.reduced);
+        drawEdgePulse(ctx, from, { x: x - camera.x, y: y - camera.y }, view, age);
       }
     }
 
@@ -200,6 +201,11 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
           ctx.translate(grenadeRight + 18, -MARGIN);
           if (hud.grenades) {
             drawHint(ctx, style, "F", "THROW GRENADE");
+            ctx.translate(0, -17);
+          }
+
+          if (!hud.dash) {
+            drawHint(ctx, style, "SPACE", "DASH");
             ctx.translate(0, -17);
           }
 
@@ -245,7 +251,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
       }
 
       for (const { x, y, age } of effects.pulses) {
-        drawMapPulse(ctx, { x: x * scale, y: y * scale }, age, effects.reduced);
+        drawMapPulse(ctx, { x: x * scale, y: y * scale }, age);
       }
 
       ctx.translate(hud.x * scale, hud.y * scale);

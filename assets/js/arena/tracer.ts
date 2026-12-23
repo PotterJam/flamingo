@@ -40,25 +40,18 @@ const spark = new Path2D("M0 0 Q7 -3 16 -2 L12 -1 32 0 9 2Z M20 3 L27 5 25 3Z");
 const spray = [[-1.35, 26], [-0.92, 14], [-0.38, 36], [0.67, 21], [1.2, 40]];
 
 type Brush = CanvasRenderingContext2D;
-const gradient = (c: Brush) => {
-  const trail = c.createLinearGradient(0, 0, 100, 0);
-  trail.addColorStop(0, PAPER);
-  trail.addColorStop(0.45, "#ffbe78cf");
-  trail.addColorStop(1, "#ff774420");
-  c.fillStyle = trail;
-};
 
 export const marks = {
   line(c: Brush) {
     c.fillStyle = PAPER;
     c.fillRect(0, -0.8, 100, 1.6);
   },
-  pellet(c: Brush) {
-    gradient(c);
-    c.fillRect(0, -0.5, 100, 1);
-  },
   fragments(c: Brush) {
-    gradient(c);
+    const trail = c.createLinearGradient(0, 0, 100, 0);
+    trail.addColorStop(0, PAPER);
+    trail.addColorStop(0.45, "#ffbe78cf");
+    trail.addColorStop(1, "#ff774420");
+    c.fillStyle = trail;
     c.fill(fragments);
   },
   streak(c: Brush) {
@@ -102,7 +95,7 @@ export const marks = {
 
 type Stamp = (mark: keyof typeof marks, x: number, y: number, rotation: number, sx: number, sy: number, alpha: number) => void;
 
-export const drawTracer = (c: Brush | Stamp, shot: Tracer, ms: number, reduced: boolean) => {
+export const drawTracer = (c: Brush | Stamp, shot: Tracer, ms: number) => {
   if (ms >= 130) return;
 
   const dx = shot.x2 - shot.x1;
@@ -112,10 +105,10 @@ export const drawTracer = (c: Brush | Stamp, shot: Tracer, ms: number, reduced: 
   const pellet = shot.flash === "shotgun" || shot.flash === null;
   const start = Math.min(34, length);
   const span = length - start;
-  const travel = reduced ? 0 : Math.min(56, 20 + span / 8);
+  const travel = Math.min(56, 20 + span / 8);
   const head = ms >= travel ? span : span * (0.44 + 0.56 * ms / travel);
   const fade = Math.max(0, ms - travel) / (130 - travel);
-  const wake = reduced ? 0 : head * fade;
+  const wake = head * fade;
 
   const alpha = 1 - ms / 130;
   const mark = (name: keyof typeof marks, distance: number, sx: number, sy: number, opacity = alpha, turn = 0, offset = 0) => {
@@ -134,30 +127,26 @@ export const drawTracer = (c: Brush | Stamp, shot: Tracer, ms: number, reduced: 
   };
 
   if (pellet && span > 0) {
-    if (reduced) {
-      mark("pellet", 0, span / 100, 1);
-    } else {
-      const variation = Math.sin(angle * 73);
-      const reach = head + (span - head) * (0.25 + 0.4 * variation);
-      mark("fragments", wake, (reach - wake) / 100, 0.85 + variation * 0.35);
-    }
+    const variation = Math.sin(angle * 73);
+    const reach = head + (span - head) * (0.25 + 0.4 * variation);
+    mark("fragments", wake, (reach - wake) / 100, 0.85 + variation * 0.35);
   } else {
     mark("line", wake, (head - wake) / 100, 1);
   }
 
-  if (!pellet && !reduced && head > 16) {
+  if (!pellet && head > 16) {
     const tail = Math.min(head, 188) * (1 - fade);
     mark("streak", head - tail, tail / 100, Math.min(1, tail / 90));
   }
 
-  if (!reduced && ms < 104 && span > 0 && shot.flash !== null) {
+  if (ms < 104 && span > 0 && shot.flash !== null) {
     const scale = flashScale[shot.flash ?? "pistol"];
     const sx = Math.min(scale, span / 80), sy = Math.min(scale, span / 48);
     if (ms < 70) mark("light", 0, sx, sy, 1 - ms / 70);
     mark(ms < 36 ? "burst" : ms < 70 ? "echo" : "embers", 0, sx, sy);
   }
 
-  if (!reduced && !shot.expired && ms >= travel) {
+  if (!shot.expired && ms >= travel) {
     const scale = pellet ? 0.45 : 1;
     const size = scale * (1 - fade);
     for (const [turn, reach] of spray) {

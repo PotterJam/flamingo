@@ -45,13 +45,13 @@ export const createGroundLights = (decals: World["decals"]) => {
     });
   }
 
-  const draw = (ctx: CanvasRenderingContext2D, camera: World["view"] & { x: number; y: number }, time: number | null) => {
+  const draw = (ctx: CanvasRenderingContext2D, camera: World["view"] & { x: number; y: number }, time: number) => {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     for (const { x, y, halo, brightness } of bulbs) {
       if (x < camera.x - radius || x > camera.x + camera.width + radius ||
           y < camera.y - radius || y > camera.y + camera.height + radius) continue;
-      ctx.globalAlpha = time === null ? 0.68 : brightness(time);
+      ctx.globalAlpha = brightness(time);
       ctx.drawImage(halo, x - radius, y - radius);
     }
     ctx.restore();

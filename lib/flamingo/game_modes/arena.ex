@@ -199,6 +199,10 @@ defmodule Flamingo.GameModes.Arena do
       Enum.reduce(state.inputs, state.players, fn {id, [latest | _]}, players ->
         put_in(players[id].seq, latest.seq)
       end)
+      |> Map.new(fn {id, player} ->
+        player = Shots.tick(player)
+        {id, %{player | stun: max(0, player.stun - 1), dash: max(0, player.dash - 1)}}
+      end)
 
     %{
       state
@@ -334,6 +338,8 @@ defmodule Flamingo.GameModes.Arena do
             death: p.death,
             health: p.health,
             stun: Tosses.remaining(p),
+            dash: p.dash,
+            heading: p.heading,
             grenades: p.grenades,
             weapon: p.weapon,
             ammo: p.ammo,
@@ -477,6 +483,8 @@ defmodule Flamingo.GameModes.Arena do
     |> Map.merge(%{
       seq: seq,
       stun: 0,
+      dash: 0,
+      heading: 0,
       grenades: 1,
       health: Rules.max_health(),
       alive: true,
@@ -520,6 +528,11 @@ defmodule Flamingo.GameModes.Arena do
          walls
        ) do
     player = %{Pace.move(before, input, walls) | aim: input.aim, seq: input.seq}
+
+    input =
+      if Rules.dashing?(player),
+        do: Map.merge(input, %{fire: false, throw: false, toss: false}),
+        else: input
 
     if input[:toss] && player.weapon == :shotgun do
       gun = Tosses.launch(id, player)

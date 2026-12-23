@@ -144,8 +144,7 @@ export const drawImpact = (c: Brush, { angle, cel }: Pick<NonNullable<Effects["i
     c.scale(0.58, 0.76);
     c.fill(sweep);
   } else {
-    if (cel === "ink") c.scale(0.24, 0.46);
-    else c.scale(0.52, 0.7);
+    c.scale(0.52, 0.7);
     c.fillStyle = "#100919";
     c.fill(slash);
     c.fill(sweep);

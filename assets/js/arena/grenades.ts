@@ -2,7 +2,7 @@ import type { Grenade } from "./protocol";
 import type { Position } from "./rules";
 import type { Scene } from "./scene";
 
-export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, reduced: boolean, scene: Scene) => {
+export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, scene: Scene) => {
   const moving = g.vx !== 0 || g.vy !== 0;
   ctx.save();
   ctx.translate(g.x, g.y);
@@ -11,7 +11,7 @@ export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, reduced: 
   ctx.ellipse(1, 4, 8, 5, 0, 0, 2 * Math.PI);
   ctx.fill();
 
-  if (moving && !reduced) {
+  if (moving) {
     ctx.strokeStyle = "#ffe5a8bb";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -41,12 +41,12 @@ const end = 625;
 const celEnds = [32, 72, 200, fadeStart, 420, 495, 570, end];
 const columns = 4;
 
-export const blastFrame = (age: number, reduced: boolean, sheet: HTMLImageElement) => {
+export const blastFrame = (age: number, sheet: HTMLImageElement) => {
   if (age >= end || !sheet.naturalWidth) return;
-  const cel = reduced ? 5 : celEnds.findIndex((until) => age < until);
+  const cel = celEnds.findIndex((until) => age < until);
   const size = sheet.naturalWidth / columns;
-  const radius = reduced ? 105 : 158 - 44 * Math.exp(-age / 65);
-  const alpha = reduced ? Math.max(0, 0.7 - age / 400) : Math.min(1, (end - age) / (end - fadeStart));
+  const radius = 158 - 44 * Math.exp(-age / 65);
+  const alpha = Math.min(1, (end - age) / (end - fadeStart));
   const light = Math.min(1, (400 - age) / 300);
   const flash = Math.min(1, (225 - age) / 120);
   const reach = 178 + age * 0.42;
@@ -67,12 +67,12 @@ export const blastLight = (ctx: CanvasRenderingContext2D, at: Blast) => {
   ctx.fill();
 };
 
-export const drawBlast = (ctx: CanvasRenderingContext2D, at: Blast, age: number, reduced: boolean, sheet: HTMLImageElement) => {
-  const frame = blastFrame(age, reduced, sheet);
+export const drawBlast = (ctx: CanvasRenderingContext2D, at: Blast, age: number, sheet: HTMLImageElement) => {
+  const frame = blastFrame(age, sheet);
   if (!frame) return;
   const { size, radius, alpha, x, y } = frame;
   ctx.save();
-  if (!reduced && at.light.length) {
+  if (at.light.length) {
     ctx.globalCompositeOperation = "screen";
     ctx.globalAlpha = frame.light;
     blastLight(ctx, at);

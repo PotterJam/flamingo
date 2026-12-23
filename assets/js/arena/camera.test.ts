@@ -133,7 +133,7 @@ test("a sustained run leads slightly, then settles back when stopped", () => {
   expect(follow(world, view, player, centre, 1100, false)).toEqual({ x: 420, y: 270 });
 });
 
-test("taking damage nudges the view briefly unless reduced motion is enabled", () => {
+test("taking damage nudges the view briefly while the player is alive", () => {
   const { follow, hit } = createCamera();
   follow(world, view, player, centre, 0, false);
 

@@ -14,7 +14,7 @@ type Speck = Position & { size: number; angle: number };
 type Flight = Speck & { distance: number; born: number };
 type Splat = Speck & { at: number };
 
-export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
+export const createEffects = () => {
   let impact: (Position & { id: string; angle: number; born: number }) | null = null;
   let nextFlash = 0;
   let flights: Flight[] = [];
@@ -26,12 +26,12 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
     const born = performance.now();
     for (let i = 0; i < count; i++) {
       const a = angle + (Math.random() * 2 - 1) * spread;
-      const d = reach * (0.3 + Math.random() * 0.7) * (reduced.matches ? 0.55 : 1);
+      const d = reach * (0.3 + Math.random() * 0.7);
       const s = size * (0.4 + Math.random() ** 2);
       const x2 = at.x + Math.cos(a) * d;
       const y2 = at.y + Math.sin(a) * d;
-      if (!reduced.matches) flights.push({ x: at.x, y: at.y, angle: a, distance: d, size: s, born });
-      splats.push({ x: x2, y: y2, angle: a, size: s, at: born + (reduced.matches ? 0 : SPECK_MS) });
+      flights.push({ x: at.x, y: at.y, angle: a, distance: d, size: s, born });
+      splats.push({ x: x2, y: y2, angle: a, size: s, at: born + SPECK_MS });
     }
     splats = splats.slice(-MAX_SPLATS);
   };
@@ -49,7 +49,7 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
         y: at.y + Math.sin(angle) * along + Math.sin(across) * off,
         angle,
         size: SMEAR.from + ((SMEAR.to - SMEAR.from) * i) / (SMEAR.blobs - 1),
-        at: born + (reduced.matches ? 0 : i * SMEAR.ms),
+        at: born + i * SMEAR.ms,
       });
     }
     spray(at, angle, KILL);
@@ -59,10 +59,10 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
     if (!impact) return null;
     const { born } = impact;
     const timing = impact.id === you ? DEATH : FINISH;
-    const end = born + (reduced.matches ? 67 : timing.end);
+    const end = born + timing.end;
     if (now >= end) return null;
 
-    const cel = reduced.matches ? "ink" : now < born + 67 ? "silhouette" : now < born + timing.release ? "strike" : "release";
+    const cel = now < born + 67 ? "silhouette" : now < born + timing.release ? "strike" : "release";
     const strength = impact.id === you && cel === "release" ? (end - now) / (timing.end - timing.release) : 1;
     return { ...impact, cel, strength } as const;
   };
@@ -82,7 +82,7 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
     });
 
     let grayscale = 0;
-    if (impact?.id === you && !reduced.matches) {
+    if (impact?.id === you) {
       const t = Math.min(1, Math.max(0, (now - impact.born - DEATH.end) / DEATH.fade));
       grayscale = 1 - t * t * (3 - 2 * t);
     }
@@ -100,7 +100,6 @@ export const createEffects = (reduced: Pick<MediaQueryList, "matches">) => {
       pulses: pulses.map(({ x, y, born }) => ({ x, y, age: (now - born) / PULSE_MS })),
       impact: impactCel(now, you),
       grayscale,
-      reduced: reduced.matches,
     };
   };
 

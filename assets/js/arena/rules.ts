@@ -21,10 +21,29 @@ export const settle = (at: Position, { pieces, radius }: Pick<World, "pieces" | 
   return at;
 };
 
-export const move = (at: Position, input: Input, world: World): Position => {
+export const move = (at: Position, input: Position, world: World): Position => {
   if (input.x === 0 && input.y === 0) return at;
   const step = world.speed / world.tick_rate / Math.sqrt(input.x * input.x + input.y * input.y);
   return settle({ x: at.x + input.x * step, y: at.y + input.y * step }, world);
+};
+
+export type Body = Position & Pick<Player, "dash" | "heading">;
+
+export const dashing = (body: Pick<Player, "dash">, world: Pick<World, "dash">) => body.dash > world.dash.recharge;
+
+export const advance = (body: Body, input: Input, world: World): Body => {
+  const { ticks, recharge, boost } = world.dash;
+  const starts = input.dash && !body.dash;
+  const travel = input.x || input.y ? Math.atan2(input.y, input.x) : input.aim;
+  const heading = starts ? travel : body.heading;
+  const dash = starts ? ticks + recharge : Math.max(0, body.dash - 1);
+  const active = dashing({ dash }, world);
+
+  const stride = active ? { x: Math.cos(heading), y: Math.sin(heading) } : input;
+  let { x, y }: Position = body;
+  for (let i = 0; i < (active ? boost : 1); i++) ({ x, y } = move({ x, y }, stride, world));
+
+  return { x, y, dash, heading };
 };
 
 export const distance = (from: Position, dx: number, dy: number, p: Piece, padding = 0, normal?: Position) => {

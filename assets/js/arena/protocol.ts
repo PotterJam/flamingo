@@ -31,6 +31,7 @@ export type World = Level & {
   pistol: Weapon & { reload: number; knockback: number };
   shotgun: Weapon;
   toss: { step: number; flight: number; radius: number; hit_radius: number; rebound: number; clearance: number };
+  dash: { ticks: number; recharge: number; boost: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
   you: string;
@@ -46,6 +47,8 @@ export type Player = {
   death: "shot" | "blast" | null;
   grenades: number;
   stun: number;
+  dash: number;
+  heading: number;
   health: number;
 } & Gun;
 export type Gun = { weapon: "pistol" | "shotgun"; ammo: number; cooldown: number; reloading: number };
@@ -100,6 +103,7 @@ export type Input = {
   fire: boolean;
   throw: boolean;
   toss: boolean;
+  dash: boolean;
   reload: boolean;
   view_tick: number;
 };

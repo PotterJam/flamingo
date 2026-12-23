@@ -45,7 +45,7 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: S
       ctx.beginPath();
       ctx.ellipse(0, 6, 12, 5, 0, 0, 2 * Math.PI);
       ctx.fill();
-      if (time) ctx.rotate(item.flight * 1.6);
+      ctx.rotate(item.flight * 1.6);
     } else if (item.ammo === 0) {
       ctx.filter = "saturate(0.25) brightness(0.78)";
       ctx.rotate(0.38);

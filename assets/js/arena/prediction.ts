@@ -1,18 +1,20 @@
 import type { Frame, Gun, Input, Player, World } from "./protocol";
-import { move, trigger, type Position } from "./rules";
+import { advance, dashing, trigger, type Body, type Position } from "./rules";
 
 export const predict = (world: World, before: (seq: number) => World) => {
   let pending: Input[] = [];
   let seq = 0;
   let lastShot: number | null = null;
-  let position: Position | null = null;
+  let position: Body | null = null;
   let previous: Position | null = null;
   let gun: Gun | null = null;
 
   const apply = (sample: Omit<Input, "seq">) => {
     const input = { ...sample, seq: ++seq };
     previous = position;
-    position = move(position!, input, world);
+    position = advance(position!, input, world);
+    if (dashing(position, world)) Object.assign(input, { fire: false, throw: false, toss: false });
+
     const pulled = trigger(gun!, input, world);
     input.fire = pulled.event === "fired";
     if (input.toss && gun!.weapon === "shotgun") input.throw = false;
@@ -31,9 +33,11 @@ export const predict = (world: World, before: (seq: number) => World) => {
     pending = pending.filter((input) => input.seq > server.seq);
 
     const replay = phase === "playing" && !server.stun ? pending : [];
-    const corrected = replay.reduce((at, input) => move(at, input, before(input.seq)), {
+    const corrected = replay.reduce((at, input) => advance(at, input, before(input.seq)), {
       x: server.x,
       y: server.y,
+      dash: server.dash,
+      heading: server.heading,
     });
     previous =
       phase === "playing" && !server.stun && previous && position
@@ -55,6 +59,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
   const drawn = (t: number) => {
     if (!position || !previous) return position;
     return {
+      ...position,
       x: previous.x + (position.x - previous.x) * t,
       y: previous.y + (position.y - previous.y) * t,
     };

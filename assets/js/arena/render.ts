@@ -5,6 +5,8 @@ import { drawImpact, drawImpactFrame, drawSpray, drawStains } from "./ink";
 import { drawTracer, type Tracer } from "./tracer";
 import type { Position } from "./rules";
 import { characterLayer, drawCharacter, markBody, type Motion } from "./characters";
+import { createRushes } from "./rush";
+import { drawSmear } from "./smear";
 import { prepareModels } from "./blender";
 import { compareModels } from "./compareModels";
 import { createFilm } from "./film";
@@ -33,6 +35,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
   let scenery: { area: DOMRect; revision: number; floor: HTMLCanvasElement; casts: HTMLCanvasElement; contact: HTMLCanvasElement } | undefined;
   const strides = createStrides(world.speed);
   const motions = new Map<string, Motion>();
+  const rushes = createRushes(world);
   const bodies = new Map<string, { player: Player; canvas: HTMLCanvasElement; revision: number; posed: boolean }>();
   let heldSize: World["view"] | null = null;
   let drawing = false;
@@ -54,10 +57,10 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     pickups: Pickup[],
     seen: Sight | null,
   ) => {
-    const { impact, reduced } = effects;
+    const { impact } = effects;
     const victim = impact && (players.find((p) => p.id === impact.id) ?? seen?.sensed.find((p) => p.id === impact.id));
     const target = impact?.cel === "silhouette" || impact?.cel === "strike" ? impact : null;
-    const death = impact?.id === world.you && !reduced;
+    const death = impact?.id === world.you;
     const hold = death && impact?.cel === "strike";
     const { width, height } = ctx.canvas;
     if (drawing) ctx.reset();
@@ -79,6 +82,27 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       ctx.translate(x, y);
       drawImpact(ctx, impact);
       ctx.restore();
+    };
+    const motionOf = (player: Player, angle: number) => {
+      let motion = motions.get(player.id);
+      if (!motion || time - motion.time > 0.25) {
+        motion = { x: player.x, y: player.y, time, angle };
+        motions.set(player.id, motion);
+      }
+      return motion;
+    };
+    const drawRush = (player: Player) => {
+      if (target || !player.alive || player.stun) return;
+      const angle = player.id === world.you ? ownAim : player.aim;
+      const model = models(player.animal)?.draw;
+
+      const rush = rushes.track(player, time, brush =>
+        drawCharacter(brush, player, angle, time, world, room.lighting, motionOf(player, angle), strides.step(player.id), model, scene.held[player.weapon]()));
+      if (!rush) return;
+
+      const middle = { x: (rush.from.x + rush.to.x) / 2, y: (rush.from.y + rush.to.y) / 2 };
+      if (gpu) gpu.paint(middle.x, middle.y, 160, c => drawSmear(c, rush, time));
+      else drawSmear(ctx, rush, time);
     };
     const drawPlayer = (player: Player) => {
       const x = player.x - camera.x,
@@ -134,11 +158,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         ctx.restore();
         return;
       }
-      let motion = motions.get(player.id);
-      if (!motion || time - motion.time > 0.25) {
-        motion = { x: player.x, y: player.y, time, angle };
-        motions.set(player.id, motion);
-      }
+      const motion = motionOf(player, angle);
       const held = scene.held[player.weapon]();
       if (gpu) {
         if (own && !target) gpu.ring(player.x, player.y);
@@ -182,7 +202,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       }
       const { left, top } = scenery.area;
       ctx.drawImage(scenery.floor, left, top);
-      groundLights?.(ctx, camera, reduced ? null : time);
+      groundLights?.(ctx, camera, time);
       ctx.save();
       ctx.globalAlpha = 0.55;
       ctx.drawImage(scenery.casts, left, top);
@@ -196,8 +216,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     }
     if (!target) {
       for (const item of pickups) {
-        if (gpu) gpu.paint(item.x, item.y, 36, c => drawPickup(c, item, scene, reduced ? 0 : time));
-        else drawPickup(ctx, item, scene, reduced ? 0 : time);
+        if (gpu) gpu.paint(item.x, item.y, 36, c => drawPickup(c, item, scene, time));
+        else drawPickup(ctx, item, scene, time);
       }
     }
     if (target) {
@@ -209,15 +229,16 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     if (!target || !death) {
       for (const shot of tracers) {
         const ms = Math.max(0, shot.age * 1000 / world.tick_rate);
-        if (gpu) gpu.tracer(shot, ms, reduced);
-        else drawTracer(ctx, shot, ms, reduced);
+        if (gpu) gpu.tracer(shot, ms);
+        else drawTracer(ctx, shot, ms);
       }
     }
+    players.concat(seen?.sensed ?? []).forEach(drawRush);
     players.forEach(drawPlayer);
     if (gpu) {
       gpu.specks(effects.specks, !!target);
       if (!target) {
-        for (const g of grenades) gpu.paint(g.x, g.y, 80, c => drawGrenade(c, g, reduced, scene));
+        for (const g of grenades) gpu.paint(g.x, g.y, 80, c => drawGrenade(c, g, scene));
         gpu.blasts(time, effects);
       }
       gpu.furniture(!!target);
@@ -226,8 +247,8 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     } else {
       drawSpray(ctx, effects.specks, !!target);
       if (!target) {
-        for (const g of grenades) drawGrenade(ctx, g, reduced, scene);
-        for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, reduced, scene.blast);
+        for (const g of grenades) drawGrenade(ctx, g, scene);
+        for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, scene.blast);
       }
       if (fade) fog.mask(ctx, !!target);
       ctx.save();
@@ -276,6 +297,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       heldSize = null;
       strides.reset();
       motions.clear();
+      rushes.reset();
       bodies.clear();
     },
     stop() {

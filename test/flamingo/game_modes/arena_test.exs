@@ -2,7 +2,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Arena
-  alias Arena.{Bots, Geometry, Grenades, Level, Pickups, Rules}
+  alias Arena.{Bots, Geometry, Grenades, Level, Pickups, Rules, Tosses}
 
   defp start(settings) do
     players =
@@ -149,6 +149,88 @@ defmodule Flamingo.GameModes.ArenaTest do
     {:continue, free} = recovered |> Arena.input(:b, Map.put(move, :seq, 31)) |> Arena.tick()
     assert free.players.b.x == x + 8
     assert %{ammo: 11, grenades: 0} = free.players.b
+  end
+
+  test "a dash locks its direction, holds fire and recharges before the next one" do
+    state = game({10, 3}, {13, 3})
+    state = put_in(state.level.walls, [])
+    start = state.players.a.x
+
+    input = %{
+      move: {1, 0},
+      aim: 0,
+      fire: true,
+      throw: true,
+      dash: true,
+      reload: false,
+      view_tick: 0
+    }
+
+    step = fn state, seq, move ->
+      {:continue, next} =
+        state |> Arena.input(:a, %{input | move: move} |> Map.put(:seq, seq)) |> Arena.tick()
+
+      next
+    end
+
+    launched = step.(state, 1, {1, 0})
+    landed = Enum.reduce(2..6, launched, &step.(&2, &1, {0, -1}))
+    assert landed.players.a.x == start + 6 * 24
+    assert landed.players.a.y == state.players.a.y
+    assert %{ammo: 12, grenades: 1} = landed.players.a
+
+    rested = Enum.reduce(7..43, landed, &step.(&2, &1, {0, 0}))
+    assert %{ammo: ammo, grenades: 0, x: x} = rested.players.a
+    assert ammo < 12
+    assert x == landed.players.a.x
+    assert step.(rested, 44, {-1, 0}).players.a.x == x - 24
+  end
+
+  test "a knockdown ends a dash instead of resuming it when the player gets up" do
+    state = game({10, 3}, {14, 3})
+    state = put_in(state.level.walls, [])
+    input = %{move: {0, 0}, aim: 0, fire: false, reload: false, view_tick: 0}
+    dash = Map.merge(input, %{seq: 1, move: {0, 1}, dash: true})
+
+    {:continue, dashing} = state |> Arena.input(:b, dash) |> Arena.tick()
+    assert dashing.players.b.y == state.players.b.y + 24
+
+    %{x: x, y: y} = dashing.players.b
+    thrown = %{Tosses.launch(:a, state.players.a) | x: x - 40, y: y, aim: 0}
+    {:continue, hit} = Arena.tick(%{dashing | tosses: [thrown]})
+    assert hit.players.b.stun == 30
+
+    up = Enum.reduce(1..30, hit, fn _, state -> elem(Arena.tick(state), 1) end)
+    {:continue, free} = up |> Arena.input(:b, Map.put(input, :seq, 2)) |> Arena.tick()
+    assert %{stun: 0, x: ^x, y: ^y} = free.players.b
+  end
+
+  test "a dash cannot skip over a thin pane" do
+    state = game({10, 3}, {13, 3})
+    %{x: x, y: y} = state.players.a
+
+    pane = %{
+      x: x + 40,
+      y: y,
+      w: 6,
+      h: 200,
+      c: 1,
+      s: 0,
+      material: "glass",
+      hits: 1,
+      blocks_view: false
+    }
+
+    state = put_in(state.level.walls, [{pane, 0}])
+    input = %{seq: 1, move: {1, 0}, aim: 0, fire: false, dash: true, reload: false, view_tick: 0}
+
+    stopped =
+      Enum.reduce(1..6, state, fn seq, state ->
+        {:continue, next} = state |> Arena.input(:a, %{input | seq: seq}) |> Arena.tick()
+        next
+      end)
+
+    assert stopped.players.a.x == x + 40 - 3 - Rules.radius()
   end
 
   test "grazing shots and thrown guns hit up to their respective edges" do
@@ -365,6 +447,17 @@ defmodule Flamingo.GameModes.ArenaTest do
 
     later = Enum.reduce(1..30, first, fn _, state -> flood.(state) end)
     assert later.players.a.x == start + 176 + 240
+  end
+
+  test "flooding dashes spend the same allowance as moves" do
+    state = game({10, 3}, {14, 3})
+    state = put_in(state.level.walls, [])
+    move = %{move: {1, 0}, aim: 0, fire: false, reload: false, dash: true}
+
+    flooded = Enum.reduce(1..44, state, &Arena.input(&2, :a, Map.put(move, :seq, &1)))
+    {:continue, next} = Arena.tick(flooded)
+
+    assert next.players.a.x == state.players.a.x + 6 * 24 + 16 * 8
   end
 
   test "moves delayed by a lag spike all count, again and again" do
@@ -742,7 +835,8 @@ defmodule Flamingo.GameModes.ArenaTest do
     state = game({10, 3}, {14, 3}) |> fire() |> fire() |> fire()
     assert %{phase: :impact, result: nil} = Arena.view(state, :a, roster)
     late = toss(state, {1, 0})
-    assert late.players.a == %{state.players.a | seq: state.tick + 1}
+    assert %{cooldown: 5} = state.players.a
+    assert late.players.a == %{state.players.a | seq: state.tick + 1, cooldown: 4}
     assert late.grenades == []
     {:continue, before_reveal} = Arena.tick(%{late | tick: state.tick + 16})
     assert is_nil(Arena.view(before_reveal, :b, roster).result)

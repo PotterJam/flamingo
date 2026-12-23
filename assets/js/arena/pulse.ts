@@ -29,10 +29,10 @@ const drawGlow = (ctx: CanvasRenderingContext2D, { x, y }: Position, width: numb
 
 const swell = (age: number) => Math.min(age / ATTACK, (1 - age) / (1 - ATTACK));
 
-const growth = (age: number, reduced: boolean) => (reduced ? 1 : 0.7 + 0.3 * (1 - (1 - age) ** 3));
+const growth = (age: number) => 0.7 + 0.3 * (1 - (1 - age) ** 3);
 
-export const drawMapPulse = (ctx: CanvasRenderingContext2D, at: Position, age: number, reduced: boolean) => {
-  const radius = MAP_RADIUS * growth(age, reduced);
+export const drawMapPulse = (ctx: CanvasRenderingContext2D, at: Position, age: number) => {
+  const radius = MAP_RADIUS * growth(age);
   drawGlow(ctx, at, radius, radius, swell(age));
 };
 
@@ -54,12 +54,11 @@ export const drawEdgePulse = (
   to: Position,
   view: World["view"],
   age: number,
-  reduced: boolean,
 ) => {
   const at = edgePoint(from, to, view);
   if (!at) return;
 
-  const length = EDGE_LENGTH * growth(age, reduced);
-  const depth = EDGE_DEPTH * growth(age, reduced);
+  const length = EDGE_LENGTH * growth(age);
+  const depth = EDGE_DEPTH * growth(age);
   drawGlow(ctx, at, at.side ? depth : length, at.side ? length : depth, EDGE_STRENGTH * swell(age));
 };

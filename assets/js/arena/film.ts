@@ -120,7 +120,6 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   const tick = gl.getUniformLocation(program, "tick");
   const offset = gl.getUniformLocation(program, "camera");
   const fogged = gl.getUniformLocation(program, "fogged");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let uploaded = false;
   return (
     c: CanvasRenderingContext2D,
@@ -148,7 +147,7 @@ function prepareFilm(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     gl.activeTexture(gl.TEXTURE0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas);
     gl.uniform4f(offset, camera.x, camera.y, camera.width, camera.height);
-    gl.uniform1ui(tick, reducedMotion.matches ? 0 : Math.floor(time * 24));
+    gl.uniform1ui(tick, Math.floor(time * 24));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     c.drawImage(canvas, 0, 0);
     return true;

@@ -9,7 +9,6 @@ const label = document.querySelector("output")!;
 const hud = document.querySelector<HTMLCanvasElement>("#hud")!;
 const host = document.getElementById("world")!;
 const next = () => new Promise<number>(resolve => requestAnimationFrame(resolve));
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const baseline = new URL(import.meta.url).pathname === "/baseline.js";
 
 export const trial = async (world: World) => {
@@ -18,7 +17,7 @@ export const trial = async (world: World) => {
   const scene = startScene(world);
   const players: Player[] = Array.from({ length: 16 }, (_, i) => ({
     id: String(i), animal: animals[i % animals.length], x: 1245, y: 945, aim: 0, alive: true,
-    health: 100, grenades: 1, stun: 0, weapon: "pistol", ammo: 6, cooldown: 0, reloading: 0, seq: 0, death: null,
+    health: 100, grenades: 1, stun: 0, weapon: "pistol", ammo: 6, cooldown: 0, reloading: 0, seq: 0, death: null, dash: 0, heading: 0,
   }));
   const ctx = hud.getContext("2d")!;
   ctx.reset();
@@ -53,11 +52,11 @@ export const trial = async (world: World) => {
     }));
     const born = Math.floor(t) * 1000;
     if (combat && blasts[0]?.born !== born) blasts = [{ x: 1380, y: 915, born, light: fog.polygon({ x: 1380, y: 915 }) }];
-    const impact: Effects["impact"] = combat && !reduced && t % 1 < .15
+    const impact: Effects["impact"] = combat && t % 1 < .15
       ? { ...others[0], cel: t % 1 < .067 ? "silhouette" : "strike", angle: t, born, strength: 1 }
       : null;
     renderer.draw(t, [...seen.visible, me], me.animal, t, { x: 600, y: 300 }, camera, world.view, shots, me,
-      { specks: combat ? specks : [], splats: combat ? splats : [], blasts: combat ? blasts : [], impact, grayscale: 0, reduced },
+      { specks: combat ? specks : [], splats: combat ? splats : [], blasts: combat ? blasts : [], impact, grayscale: 0, pulses: [] },
       combat ? [{ x: 1320, y: 940, vx: 41, vy: 0, fuse: 30, bounced: false, shooter: me.id, seq: 1 }] : [],
       combat ? [{ x: 1150, y: 920, kind: "medkit" }] : [], { ...seen, strength: 1 });
   };
@@ -109,7 +108,7 @@ const run = async () => {
   if (interrupted) throw Error("Tab switched. Reload for a clean run.");
   const browser = navigator.userAgent.match(/(Firefox|Chrome|Version)\/[\d.]+/)?.[0];
   label.textContent = `${browser} · Grotto at 1080p\n` + results.map(r => `${r.name} · ${r.phase}: ${r.fps} fps · ${r.p95} ms p95 · ${r.over50}/${r.n} over 50 ms`).join("\n");
-  const response = await fetch("/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ browser, reduced, results }) });
+  const response = await fetch("/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ browser, results }) });
   label.textContent += response.ok ? "\nResults sent. You can close this tab." : "\nCould not send results.";
 };
 

@@ -14,7 +14,7 @@ export function festive(animal: string, p: Paint) {
     return;
   }
 
-  if (animal === "dog" || animal === "duck" || animal === "flamingo") {
+  if (animal === "dog" || animal === "duck") {
     p(red, "M-7 -3Q0 -8 7 -3L7 0Q0 -4 -7 0Z");
     for (const side of [-1, 1]) {
       const x = (n: number) => side * n;

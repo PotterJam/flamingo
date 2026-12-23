@@ -151,7 +151,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   rays.canvas.width = 0;
   type Impact = NonNullable<Effects["impact"]>;
   const strokes = new Map<Impact["cel"], WebGLTexture>();
-  for (const cel of ["strike", "silhouette", "release", "ink"] as const) {
+  for (const cel of ["strike", "silhouette", "release"] as const) {
     const brush = layer(1200, 672);
     brush.translate(600, 336);
     brush.scale(2, 2);
@@ -273,7 +273,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   const flashes = new Map<Effects["blasts"][number], WebGLTexture>();
   let explosion: WebGLTexture | undefined;
-  const blasts = (time: number, { blasts, reduced }: Effects) => {
+  const blasts = (time: number, { blasts }: Effects) => {
     for (const [at, image] of flashes) {
       if (at.light.length && blasts.includes(at)) continue;
       gl.deleteTexture(image);
@@ -281,12 +281,12 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     }
     for (const at of blasts) {
       const { x, y } = at;
-      const frame = blastFrame(time * 1000 - at.born, reduced, blast);
+      const frame = blastFrame(time * 1000 - at.born, blast);
       if (!frame || !visible(x, y, 425)) continue;
       const { naturalWidth: w, naturalHeight: h } = blast;
       if (!explosion) continue;
       const { size, reach, radius } = frame;
-      if (!reduced && at.light.length) {
+      if (at.light.length) {
         let light = flashes.get(at);
         if (!light) {
           const halo = layer(850, 850);
@@ -330,7 +330,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   const trails = new Map<keyof typeof marks, { image: WebGLTexture; width: number; height: number; centre: number }>();
   for (const name of Object.keys(marks) as (keyof typeof marks)[]) {
-    const slim = name === "line" || name === "pellet" || name === "fragments" || name === "streak";
+    const slim = name === "line" || name === "fragments" || name === "streak";
     const spark = name === "spark" || name === "hit";
     const [width, height, centre] = slim ? [104, 20, 50] : spark ? [36, 16, 16] : [168, 144, 24];
     const brush = layer(width * 3, height * 3);
@@ -340,7 +340,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     trails.set(name, { image: upload(brush.canvas), width, height, centre });
     brush.canvas.width = 0;
   }
-  const tracer = (shot: Tracer, ms: number, reduced: boolean) => {
+  const tracer = (shot: Tracer, ms: number) => {
     if (ms >= 130) return;
     const dx = shot.x2 - shot.x1, dy = shot.y2 - shot.y1;
     const length = Math.hypot(dx, dy);
@@ -352,7 +352,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       const cx = x + centre * sx * Math.cos(rotation), cy = y + centre * sx * Math.sin(rotation);
       stamp(image, cx, cy, width * sx, height * sy, rotation, alpha);
       if (mark === "light") over();
-    }, shot, ms, reduced);
+    }, shot, ms);
   };
   const drops = layer(17 * 192, 2 * 16 * 32);
   drops.scale(2, 2);
@@ -424,7 +424,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     if (ground) stamp(ground, width / 2, height / 2, width, height);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     for (const { x, y, halo, brightness } of lights?.bulbs ?? []) {
-      if (visible(x, y, halo.width / 2)) stamp(upload(halo), x, y, halo.width, halo.height, 0, effects.reduced ? 0.68 : brightness(time));
+      if (visible(x, y, halo.width / 2)) stamp(upload(halo), x, y, halo.width, halo.height, 0, brightness(time));
     }
     over();
     if (casts) stamp(casts, width / 2, height / 2, width, height, 0, 0.55);
@@ -467,7 +467,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     gl.uniform1i(impactMode, Number(impact));
     gl.uniform1f(release, effects.impact?.cel === "release" ? effects.impact.strength : 0);
     gl.uniform1f(grayscale, effects.grayscale);
-    gl.uniform1ui(tick, effects.reduced ? 0 : Math.floor(time * 24));
+    gl.uniform1ui(tick, Math.floor(time * 24));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   return {

@@ -67,8 +67,7 @@ const ArenaGame = {
     let fired: (Tracer & { at: number })[] = [];
     let clock: number | null = null;
     let sent = 0;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const effects = createEffects(reducedMotion);
+    const effects = createEffects();
     const killed = new Map<string, { from: Position; to: Player; at: number }>();
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
@@ -95,7 +94,7 @@ const ArenaGame = {
       if (!update) return;
       const { displayed } = destruction;
       if (update.changed) fog?.update(displayed.pieces);
-      renderer?.cover(update.broken, update.damage, !!frame && !reducedMotion.matches);
+      renderer?.cover(update.broken, update.damage, !!frame);
       const listener = camera.listener() ?? prediction?.position();
       if (listener) sounds.environment(displayed, listener, update.struck, update.shattered);
     };
@@ -161,7 +160,7 @@ const ArenaGame = {
             if (shot.lethal) camera.watch(shot.shooter);
           }
 
-          if (shot.lethal && shot.shooter === world?.you && !reducedMotion.matches) {
+          if (shot.lethal && shot.shooter === world?.you) {
             const from = { x: shot.x2, y: shot.y2 };
             const victim = next.players.find((player) => player.id === shot.hit)!;
             killed.set(victim.id, { from, to: victim, at: performance.now() });
@@ -207,6 +206,7 @@ const ArenaGame = {
         if (rays.some((ray) => ray.hit)) sounds.hit();
         if (prediction.gun()!.reloading > 0) sounds.reload();
       }
+      if (next.dash && prediction.position()!.dash === world.dash.ticks + world.dash.recharge) sounds.toss();
       if (event === "reloading") sounds.reload();
       if (event === "dry") sounds.dry();
       net.send(next);
@@ -265,7 +265,7 @@ const ArenaGame = {
         }
 
         for (const blast of next.blasts) {
-          effects.explode(blast, now, reducedMotion.matches ? [] : fog!.polygon(blast));
+          effects.explode(blast, now, fog!.polygon(blast));
           sounds.nearby(destruction.displayed, listener, blast, "blast");
           for (const hit of blast.hits) {
             if (!hit.lethal || hit.shooter !== you) effects.present(hit, you);
@@ -282,7 +282,7 @@ const ArenaGame = {
       const spectating = !own.alive && fx.grayscale === 0;
       if (respawn) respawn.hidden = !spectating;
 
-      const cursor = own.alive && !fx.reduced ? input.mouse : null;
+      const cursor = own.alive ? input.mouse : null;
       const controls = input.spectator(spectating);
       const { offset, subject } = spectating
         ? camera.spectate(world, view, own, drawn, controls, now)

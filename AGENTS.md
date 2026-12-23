@@ -106,7 +106,7 @@ Restrained neobrutalism. Flat, bold, plain. When in doubt, take it out.
 **Behaviour**
 - **Order by what the player cares about.** Hierarchy follows their priorities, not the data model.
 - **Nothing jumps.** Layout stays stable as state changes.
-- **Motion explains change.** It is never ornamental, and always has a reduced-motion fallback.
+- **Motion explains change.** It is never ornamental, and always has a reduced-motion fallback, except in Arena, which ignores that setting.
 - **Interaction looks the same everywhere.** One convention for hover, selection and actions.
 - **Ephemeral UI stays local.** No server round trip for state that doesn't need sharing.
 - **Restyling never removes behaviour.**

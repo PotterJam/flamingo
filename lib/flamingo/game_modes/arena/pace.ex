@@ -10,5 +10,5 @@ defmodule Flamingo.GameModes.Arena.Pace do
   def move(%{pace: 0} = player, _input, _walls), do: player
 
   def move(player, input, walls),
-    do: Rules.move(%{player | pace: player.pace - 1}, input.move, walls)
+    do: Rules.advance(%{player | pace: player.pace - 1}, input, walls)
 end

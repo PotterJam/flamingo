@@ -1,11 +1,10 @@
 import { paints } from "./celPaint";
-import { decodeSurface, inkPalette, loadSurface, localLight, normal, type Light } from "./cel";
+import { celWidth } from "./choreography";
+import { cutCel, decodeSurface, inkPalette, loadRelief, loadSurface, localLight, normal, type Light } from "./cel";
 import { layer } from "./office";
+import { shadeRelief } from "./relief";
 import type { Textures } from "./textures";
 
-const coat = 1;
-const coral = 5;
-const streak = 11;
 const blood = [0x570f2b, 0xac1236, 0xe72740];
 const fresh = [0x981032, 0xf12a43, 0xff9270];
 const hat = [
@@ -27,34 +26,35 @@ type Cel = {
 
 export const prepareModels = (art: Textures, level: string) => {
   const models = new Map<string, ReturnType<typeof prepare> | undefined>();
-  const grotto = level === "santas_grotto";
   return (animal: string) => {
     if (!paints[animal]) return;
     if (!models.has(animal)) {
       models.set(animal, undefined);
-      const file = grotto ? `grotto/${animal}.webp` : `${animal}.webp`;
-      loadSurface(art, file).then(sheet => {
-        if (sheet) models.set(animal, prepare(sheet, animal, grotto));
+      const file = hatted(animal, level) ? `grotto/${animal}.webp` : `${animal}.webp`;
+      const loading = paints[animal].relief ? loadRelief(art, animal) : loadSurface(art, file);
+      loading.then(sheet => {
+        if (sheet) models.set(animal, prepare(sheet, animal, level));
       });
     }
     return models.get(animal);
   };
 };
 
-export const modelPalette = (animal: string, grotto: boolean) => {
+const hatted = (animal: string, level: string) => level === "santas_grotto" && !paints[animal].relief;
+
+export const modelPalette = (animal: string, level: string) => {
   const paint = paints[animal];
   const { ink } = paint;
   const colours = [[ink, ink, ink], ...paint.colours, blood, fresh];
   const brim = colours.length;
-  if (grotto) colours.push(...hat);
-  const head = colours.map((_, i) => paint.head.includes(i));
-  const palette = inkPalette(colours, ink, animal === "flamingo" ? 0x34182f : ink);
+  if (hatted(animal, level)) colours.push(...hat);
+  const head = colours.map((_, i) => !paint.relief && paint.head.includes(i));
+  const palette = inkPalette(colours, ink, paint.relief ? paint.seam : ink);
   return { paint, colours, brim, head, palette };
 };
 
-const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
-  const { paint, colours, brim, head, palette } = modelPalette(animal, grotto);
-  const flamingo = animal === "flamingo";
+const prepare = (sheet: ImageData, animal: string, level: string) => {
+  const { paint, colours, brim, head, palette } = modelPalette(animal, level);
   const bunny = animal === "bunny";
   const axolotl = animal === "axolotl";
   const bear = animal === "bear";
@@ -64,6 +64,11 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
   const frames: Uint8ClampedArray[] = [];
 
   const shade = (frame: number, width: number, x: number, y: number, elevation: number, level: number) => {
+    if (paint.relief) {
+      const cel = (frames[frame] ??= cutCel(sheet, frame, size, size));
+      return shadeRelief(cel, pixels, palette, colours.length, size / width, { x, y, elevation, level });
+    }
+
     const normals = (frames[frame] ??= decodeSurface(sheet, palette.length, frame, size, size));
     const length = normal * Math.hypot(x, y, elevation);
     const cut = (paint.cut + (0.5 - level) * 0.18) * length;
@@ -72,7 +77,6 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
     const reach = paint.reach * scale / elevation;
     const offset = Math.round(x * reach);
     const shadow = 4 * (offset + Math.round(y * reach) * size);
-    const rim = 4 * (Math.round(x * scale) + Math.round(y * scale) * size);
 
     for (let i = 0; i < normals.length; i += 4) {
       const index = normals[i + 2];
@@ -87,7 +91,6 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
       const material = index % colours.length;
       const column = (i >> 2) % size + offset;
       const caster = column >= 0 && column < size ? normals[i + shadow + 2] % colours.length : 0;
-      const receiver = flamingo ? material < coral : !head[material];
       let band = dot < cut ? 0 : 1;
 
       if (material >= brim) {
@@ -96,13 +99,8 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
         band = 0;
       } else if (material > paint.colours.length) {
         if (dot > 0.96 * length) band = 2;
-      } else if (receiver && head[caster]) {
+      } else if (!head[material] && head[caster]) {
         band = 0;
-      } else if (flamingo) {
-        const next = normals[i + rim + 2] % colours.length;
-        const outline = (!next || (material === coral && next !== coral && next !== streak)) && side > 0;
-        const edge = material === coral && dot > cut && dot < cut + 6 && z > 108;
-        if (outline || edge || (material !== coat && dot > glint)) band = 2;
       } else if (axolotl) {
         if ((material <= 9 || material === 14) && side > 0.82 * normal && z < 0.4 * normal) band = 3;
         else if (dot > glint) band = 2;
@@ -123,7 +121,7 @@ const prepare = (sheet: ImageData, animal: string, grotto: boolean) => {
   const cache = new Map<string, Cel>();
   const draw = (ctx: CanvasRenderingContext2D, light: Light, frame: number, id: string, time: number) => {
     const { x, y } = localLight(ctx, light);
-    const width = frame < 36 ? 48 : 96;
+    const width = celWidth(animal, frame);
     let cached = cache.get(id);
 
     const threshold = cached && time > 0 && time - cached.time < 1 / 12 ? 0.25 : 1 / 128;

@@ -56,7 +56,7 @@ defmodule Flamingo.GameModes.Arena.Tosses do
           {[gun | flying], players, pool}
 
         hit || contact || gun.flight == 0 ->
-          players = if hit, do: put_in(players[hit].stun, @stun), else: players
+          players = if hit, do: Map.update!(players, hit, &knock_down/1), else: players
           drop = Map.drop(gun, [:flight, :aim, :bounced])
           drop = Enum.reduce(walls, drop, fn {p, _}, at -> Geometry.push(at, p, clearance) end)
           {flying, players, %{pool | active: [drop | pool.active]}}
@@ -66,4 +66,7 @@ defmodule Flamingo.GameModes.Arena.Tosses do
       end
     end)
   end
+
+  defp knock_down(player),
+    do: %{player | stun: @stun, dash: min(player.dash, Rules.dash().recharge)}
 end

@@ -36,7 +36,15 @@ export const loadSurface = (art: Textures, file: string) => art.prepare(file, as
   }
 });
 
-export const decodeSurface = (sheet: ImageData, paletteSize: number, frame = 0, width = sheet.width, height = sheet.height) => {
+export const loadRelief = async (art: Textures, name: string) => {
+  const [sheet, height] = await Promise.all([loadSurface(art, `${name}.webp`), loadSurface(art, `${name}-height.webp`)]);
+  if (!sheet || !height) return;
+
+  for (let i = 0; i < sheet.data.length; i += 4) sheet.data[i + 3] = height.data[i];
+  return sheet;
+};
+
+export const cutCel = (sheet: ImageData, frame: number, width: number, height: number) => {
   const columns = sheet.width / width;
   const x = (frame % columns) * width;
   const y = Math.floor(frame / columns) * height;
@@ -45,6 +53,11 @@ export const decodeSurface = (sheet: ImageData, paletteSize: number, frame = 0, 
     const start = ((y + row) * sheet.width + x) * 4;
     data.set(sheet.data.subarray(start, start + width * 4), row * width * 4);
   }
+  return data;
+};
+
+export const decodeSurface = (sheet: ImageData, paletteSize: number, frame = 0, width = sheet.width, height = sheet.height) => {
+  const data = cutCel(sheet, frame, width, height);
 
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 2] >= paletteSize) data[i + 2] = 0;

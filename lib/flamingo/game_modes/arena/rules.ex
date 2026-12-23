@@ -7,6 +7,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @hit_radius 15
   @speed 240
   @toss %{step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24}
+  @dash %{ticks: 6, recharge: 36, boost: 3}
   @max_health 100
   @far 1.0e9
   @vision %{eyes: 8, reach: 0.85, sense: 90}
@@ -35,6 +36,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   def pistol, do: @pistol
   def shotgun, do: @shotgun
   def toss, do: @toss
+  def dash, do: @dash
   def max_health, do: @max_health
 
   def deviation(gun, seq) do
@@ -59,6 +61,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       pistol: @pistol,
       shotgun: @shotgun,
       toss: @toss,
+      dash: @dash,
       max_health: @max_health,
       vision: @vision,
       floors: layout.floors,
@@ -66,6 +69,31 @@ defmodule Flamingo.GameModes.Arena.Rules do
       pieces: layout.pieces
     }
   end
+
+  def dashing?(player), do: player.dash > @dash.recharge
+
+  def advance(player, input, walls) do
+    player = dash(player, input)
+
+    if dashing?(player) do
+      stride = {:math.cos(player.heading), :math.sin(player.heading)}
+      Enum.reduce(1..@dash.boost, player, fn _, player -> move(player, stride, walls) end)
+    else
+      move(player, input.move, walls)
+    end
+  end
+
+  defp dash(%{dash: 0} = player, %{dash: true} = input) do
+    heading =
+      case input.move do
+        {0, 0} -> input.aim
+        {x, y} -> :math.atan2(y, x)
+      end
+
+    %{player | dash: @dash.ticks + @dash.recharge, heading: heading}
+  end
+
+  defp dash(player, _input), do: %{player | dash: max(0, player.dash - 1)}
 
   def move(player, {0, 0}, _walls), do: player
 
