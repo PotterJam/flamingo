@@ -1,6 +1,6 @@
 # Twilight Tower rendering contract
 
-The `tower=3d` experiment shares Arena's WebGL 2 context, fixed orthographic camera, character cels, fog, film and HUD. The server owns the map and decides when cover breaks. Meshes and moving fragments never change collision, visibility or network messages.
+Twilight Tower renders in 3D wherever WebGL 2 is available. It shares Arena's WebGL 2 context, fixed orthographic camera, character cels, fog, film and HUD. The server owns the map and decides when cover breaks. Meshes and moving fragments never change collision, visibility or network messages.
 
 ## Model space and surfaces
 

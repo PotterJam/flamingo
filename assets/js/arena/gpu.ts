@@ -505,7 +505,7 @@ export const createWorld = (host: HTMLElement, world: World, scene: Scene) => {
     return;
   }
   let models: Models | undefined;
-  let loading = world.level === "twilight_tower" && new URLSearchParams(location.search).get("tower") === "3d";
+  let loading = world.level === "twilight_tower";
   if (loading) {
     scene.art.json<Models>("tower.json").then((loaded) => {
       models = loaded;
