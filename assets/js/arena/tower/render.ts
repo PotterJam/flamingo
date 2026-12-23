@@ -3,7 +3,7 @@ import { linkProgram } from "../film";
 import type { World } from "../protocol";
 import type { Scene } from "../scene";
 import type { Tracer } from "../tracer";
-import type { Device, Camera } from "../webgl";
+import type { Device, Camera, Sight } from "../webgl";
 import { geometry } from "./geometry";
 import { vertex, fragment, shadow, maxLights, batchSize } from "./light";
 import type { Lamp } from "./mesh";
@@ -105,7 +105,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
     pools(models.lamps);
   };
 
-  const begin = (next: Camera, time: number, effects: Effects, tracers: Tracer[], fog: boolean) => {
+  const begin = (next: Camera, time: number, effects: Effects, tracers: Tracer[], seen: Sight | null) => {
     shadows();
     models.advance(time);
     camera = next;
@@ -119,9 +119,11 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
     let used = 0;
     const add = (x: number, y: number, z: number, radius: number, power: number, color: Lamp["color"]) => {
       if (power <= 0 || used === points.length || !visible(x, y, radius)) return;
+      const visibility = !seen || seen.sees({ x, y }) ? 1 : 1 - seen.strength;
+      if (!visibility) return;
       points.set([x, y, z, radius], used);
       radiance.set(color, used);
-      radiance[used + 3] = power;
+      radiance[used + 3] = power * visibility;
       used += 4;
     };
     for (const shot of tracers) {
@@ -130,7 +132,7 @@ export const createTower = (device: Device, world: World, cover: Scene["cover"],
     for (const blast of effects.blasts) add(blast.x, blast.y, 52, 210, 2 - (time * 1000 - blast.born) / 150, fire);
     gl.useProgram(shade.program);
     gl.uniform1f(cityTime, time);
-    gl.uniform1i(clipped, Number(fog));
+    gl.uniform1i(clipped, Number(!!seen));
 
     gl.uniform4f(shade.camera, camera.x, camera.y, camera.width, camera.height);
     gl.uniform1i(count, used / 4);

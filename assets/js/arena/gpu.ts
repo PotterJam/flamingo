@@ -406,7 +406,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
       backdrop.dispose();
       backdrop = target(size.width, size.height);
     }
-    tower?.begin(camera, time, effects, tracers, !!seen);
+    tower?.begin(camera, time, effects, tracers, seen);
     if (cel === "strike") backdrop.use();
     else stage.use();
     gl.enable(gl.BLEND);

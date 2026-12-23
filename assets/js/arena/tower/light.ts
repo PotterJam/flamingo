@@ -122,7 +122,7 @@ void main(){
     vec3 to=lamp.xyz-p;
     float power=max(0.,1.-length(to.xy)/lamp.w);
     if(power<=0.)continue;
-    power*=visibility(lamp.xy-camera.xy)*visibility(p.xy-camera.xy);
+    power*=visibility(p.xy-camera.xy);
     vec4 light=colors[i];
     float diffuse=max(.12,dot(n,normalize(to)));
     float reach=1.;

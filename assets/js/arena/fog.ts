@@ -82,6 +82,7 @@ export const createFog = (world: World) => {
   };
 
   let origins: Position[] = [];
+  const sees = ({ x, y }: Position) => origins.some((from) => !blocked(from, x - from.x, y - from.y, blockers));
   let polygons: Position[][] = [];
   const view = (at: Position, opponents: Player[]) => {
     if (last?.x !== at.x || last.y !== at.y) {
@@ -106,7 +107,7 @@ export const createFog = (world: World) => {
       );
       if (exposed) visible.push(other);
     }
-    return { origins, polygons, sensed, visible };
+    return { origins, polygons, sensed, visible, sees };
   };
   return { update, view, polygon };
 };

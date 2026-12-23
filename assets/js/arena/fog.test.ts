@@ -150,9 +150,13 @@ test("walls that overlap close the corner between them, and breaking one opens i
   expect(visible).toEqual([]);
 
   fog.update([north]);
-  expect(fog.view(at, [hidden]).visible).toEqual([hidden]);
+  const opened = fog.view(at, [hidden]);
+  expect(opened.visible).toEqual([hidden]);
+  expect(opened.sees(hidden)).toBe(true);
   fog.update([north, east]);
-  expect(fog.view(at, [hidden])).toMatchObject({ polygons, visible: [] });
+  const restored = fog.view(at, [hidden]);
+  expect(restored).toMatchObject({ polygons, visible: [] });
+  expect(restored.sees(hidden)).toBe(false);
 });
 
 test("the near rack is visible but hides the rack and player behind it", () => {
