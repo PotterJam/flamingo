@@ -11,8 +11,7 @@ defmodule FlamingoWeb.Layouts do
       :if={!@current_scope}
       id="account-log-in"
       navigate={~p"/users/log-in"}
-      variant="default"
-      rounded
+      variant="neutral"
       class="absolute right-4 top-4 z-40 font-bold"
     >
       Sign in
@@ -22,7 +21,7 @@ defmodule FlamingoWeb.Layouts do
       id="account-menu"
       role="navigation"
       aria-label="Account"
-      class="absolute right-4 top-4 z-40 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-full border-2 border-border bg-white p-1 pl-4 text-sm shadow-shadow"
+      class="absolute right-4 top-4 z-40 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-base border-2 border-border bg-white p-1 pl-4 text-sm shadow-shadow"
     >
       <span class="min-w-0 truncate font-semibold" title={@current_scope.user.email}>
         {@current_scope.user.email}
@@ -31,9 +30,8 @@ defmodule FlamingoWeb.Layouts do
         id="account-settings"
         navigate={~p"/users/settings"}
         variant="ghost"
-        size="sm"
-        rounded
-        class="inline-flex shrink-0 items-center justify-center"
+        size="icon"
+        class="size-8! shrink-0"
         aria-label="Account settings"
         title="Account settings"
       >
@@ -158,6 +156,7 @@ defmodule FlamingoWeb.Layouts do
           type="range"
           id="sound-volume-slider"
           name="sound-volume"
+          form=""
           min="0"
           max="100"
           step="1"

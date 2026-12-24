@@ -53,15 +53,15 @@ defmodule FlamingoWeb.HomeLive do
       flash={@flash}
       current_scope={@current_scope}
       show_logo={not is_nil(@saved_lobby)}
-      changelog
+      background="grid-background home-menu"
+      show_sound_controls={false}
     >
-      <Layouts.account_menu current_scope={@current_scope} />
       <.form
         for={%{}}
         as={:lobby}
         phx-submit="submit_lobby"
         id="lobby-form"
-        class="grid min-h-screen lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]"
+        class="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:h-dvh lg:min-h-160 lg:grid-cols-[min(50%,40rem)_minmax(0,1fr)]"
       >
         <button
           type="submit"
@@ -82,8 +82,8 @@ defmodule FlamingoWeb.HomeLive do
           data-saved-avatar={to_string(!!(@current_scope && @current_scope.user.avatar))}
           aria-label="Your avatar"
           class={[
-            "relative isolate flex flex-col items-center justify-center gap-8 overflow-hidden border-b-2 border-border bg-pink-200 px-3 pt-28 pb-10 lg:border-r-2 lg:border-b-0 lg:pb-32",
-            @current_scope && "max-sm:pt-40"
+            "relative isolate flex flex-col items-center justify-center gap-8 overflow-hidden border-b-2 border-border bg-pink-200 px-3 pt-24 pb-10 lg:border-r-2 lg:border-b-0 lg:py-10",
+            @current_scope && @saved_lobby && "max-sm:pt-40"
           ]}
         >
           <div
@@ -116,15 +116,9 @@ defmodule FlamingoWeb.HomeLive do
           <div class="grid grid-cols-[auto_auto_auto] grid-rows-4 items-center gap-x-3 sm:gap-x-6">
             <%!-- The hook treats the first SVG in this section as the live avatar, so the card
                  comes first in the markup and the grid places the controls around it. --%>
-            <div class="col-start-2 row-span-4 row-start-1 w-44 -rotate-2 rounded-2xl border-2 border-border bg-white p-2.5 shadow-[8px_8px_0_0_#000] sm:w-72 xl:w-80">
-              <div class="relative flex items-end justify-center overflow-hidden rounded-xl border-2 border-border bg-sky-200">
-                <div aria-hidden="true" class="absolute inset-x-0 bottom-0 h-[18%] bg-green-300">
-                </div>
-                <.flamingo_avatar
-                  avatar={@avatar}
-                  class="pointer-events-none relative mt-[10%] mb-[6%] aspect-[130/145] h-auto w-[82%] overflow-visible drop-shadow-md"
-                  label="Your customized creature"
-                />
+            <div class="polaroid col-start-2 row-span-4 row-start-1">
+              <div class="snapshot">
+                <.flamingo_avatar avatar={@avatar} label="Your customized creature" />
               </div>
             </div>
 
@@ -157,7 +151,7 @@ defmodule FlamingoWeb.HomeLive do
                       phx-click={JS.show(to: "#avatar-#{part}-color-picker", display: "grid")}
                       id={"avatar-#{part}-color-button"}
                       aria-label={"Choose #{part} colour"}
-                      class="group flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
+                      class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
                     >
                       <span
                         class="size-6 rounded-full border-2 border-border sm:size-7"
@@ -243,7 +237,7 @@ defmodule FlamingoWeb.HomeLive do
             type="button"
             data-avatar-random
             id="randomize-avatar-button"
-            class="group relative flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-border bg-yellow-200 px-7 py-3 text-lg font-black transition-all hover:scale-105 hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95"
+            class="group relative flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-border bg-yellow-200 px-7 pt-2.5 pb-3.5 text-xl leading-7 font-black transition-all hover:scale-105 hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95"
           >
             <.icon name={:dice_5} class="size-6 transition-transform group-hover:rotate-12" /> Random
           </button>
@@ -252,17 +246,12 @@ defmodule FlamingoWeb.HomeLive do
             id="avatar-drawing-editor"
             data-avatar-drawing-editor
             aria-labelledby="avatar-drawing-heading"
-            class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-base border-2 border-border bg-pink-50 p-4 shadow-shadow backdrop:bg-gray-950/40 sm:p-6"
+            class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[20px] border-2 border-border bg-white p-4 text-foreground shadow-shadow backdrop:bg-gray-950/40 sm:p-6"
           >
             <div class="mb-4 flex items-center justify-between gap-2">
-              <div>
-                <p class="text-[0.65rem] font-black tracking-[0.16em] text-pink-500 uppercase">
-                  Make it yours
-                </p>
-                <h2 id="avatar-drawing-heading" class="text-lg font-black capitalize">
-                  Draw your own <span data-avatar-drawing-title>part</span>
-                </h2>
-              </div>
+              <h2 id="avatar-drawing-heading" class="text-2xl font-black">
+                Draw your own <span data-avatar-drawing-title>part</span>
+              </h2>
               <div
                 class="h-16 w-14 shrink-0"
                 data-avatar-drawing-preview
@@ -284,9 +273,9 @@ defmodule FlamingoWeb.HomeLive do
                 id={"avatar-brush-#{width}"}
                 data-avatar-brush={width}
                 aria-pressed={to_string(width == 6)}
-                class="flex flex-1 items-center justify-center gap-2 rounded-full border-2 border-border bg-white px-3 py-2 text-xs font-bold transition-colors hover:bg-pink-100 aria-pressed:bg-pink-200 focus-visible:outline-2 focus-visible:outline-offset-2"
+                class="flex flex-1 items-center justify-center gap-2 rounded-base border-2 border-border bg-white px-3 transition-colors hover:bg-pink-100 aria-pressed:bg-pink-300 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                <span aria-hidden="true" class={["rounded-full bg-gray-900", size]}></span>
+                <span aria-hidden="true" class={["rounded-full bg-foreground", size]}></span>
                 {label}
               </button>
             </div>
@@ -294,7 +283,7 @@ defmodule FlamingoWeb.HomeLive do
             <svg
               data-avatar-drawing-surface
               viewBox="0 0 130 145"
-              class="h-[min(45dvh,20rem)] w-full touch-none cursor-crosshair rounded-lg border-2 border-dashed border-pink-300 bg-white"
+              class="h-[min(45dvh,20rem)] w-full touch-none cursor-crosshair rounded-xl border-2 border-border bg-white"
               aria-label="Drawing surface"
             >
               <rect
@@ -330,7 +319,7 @@ defmodule FlamingoWeb.HomeLive do
                 <button
                   type="button"
                   data-avatar-drawing-undo
-                  class="flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white"
+                  class="flex size-10 cursor-pointer items-center justify-center rounded-base p-0 transition-colors hover:bg-pink-100"
                   aria-label="Undo last stroke"
                 >
                   <.icon name={:undo_2} class="size-4" />
@@ -338,27 +327,15 @@ defmodule FlamingoWeb.HomeLive do
                 <button
                   type="button"
                   data-avatar-drawing-clear
-                  class="flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white"
+                  class="flex size-10 cursor-pointer items-center justify-center rounded-base p-0 transition-colors hover:bg-pink-100"
                   aria-label="Clear drawing"
                 >
                   <.icon name={:trash_2} class="size-4" />
                 </button>
               </div>
               <div class="flex gap-2">
-                <button
-                  type="button"
-                  data-avatar-drawing-cancel
-                  class="rounded-full px-3 py-1.5 text-xs font-bold transition-colors hover:bg-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  data-avatar-drawing-save
-                  class="rounded-full border-2 border-border bg-pink-400 px-4 py-1 text-xs font-black text-white transition-all hover:-translate-y-0.5 hover:bg-pink-500 active:translate-y-0"
-                >
-                  Use drawing
-                </button>
+                <.button type="button" variant="ghost" data-avatar-drawing-cancel>Cancel</.button>
+                <.button type="button" data-avatar-drawing-save>Use drawing</.button>
               </div>
             </div>
           </dialog>
@@ -367,40 +344,17 @@ defmodule FlamingoWeb.HomeLive do
         <div
           id="lobby-fields-panel"
           class={[
-            "flex flex-col items-center justify-center gap-6 px-4 pt-10 pb-36 *:w-full *:max-w-2xl sm:px-10",
-            if(@saved_lobby, do: "lg:py-20", else: "lg:pt-28")
+            "flex flex-col items-center gap-8 px-4 pt-10 pb-4 sm:px-10 lg:relative lg:overflow-y-auto",
+            if(@saved_lobby, do: "lg:pt-20", else: "lg:pt-14")
           ]}
         >
-          <div :if={!@saved_lobby} id="home-logo" class="flex justify-center py-2">
-            <.logo size={:hero} />
-          </div>
-
-          <label :if={!@saved_lobby} for="name-input" class="block">
-            <span class="mb-1 block text-sm font-bold">Your name</span>
-            <input
-              type="text"
-              value={@name}
-              name="lobby[name]"
-              placeholder="Enter your name"
-              maxlength="20"
-              class="w-full rounded-base border-2 border-border bg-white px-4 py-3 text-lg shadow-shadow placeholder:text-gray-400 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
-              id="name-input"
-              phx-update="ignore"
-            />
-          </label>
-
-          <p :if={!@saved_lobby && @error} id="lobby-error" class="text-sm font-bold text-red-600">
-            {@error}
-          </p>
-
-          <.box :if={@saved_lobby} id="saved-lobby-join-box" class="space-y-4 bg-white p-5">
-            <div>
-              <p class="text-xs text-gray-500">Saved lobby</p>
-              <p id="saved-lobby-name" class="truncate text-2xl font-black">
-                {@saved_lobby.name}
-              </p>
+          <Layouts.account_menu current_scope={@current_scope} />
+          <div class="@container my-auto flex w-full max-w-2xl min-w-0 flex-col gap-6">
+            <div :if={!@saved_lobby} id="home-logo" class="flex justify-center py-2">
+              <.logo size={:hero} />
             </div>
-            <label for="name-input" class="block">
+
+            <label :if={!@saved_lobby} for="name-input" class="block">
               <span class="mb-1 block text-sm font-bold">Your name</span>
               <input
                 type="text"
@@ -408,189 +362,239 @@ defmodule FlamingoWeb.HomeLive do
                 name="lobby[name]"
                 placeholder="Enter your name"
                 maxlength="20"
-                class="w-full rounded-base border-2 border-border bg-white px-4 py-3 text-lg placeholder:text-gray-400 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
+                class="w-full rounded-base border-2 border-border bg-white px-4 pt-2 pb-3 text-lg font-semibold placeholder:text-gray-500 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
                 id="name-input"
                 phx-update="ignore"
               />
+              <.lobby_error :if={match?({:name, _}, @error)} error={@error} />
             </label>
-            <p :if={@error} id="lobby-error" class="text-sm font-bold text-red-600">{@error}</p>
-            <.button
-              type="submit"
-              name="lobby[action]"
-              value="join_saved_lobby"
-              variant="default"
-              class="w-full py-3 text-lg font-black"
-              disabled={String.trim(@name) == ""}
-              id="join-saved-lobby-button"
-              phx-update="ignore"
+
+            <.box
+              :if={@saved_lobby}
+              id="saved-lobby-join-box"
+              radius="20px"
+              class="space-y-4 bg-white p-5 shadow-none!"
             >
-              Join lobby
-            </.button>
-          </.box>
-
-          <.box
-            :if={@saved_lobby}
-            id="saved-lobby-history-box"
-            class="overflow-hidden bg-white p-0"
-          >
-            <section id="saved-lobby-standings" class="p-5">
-              <h2 class="text-xl font-black">Standings</h2>
-              <.standings_podium
-                id="saved-lobby-standings-table"
-                standings={@standings}
-                has_games?={@total_games > 0}
-                current_user_id={@current_scope && @current_scope.user.id}
-              />
-            </section>
-
-            <section id="saved-lobby-recent-games" class="border-t-2 border-border p-5">
-              <h2 class="mb-1 text-xl font-black">Recent games</h2>
-              <p :if={@recent_games == []} class="py-2 text-sm text-gray-600">
-                No games played here yet. Finish a game in this lobby to record its results and drawings.
-              </p>
-              <div :if={@recent_games != []} class="-mx-3 space-y-0.5">
-                <.game_summary_row
-                  :for={game <- @recent_games}
-                  game={game}
-                  lobby_name={@saved_lobby.name}
-                  id={"recent-game-#{game.id}"}
-                />
+              <div>
+                <p class="text-xs text-gray-500">Saved lobby</p>
+                <p id="saved-lobby-name" class="truncate text-2xl font-black">
+                  {@saved_lobby.name}
+                </p>
               </div>
-            </section>
-
-            <div :if={@total_games > 0} class="border-t-2 border-border">
+              <label for="name-input" class="block">
+                <span class="mb-1 block text-sm font-bold">Your name</span>
+                <input
+                  type="text"
+                  value={@name}
+                  name="lobby[name]"
+                  placeholder="Enter your name"
+                  maxlength="20"
+                  class="w-full rounded-base border-2 border-border bg-white px-4 pt-2 pb-3 text-lg font-semibold placeholder:text-gray-500 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
+                  id="name-input"
+                  phx-update="ignore"
+                />
+                <.lobby_error :if={@error} error={@error} />
+              </label>
               <.button
-                id="saved-lobby-see-all-games"
-                navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}
-                variant="ghost"
-                class="flex w-full items-center justify-between gap-2 rounded-none border-0! px-5! py-2.5! font-bold"
+                type="submit"
+                name="lobby[action]"
+                value="join_saved_lobby"
+                variant="default"
+                class="w-full disabled:shadow-none"
+                disabled={String.trim(@name) == ""}
+                id="join-saved-lobby-button"
+                phx-update="ignore"
               >
-                <span>See all</span>
-                <.icon name={:arrow_right} class="h-5 w-5" />
+                Join lobby
               </.button>
-            </div>
-          </.box>
+            </.box>
 
-          <div :if={!@saved_lobby} class="grid gap-5 sm:grid-cols-2">
-            <button
-              type="submit"
-              name="lobby[action]"
-              value="create"
-              disabled={String.trim(@name) == "" || String.trim(@room_code) != ""}
-              id="create-room-button"
-              phx-update="ignore"
-              class="group relative flex min-h-64 cursor-pointer flex-col justify-end overflow-hidden rounded-base border-2 border-border bg-pink-300 p-5 text-left shadow-shadow transition-colors enabled:hover:bg-pink-400 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+            <.box
+              :if={@saved_lobby}
+              id="saved-lobby-history-box"
+              radius="20px"
+              class="overflow-hidden bg-white p-0 shadow-none!"
             >
-              <img
-                src={~p"/images/home/mode-classic.png"}
-                alt=""
-                class="absolute -top-2 right-0 w-40 group-disabled:opacity-60"
-              />
-              <span class="relative text-3xl font-black group-disabled:opacity-50">
-                Create room
-              </span>
-              <span class="relative text-sm group-disabled:opacity-50">
-                Start a game and share the code
-              </span>
-            </button>
-            <.box class="relative flex min-h-64 flex-col justify-end gap-3 overflow-hidden bg-white p-5">
-              <img
-                src={~p"/images/home/mode-teams.png"}
-                alt=""
-                class="absolute -top-3 -right-3 w-44"
-              />
-              <h2 class="relative text-3xl font-black">Join a friend</h2>
-              <div class="relative flex gap-2">
+              <section id="saved-lobby-standings" class="p-5">
+                <h2 class="text-xl font-black">Standings</h2>
+                <.standings_podium
+                  id="saved-lobby-standings-table"
+                  standings={@standings}
+                  has_games?={@total_games > 0}
+                  current_user_id={@current_scope && @current_scope.user.id}
+                />
+              </section>
+
+              <section id="saved-lobby-recent-games" class="border-t-2 border-border p-5">
+                <h2 class="mb-1 text-xl font-black">Recent games</h2>
+                <p :if={@recent_games == []} class="py-2 text-sm text-gray-600">
+                  No games played here yet. Finish a game in this lobby to record its results and drawings.
+                </p>
+                <div :if={@recent_games != []} class="-mx-3 space-y-0.5">
+                  <.game_summary_row
+                    :for={game <- @recent_games}
+                    game={game}
+                    lobby_name={@saved_lobby.name}
+                    id={"recent-game-#{game.id}"}
+                  />
+                </div>
+              </section>
+
+              <div :if={@total_games > 0} class="border-t-2 border-border">
+                <.button
+                  id="saved-lobby-see-all-games"
+                  navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}
+                  variant="ghost"
+                  class="flex w-full items-center justify-between gap-2 rounded-none! border-0! px-5! py-2.5! font-bold"
+                >
+                  <span>See all</span>
+                  <.icon name={:arrow_right} class="h-5 w-5" />
+                </.button>
+              </div>
+            </.box>
+
+            <div :if={!@saved_lobby} class="grid gap-5 @lg:grid-cols-2">
+              <button
+                type="submit"
+                name="lobby[action]"
+                value="create"
+                disabled={String.trim(@name) == "" || String.trim(@room_code) != ""}
+                id="create-room-button"
+                phx-update="ignore"
+                class="group relative flex min-h-64 cursor-pointer flex-col justify-end overflow-hidden rounded-[20px] border-2 border-border bg-pink-300 p-5 text-left shadow-shadow transition-all enabled:hover:bg-pink-400 enabled:active:translate-1 enabled:active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-pink-200 disabled:shadow-none"
+              >
+                <img
+                  src={~p"/images/home/mode-classic.png"}
+                  alt=""
+                  class="absolute top-2 right-3 w-38 group-disabled:opacity-60"
+                />
+                <span class="relative text-3xl font-black group-disabled:opacity-60">
+                  Create room
+                </span>
+                <span class="relative text-sm group-disabled:opacity-60">
+                  Start a game and share the code
+                </span>
+              </button>
+              <label
+                for="room-code-input"
+                id="join-room-card"
+                class="relative flex min-h-64 cursor-pointer flex-col justify-end rounded-[20px] border-2 border-border bg-white p-5 pt-32 shadow-shadow transition-all hover:bg-pink-50 has-[#join-button:enabled]:bg-pink-300 has-[#join-button:enabled:hover]:bg-pink-400 has-[#join-button:enabled:active]:translate-1 has-[#join-button:enabled:active]:shadow-none"
+              >
+                <img
+                  src={~p"/images/home/mode-teams.png"}
+                  alt=""
+                  class="absolute top-1 right-3 w-40"
+                />
+                <span class="relative mb-3 text-3xl font-black">Join a friend</span>
                 <input
                   type="text"
                   value={@room_code}
                   name="lobby[room_code]"
                   placeholder="Room name"
                   aria-label="Room name"
-                  class="min-w-0 flex-1 rounded-base border-2 border-border bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
+                  class="relative z-20 h-11 w-full rounded-base border-2 border-border bg-white px-3 pt-1 pb-2 font-semibold placeholder:text-gray-500 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
                   id="room-code-input"
                   phx-update="ignore"
                 />
-                <.button
+                <.lobby_error :if={match?({:room, _}, @error)} error={@error} />
+                <button
                   type="submit"
                   name="lobby[action]"
                   value="join"
-                  variant="neutral"
                   disabled={String.trim(@name) == "" || String.trim(@room_code) == ""}
                   id="join-button"
                   phx-update="ignore"
-                  class="font-black"
+                  aria-label="Join room"
+                  class="absolute inset-0 z-10 cursor-pointer rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-4 disabled:pointer-events-none"
                 >
-                  Join
-                </.button>
-              </div>
-            </.box>
-          </div>
+                </button>
+              </label>
+            </div>
 
-          <section
-            :if={!@saved_lobby && @my_saved_lobbies != []}
-            id="my-saved-lobbies"
-            aria-labelledby="my-saved-lobbies-heading"
-          >
-            <h2 id="my-saved-lobbies-heading" class="mb-3 flex items-center gap-2 text-xl font-black">
-              <.icon name={:bookmark} class="size-5" /> Saved lobbies
-            </h2>
-            <ul class="grid gap-3">
-              <li :for={lobby <- @my_saved_lobbies}>
-                <.link
-                  navigate={~p"/saved-lobby/#{lobby.name}"}
-                  id={"my-saved-lobby-#{lobby.name}"}
-                  class="group flex h-full items-center gap-3 rounded-base border-2 border-border bg-white px-4 py-3 shadow-shadow transition-all hover:-translate-y-0.5 hover:bg-yellow-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0"
-                >
-                  <span class="@container min-w-0 flex-1">
-                    <span class="block truncate text-lg font-black">{lobby.name}</span>
-                    <span :if={lobby.created?} class="block text-xs text-gray-500">
-                      You are the owner
-                    </span>
-                    <span
-                      :if={presence = online_presence(@lobby_presence, lobby.name)}
-                      id={"my-saved-lobby-#{lobby.name}-presence"}
-                      class="mt-1.5 flex items-center gap-2"
-                    >
-                      <span class="flex">
-                        <.flamingo_avatar
-                          :for={{player, index} <- Enum.with_index(Enum.take(presence.players, 19))}
-                          avatar={player.avatar}
-                          label={player.name}
-                          class={[
-                            "size-7 shrink-0 rounded-full border border-border not-first:-ml-2",
-                            avatar_background(player.name),
-                            avatar_visibility(index)
-                          ]}
-                        />
-                        <span
-                          :for={
-                            {hidden_count, visibility} <- overflow_chips(length(presence.players))
-                          }
-                          class={[
-                            "-ml-2 size-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-[0.65rem] font-black text-white border border-border",
-                            visibility
-                          ]}
-                        >
-                          +{hidden_count}
+            <section
+              :if={!@saved_lobby && @my_saved_lobbies != []}
+              id="my-saved-lobbies"
+              aria-labelledby="my-saved-lobbies-heading"
+            >
+              <h2
+                id="my-saved-lobbies-heading"
+                class="mb-3 flex items-center gap-2 text-xl font-black"
+              >
+                <.icon name={:bookmark} class="size-5" /> Saved lobbies
+              </h2>
+              <ul class="grid gap-3">
+                <li :for={lobby <- @my_saved_lobbies}>
+                  <.link
+                    navigate={~p"/saved-lobby/#{lobby.name}"}
+                    id={"my-saved-lobby-#{lobby.name}"}
+                    class="group flex h-full items-center gap-3 rounded-xl border-2 border-border bg-white px-4 pt-2 pb-3 shadow-shadow transition-all hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-1 active:shadow-none"
+                  >
+                    <span class="@container min-w-0 flex-1">
+                      <span class="block truncate text-lg font-black">{lobby.name}</span>
+                      <span :if={lobby.created?} class="block text-xs text-gray-500">
+                        You are the owner
+                      </span>
+                      <span
+                        :if={presence = online_presence(@lobby_presence, lobby.name)}
+                        id={"my-saved-lobby-#{lobby.name}-presence"}
+                        class="mt-1.5 flex items-center gap-2"
+                      >
+                        <span class="flex">
+                          <span
+                            :for={{player, index} <- Enum.with_index(Enum.take(presence.players, 19))}
+                            class={["not-first:-ml-2", avatar_visibility(index)]}
+                          >
+                            <span class="photo">
+                              <.flamingo_avatar avatar={player.avatar} label={player.name} />
+                            </span>
+                          </span>
+                          <span
+                            :for={
+                              {hidden_count, visibility} <- overflow_chips(length(presence.players))
+                            }
+                            class={[
+                              "relative -ml-2 size-8 shrink-0 items-center justify-center rounded-[9px] bg-foreground pb-0.5 text-xs font-black text-white",
+                              visibility
+                            ]}
+                          >
+                            +{hidden_count}
+                          </span>
+                        </span>
+                        <span class="text-xs font-bold text-green-700">
+                          {presence_label(presence)}
                         </span>
                       </span>
-                      <span class="text-xs font-bold text-green-700">
-                        {presence_label(presence)}
-                      </span>
                     </span>
-                  </span>
-                  <.icon
-                    name={:arrow_right}
-                    class="size-5 shrink-0 transition-transform group-hover:translate-x-1"
-                  />
-                </.link>
-              </li>
-            </ul>
-          </section>
+                    <.icon
+                      name={:arrow_right}
+                      class="size-5 shrink-0 transition-transform group-hover:translate-x-1"
+                    />
+                  </.link>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div class="menu-utilities">
+            <Layouts.sound_volume class="flex items-center" slider_class="w-24" />
+            <FlamingoWeb.Changelog.feed />
+          </div>
         </div>
       </.form>
     </Layouts.app>
+    """
+  end
+
+  attr :error, :any, required: true
+
+  defp lobby_error(assigns) do
+    ~H"""
+    <span
+      id="lobby-error"
+      role="alert"
+      class="relative mt-1 block leading-tight font-bold text-red-950"
+    >
+      {elem(@error, 1)}
+    </span>
     """
   end
 
@@ -660,14 +664,14 @@ defmodule FlamingoWeb.HomeLive do
     name = String.trim(socket.assigns.name)
 
     if name == "" do
-      {:noreply, assign(socket, error: "Name cannot be empty")}
+      {:noreply, assign(socket, error: {:name, "Name cannot be empty"})}
     else
       with {:ok, room_id} <- Rooms.create_room(),
            {:ok, resume_token, _snapshot} <-
              Rooms.join(room_id, name, socket.assigns.avatar, user_id(socket)) do
         {:noreply, enter_room(socket, name, room_id, resume_token)}
       else
-        _ -> {:noreply, assign(socket, error: "Failed to create room")}
+        _ -> {:noreply, assign(socket, error: {:name, "Failed to create room"})}
       end
     end
   end
@@ -678,10 +682,10 @@ defmodule FlamingoWeb.HomeLive do
 
     cond do
       name == "" ->
-        {:noreply, assign(socket, error: "Name cannot be empty")}
+        {:noreply, assign(socket, error: {:name, "Name cannot be empty"})}
 
       code == "" ->
-        {:noreply, assign(socket, error: "Room code cannot be empty")}
+        {:noreply, assign(socket, error: {:room, "Room code cannot be empty"})}
 
       true ->
         case Rooms.join(code, name, socket.assigns.avatar, user_id(socket)) do
@@ -689,13 +693,13 @@ defmodule FlamingoWeb.HomeLive do
             {:noreply, enter_room(socket, name, code, resume_token)}
 
           {:error, :not_found} ->
-            {:noreply, assign(socket, error: "Room not found")}
+            {:noreply, assign(socket, error: {:room, "Room not found"})}
 
           {:error, :arena_full} ->
-            {:noreply, assign(socket, error: "This Arena match is full.")}
+            {:noreply, assign(socket, error: {:room, "This Arena match is full."})}
 
           {:error, :horse_full} ->
-            {:noreply, assign(socket, error: "This Horse match is full.")}
+            {:noreply, assign(socket, error: {:room, "This Horse match is full."})}
         end
     end
   end
@@ -709,10 +713,17 @@ defmodule FlamingoWeb.HomeLive do
            Rooms.join(room_id, name, socket.assigns.avatar, user_id(socket)) do
       {:noreply, enter_room(socket, name, room_id, resume_token)}
     else
-      {:name, false} -> {:noreply, assign(socket, error: "Name cannot be empty")}
-      {:error, :arena_full} -> {:noreply, assign(socket, error: "This Arena match is full.")}
-      {:error, :horse_full} -> {:noreply, assign(socket, error: "This Horse match is full.")}
-      _ -> {:noreply, assign(socket, error: "Couldn't open the saved lobby. Try again.")}
+      {:name, false} ->
+        {:noreply, assign(socket, error: {:name, "Name cannot be empty"})}
+
+      {:error, :arena_full} ->
+        {:noreply, assign(socket, error: {:name, "This Arena match is full."})}
+
+      {:error, :horse_full} ->
+        {:noreply, assign(socket, error: {:name, "This Horse match is full."})}
+
+      _ ->
+        {:noreply, assign(socket, error: {:name, "Couldn't open the saved lobby. Try again."})}
     end
   end
 
@@ -753,12 +764,6 @@ defmodule FlamingoWeb.HomeLive do
   defp overflow_chips(count) do
     for {fits, _visibility, chip} <- @avatar_tiers, count > fits, do: {count - fits, chip}
   end
-
-  @avatar_backgrounds ~w(bg-red-200 bg-orange-200 bg-yellow-200 bg-lime-200 bg-green-200 bg-teal-200 bg-sky-200 bg-blue-200 bg-purple-200 bg-pink-200)
-
-  # Stable per name, so a player's colour doesn't change on every update.
-  defp avatar_background(name),
-    do: Enum.at(@avatar_backgrounds, :erlang.phash2(name, length(@avatar_backgrounds)))
 
   defp presence_label(%{players: players, playing?: playing?}) do
     count = length(players)

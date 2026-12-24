@@ -3,6 +3,7 @@
 @import "./arena.css";
 @import "./arena-scores.css";
 @import "./horse.css";
+@import "./home.css";
 @source "../css";
 @source "../js";
 @source "../../lib/flamingo_web";
@@ -358,10 +359,12 @@
 .nb-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 12px;
-  border: 2px solid var(--foreground);
+  height: 16px;
+  border: 0;
   border-radius: 0;
-  background: linear-gradient(to right, var(--color-pink-300) var(--slider-progress, 50%), white var(--slider-progress, 50%));
+  background:
+    linear-gradient(to right, var(--color-pink-300) var(--slider-progress, 50%), white var(--slider-progress, 50%)) center / calc(100% - 20px) 8px no-repeat,
+    linear-gradient(var(--foreground), var(--foreground)) center / calc(100% - 16px) 12px no-repeat;
   cursor: pointer;
   margin: 0;
   padding: 0;
@@ -379,6 +382,7 @@
 }
 
 .nb-slider::-moz-range-thumb {
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -388,8 +392,7 @@
 }
 
 .nb-slider::-moz-range-progress {
-  background: var(--color-pink-300);
-  height: 100%;
+  background: none;
 }
 
 .drawing-vote[data-vote="up"] {
