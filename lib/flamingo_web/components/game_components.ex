@@ -122,17 +122,17 @@ defmodule FlamingoWeb.GameComponents do
       {@rest}
     >
       <img
-        src="/images/brand/logo-pixel-christmas.png"
+        src="/images/brand/logo-pixel.png"
         alt=""
         class="flamingo-logo-image flamingo-logo-pixel absolute inset-0 size-full object-contain"
       />
       <img
-        src="/images/brand/logo-sketchbook-christmas.png"
+        src="/images/brand/logo-sketchbook.png"
         alt=""
         class="flamingo-logo-image flamingo-logo-sketchbook absolute inset-0 size-full object-contain"
       />
       <img
-        src="/images/brand/logo-classic-christmas.png"
+        src="/images/brand/logo-classic.png"
         alt=""
         class="flamingo-logo-image flamingo-logo-classic absolute inset-0 size-full object-contain"
       />
@@ -157,81 +157,6 @@ defmodule FlamingoWeb.GameComponents do
                    {{part, index}, File.read!(path)}
                  end)
 
-  @accessory_places %{
-    "santa_hat" => {"head", "top"},
-    "antlers" => {"head", "top"},
-    "scarf" => {"head", "neck"},
-    "rudolph_nose" => {"head", "nose"},
-    "snowman_buttons" => {"body", "chest"}
-  }
-  @accessory_art (for {accessory, _place} <- @accessory_places, into: %{} do
-                    path = Path.join([@avatar_parts_dir, "christmas", "#{accessory}.svg"])
-                    @external_resource path
-                    {accessory, File.read!(path)}
-                  end)
-  @accessory_anchors %{
-    "flamingo" => %{
-      "top" => [53, 4, 0.72, -14],
-      "neck" => [53, 63, 0.8, 0],
-      "nose" => [87, 40, 0.9, 0],
-      "chest" => [92, 82, 0.8, 0]
-    },
-    "cat" => %{
-      "top" => [63, 14, 0.9, -4],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [62, 42, 0.8, 0],
-      "chest" => [61, 88, 1, 0]
-    },
-    "frog" => %{
-      "top" => [63, 14, 0.85, 0],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [63, 32, 1, 0],
-      "chest" => [63, 86, 1, 0]
-    },
-    "bunny" => %{
-      "top" => [63, 32, 0.8, -6],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [63, 46, 0.8, 0],
-      "chest" => [63, 90, 1, 0]
-    },
-    "duck" => %{
-      "top" => [63, 6, 0.85, -8],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [63, 44, 1, 0],
-      "chest" => [92, 84, 0.8, 0]
-    },
-    "penguin" => %{
-      "top" => [63, 10, 1.05, -4],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [63, 40, 0.9, 0],
-      "chest" => [63, 86, 1, 0]
-    },
-    "dog" => %{
-      "top" => [63, 22, 0.9, -4],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [62, 44, 0.9, 0],
-      "chest" => [61, 86, 1, 0]
-    },
-    "bear" => %{
-      "top" => [63, 11, 0.95, -6],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [62, 38, 0.9, 0],
-      "chest" => [62, 86, 1, 0]
-    },
-    "pig" => %{
-      "top" => [63, 13, 0.95, -4],
-      "neck" => [63, 63, 1, 0],
-      "nose" => [63, 40, 1.2, 0],
-      "chest" => [63, 86, 1, 0]
-    },
-    "axolotl" => %{
-      "top" => [63, 28, 0.9, 0],
-      "neck" => [63, 64, 1, 0],
-      "nose" => [63, 46, 0.8, 0],
-      "chest" => [68, 86, 1, 0]
-    }
-  }
-
   attr :avatar, :map, default: %{}
   attr :class, :any, default: nil
   attr :label, :string, default: "Creature avatar"
@@ -245,14 +170,12 @@ defmodule FlamingoWeb.GameComponents do
         head_color: Avatar.color(avatar["head_color"]),
         body_color: Avatar.color(avatar["body_color"]),
         legs_color: Avatar.color(avatar["legs_color"]),
-        feet_color: Avatar.color(avatar["feet_color"]),
-        worn: worn_accessory(avatar)
+        feet_color: Avatar.color(avatar["feet_color"])
       )
 
     ~H"""
     <svg
       viewBox="0 0 130 145"
-      overflow="visible"
       role="img"
       aria-label={@label}
       class={@class}
@@ -270,101 +193,12 @@ defmodule FlamingoWeb.GameComponents do
             default_width={if part == "feet", do: 4, else: 6}
           />
         <% end %>
-        <g :if={@worn && @worn.part == part} data-avatar-accessory transform={@worn.transform}>
-          {Phoenix.HTML.raw(@worn.art)}
-        </g>
       </g>
     </svg>
     """
   end
 
   defp avatar_part(part, index), do: Phoenix.HTML.raw(Map.fetch!(@avatar_parts, {part, index}))
-
-  defp worn_accessory(avatar) do
-    accessory = Avatar.accessory_label(avatar["accessory"])
-
-    with {part, anchor} <- Map.get(@accessory_places, accessory) do
-      [x, y, scale, rotate] = accessory_anchor(avatar, part, anchor)
-
-      %{
-        part: part,
-        art: Map.fetch!(@accessory_art, accessory),
-        transform: "translate(#{x} #{y}) rotate(#{rotate}) scale(#{scale})"
-      }
-    end
-  end
-
-  defp accessory_anchor(avatar, part, anchor) do
-    case Avatar.drawing_strokes(avatar["#{part}_drawing"]) do
-      [] ->
-        @accessory_anchors |> Map.fetch!(Avatar.animal_label(avatar[part])) |> Map.fetch!(anchor)
-
-      strokes ->
-        drawing_anchor(strokes, anchor)
-    end
-  end
-
-  defp drawing_anchor(strokes, anchor) do
-    {xs, ys} =
-      strokes
-      |> Enum.flat_map(&Regex.scan(~r/-?[\d.]+/, &1["path"]))
-      |> Enum.map(fn [number] -> number |> Float.parse() |> elem(0) end)
-      |> Enum.chunk_every(2)
-      |> Enum.map(&List.to_tuple/1)
-      |> Enum.unzip()
-
-    {left, right} = Enum.min_max(xs)
-    {top, bottom} = Enum.min_max(ys)
-
-    y =
-      case anchor do
-        "top" -> top + 3
-        "neck" -> bottom - 3
-        _ -> (top + bottom) / 2
-      end
-
-    scale = ((right - left) / 70) |> max(0.5) |> min(1.2) |> Float.round(2)
-    [Float.round((left + right) / 2, 1), Float.round(y, 1), scale, 0]
-  end
-
-  def avatar_accessory_templates(assigns) do
-    assigns =
-      assign(assigns,
-        templates:
-          for {accessory, index} <- Avatar.accessories(),
-              Map.has_key?(@accessory_places, accessory) do
-            {part, anchor} = Map.fetch!(@accessory_places, accessory)
-
-            %{
-              index: index,
-              part: part,
-              anchor: anchor,
-              anchors:
-                Jason.encode!(
-                  for(
-                    {animal, _index} <- Avatar.animals(),
-                    do: @accessory_anchors[animal][anchor]
-                  )
-                ),
-              art: Map.fetch!(@accessory_art, accessory)
-            }
-          end
-      )
-
-    ~H"""
-    <template
-      :for={template <- @templates}
-      data-avatar-accessory-template={template.index}
-      data-avatar-accessory-part={template.part}
-      data-avatar-accessory-anchor={template.anchor}
-      data-avatar-accessory-anchors={template.anchors}
-    >
-      <svg>
-        <g data-avatar-accessory>{Phoenix.HTML.raw(template.art)}</g>
-      </svg>
-    </template>
-    """
-  end
 
   attr :drawing, :string, required: true
   attr :color, :string, required: true
@@ -385,7 +219,6 @@ defmodule FlamingoWeb.GameComponents do
   attr :word, :string, default: nil
   attr :show_word, :boolean, default: false
   attr :revealed_indices, :list, default: []
-  attr :turn_start_time, :any, default: nil
   attr :turn_end_time, :any, default: nil
   attr :show_timer, :boolean, default: false
 
@@ -455,10 +288,11 @@ defmodule FlamingoWeb.GameComponents do
         </div>
       </div>
       <%= if @show_timer do %>
-        <.sleigh_timer
-          id="turn-timer"
-          class="absolute bottom-full left-1/2 mb-2 w-[36rem] -translate-x-1/2"
-          start_time={@turn_start_time && DateTime.to_iso8601(@turn_start_time)}
+        <.starburst_timer
+          position_class="absolute -top-4 -right-20 rotate-12"
+          size_class="h-24 w-24"
+          text_class="text-2xl"
+          timer_id="turn-timer"
           end_time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
         />
       <% end %>
@@ -691,44 +525,12 @@ defmodule FlamingoWeb.GameComponents do
   end
 
   attr :id, :string, required: true
-  attr :start_time, :string, default: nil
-  attr :end_time, :string, default: nil
-  attr :class, :any, default: nil
-
-  def sleigh_timer(assigns) do
-    ~H"""
-    <div class={["flex items-end gap-2", @class]}>
-      <div
-        id={@id}
-        phx-hook="SleighTimer"
-        phx-update="ignore"
-        data-start-time={@start_time}
-        data-end-time={@end_time}
-        class="relative h-11 min-w-0 flex-1 border-b-2 border-dashed border-border"
-      >
-        <img src="/images/sleigh.svg" alt="" class="absolute bottom-0.5 left-0 h-10 max-w-none" />
-      </div>
-      <span
-        id={"#{@id}-seconds"}
-        phx-hook="CountdownTimer"
-        phx-update="ignore"
-        data-end-time={@end_time}
-        class="w-10 text-right font-hero text-2xl leading-none font-black tabular-nums"
-      >
-      </span>
-    </div>
-    """
-  end
-
-  attr :id, :string, required: true
   attr :is_drawer, :boolean, required: true
   attr :show_toolbar, :boolean, default: false
   attr :palette, :list, default: []
   attr :constraint, :any, default: nil
   attr :spin_started_at, :integer, default: nil
   attr :phase, :any, default: nil
-  attr :turn_end_time, :any, default: nil
-  attr :turn_length, :integer, default: nil
   attr :class, :any, default: nil
 
   def drawing_canvas(assigns) do
@@ -742,8 +544,6 @@ defmodule FlamingoWeb.GameComponents do
       data-constraint={@constraint}
       data-phase={@phase}
       data-spin-started-at={@spin_started_at}
-      data-turn-ends-at={@turn_end_time && DateTime.to_unix(@turn_end_time, :millisecond)}
-      data-turn-length={@turn_length}
       class={["group/canvas relative flex w-[704px] max-w-full flex-col gap-2", @class]}
     >
       <span
@@ -763,12 +563,6 @@ defmodule FlamingoWeb.GameComponents do
           ]}
         >
         </canvas>
-        <div data-wrap hidden aria-hidden="true" class="present-wrap absolute inset-0 z-10">
-          <span :for={i <- 0..7} style={"--i: #{i}"} class="present-wrap-strip"></span>
-          <svg class="absolute top-1/2 left-1/2 h-24 w-56 -translate-x-1/2 -translate-y-2/3">
-            <use href="/images/presents.svg#bow" />
-          </svg>
-        </div>
         <div
           data-vote-flash
           aria-hidden="true"
@@ -942,8 +736,7 @@ defmodule FlamingoWeb.GameComponents do
     "big_brush" => "big brush",
     "rainbow_strokes" => "rainbow strokes",
     "fading_ink" => "fading ink",
-    "kaleidoscope" => "kaleidoscope",
-    "wrapped_present" => "wrapped present"
+    "kaleidoscope" => "kaleidoscope"
   }
 
   def constraint_mode(nil), do: nil

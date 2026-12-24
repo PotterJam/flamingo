@@ -1,6 +1,3 @@
-body:has(#horse-game) .snowfall {
-  display: none;
-}
 #horse-game {
   --ink: #201611;
   --paper: #ffedc7;

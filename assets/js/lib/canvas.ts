@@ -65,8 +65,7 @@ export const fill = (
   rootX: number,
   rootY: number,
   colour: string,
-  imageData: ImageData,
-  boundary?: ImageData
+  imageData: ImageData
 ) => {
   const data = imageData.data;
   const fillRgb = hexToRgb(colour);
@@ -95,7 +94,6 @@ export const fill = (
     const pixelIndex = y * CANVAS_WIDTH + x;
     if (
       visited[pixelIndex] ||
-      (boundary && boundary.data[index + 3] >= 128) ||
       currentColor[0] !== originalColor[0] ||
       currentColor[1] !== originalColor[1] ||
       currentColor[2] !== originalColor[2]

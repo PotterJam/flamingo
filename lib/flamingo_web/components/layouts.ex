@@ -3,59 +3,6 @@ defmodule FlamingoWeb.Layouts do
 
   embed_templates "layouts/*"
 
-  @snowflakes (
-                :rand.seed(:exsss, {12, 25, 2026})
-                count = 50
-
-                for i <- 1..count do
-                  depth = :rand.uniform()
-                  size = 10 + depth * 13
-                  fall = 22 - depth * 11 + :rand.uniform() * 4
-                  x = (i - :rand.uniform()) * 100 / count
-
-                  "--x: #{Float.round(x, 2)}%; " <>
-                    "--size: #{Float.round(size, 2)}px; " <>
-                    "--fall: #{Float.round(fall, 2)}s; " <>
-                    "--delay: #{Float.round(-:rand.uniform() * fall, 2)}s; " <>
-                    "--sway: #{Float.round(2 + :rand.uniform() * 3, 2)}s; " <>
-                    "--drift: #{Float.round(10 + :rand.uniform() * 25, 2)}px; " <>
-                    "--opacity: #{Float.round(0.5 + depth * 0.3, 2)}"
-                end
-              )
-
-  def snowfall(assigns) do
-    assigns = assign(assigns, :flakes, @snowflakes)
-
-    ~H"""
-    <div id="snowfall" class="snowfall" aria-hidden="true">
-      <span :for={flake <- @flakes} class="snowflake" style={flake}></span>
-    </div>
-    """
-  end
-
-  @fairy_lights (
-                  :rand.seed(:exsss, {12, 24, 2026})
-
-                  colors = ~w(#ef4444 #22c55e #facc15 #38bdf8 #ec4899)
-
-                  for i <- 0..59 do
-                    "--bulb: #{Enum.at(colors, rem(i, 5))}; " <>
-                      "--tilt: #{if rem(i, 2) == 0, do: "", else: "-"}#{Float.round(4 + :rand.uniform() * 8, 1)}deg; " <>
-                      "--twinkle: #{Float.round(1.6 + :rand.uniform() * 2.4, 2)}s; " <>
-                      "--delay: #{Float.round(-:rand.uniform() * 4, 2)}s"
-                  end
-                )
-
-  def fairy_lights(assigns) do
-    assigns = assign(assigns, :bulbs, @fairy_lights)
-
-    ~H"""
-    <div id="fairy-lights" class="fairy-lights" aria-hidden="true">
-      <span :for={bulb <- @bulbs} class="fairy-light" style={bulb}></span>
-    </div>
-    """
-  end
-
   attr :current_scope, :map, required: true
 
   def account_menu(assigns) do

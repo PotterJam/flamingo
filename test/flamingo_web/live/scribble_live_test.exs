@@ -270,8 +270,7 @@ defmodule FlamingoWeb.ScribbleLiveTest do
              :single_stroke,
              :straight_lines,
              :rotating_canvas,
-             :mirror,
-             :wrapped_present
+             :mirror
            ]
 
     view = enter_scribble(conn, view, room_id, p1_token)
@@ -938,11 +937,7 @@ defmodule FlamingoWeb.ScribbleLiveTest do
     assert_push_event(view, "sync_round_audio", %{music: true, countdown_end: playing_end_time})
 
     assert is_binary(playing_end_time)
-    assert_push_event(view, "set_timer", %{end_time: ^playing_end_time, start_time: start_time})
-
-    {:ok, start_time, _} = DateTime.from_iso8601(start_time)
-    {:ok, end_time, _} = DateTime.from_iso8601(playing_end_time)
-    assert 30 = DateTime.diff(end_time, start_time)
+    assert_push_event(view, "set_timer", %{end_time: ^playing_end_time})
 
     {:ok, state} = room_snapshot(room_id)
     drawer_token = if(state.drawer_id == p1, do: p1_token, else: p2_token)

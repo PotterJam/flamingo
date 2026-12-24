@@ -112,14 +112,8 @@ defmodule FlamingoWeb.HomeLive do
             name={"lobby[#{part}_drawing]"}
             value={@avatar["#{part}_drawing"]}
           />
-          <input
-            type="hidden"
-            id="avatar-accessory-input"
-            name="lobby[accessory]"
-            value={@avatar["accessory"]}
-          />
 
-          <div class="grid grid-cols-[auto_auto_auto] grid-rows-[repeat(4,auto)_auto] items-center gap-x-3 sm:gap-x-6">
+          <div class="grid grid-cols-[auto_auto_auto] grid-rows-4 items-center gap-x-3 sm:gap-x-6">
             <%!-- The hook treats the first SVG in this section as the live avatar, so the card
                  comes first in the markup and the grid places the controls around it. --%>
             <div class="col-start-2 row-span-4 row-start-1 w-44 -rotate-2 rounded-2xl border-2 border-border bg-white p-2.5 shadow-[8px_8px_0_0_#000] sm:w-72 xl:w-80">
@@ -128,7 +122,7 @@ defmodule FlamingoWeb.HomeLive do
                 </div>
                 <.flamingo_avatar
                   avatar={@avatar}
-                  class="pointer-events-none relative mt-[16%] mb-[6%] aspect-[130/145] h-auto w-[76%] overflow-visible drop-shadow-md"
+                  class="pointer-events-none relative mt-[10%] mb-[6%] aspect-[130/145] h-auto w-[82%] overflow-visible drop-shadow-md"
                   label="Your customized creature"
                 />
               </div>
@@ -143,13 +137,10 @@ defmodule FlamingoWeb.HomeLive do
                   "head" => index,
                   "body" => index,
                   "legs" => index,
-                  "feet" => index,
-                  "accessory" => 0
+                  "feet" => index
                 })
               } />
             </template>
-
-            <.avatar_accessory_templates />
 
             <div id="avatar-selector-rows" class="contents">
               <div
@@ -246,41 +237,6 @@ defmodule FlamingoWeb.HomeLive do
                 </div>
               </div>
             </div>
-
-            <button
-              type="button"
-              data-avatar-cycle
-              data-avatar-part="accessory"
-              data-avatar-direction="previous"
-              id="avatar-accessory-previous"
-              aria-label="Previous accessory"
-              class="col-start-1 row-start-5 mt-5 flex size-10 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
-            >
-              <.icon name={:arrow_left} class="size-5 sm:size-6" />
-            </button>
-            <p
-              class="col-start-2 row-start-5 mt-5 flex aspect-[480/155] w-44 items-center justify-center justify-self-center bg-[url(/images/home/christmas-label.webp)] bg-[length:100%_100%] pt-2 text-sm font-bold sm:w-56 sm:pt-3 sm:text-base"
-              aria-live="polite"
-            >
-              <span
-                :for={{accessory, index} <- Avatar.accessories()}
-                data-avatar-accessory-label={index}
-                hidden={@avatar["accessory"] != index}
-              >
-                {accessory |> String.replace("_", " ") |> String.capitalize()}
-              </span>
-            </p>
-            <button
-              type="button"
-              data-avatar-cycle
-              data-avatar-part="accessory"
-              data-avatar-direction="next"
-              id="avatar-accessory-next"
-              aria-label="Next accessory"
-              class="col-start-3 row-start-5 mt-5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
-            >
-              <.icon name={:arrow_right} class="size-5 sm:size-6" />
-            </button>
           </div>
 
           <button
@@ -523,12 +479,12 @@ defmodule FlamingoWeb.HomeLive do
               disabled={String.trim(@name) == "" || String.trim(@room_code) != ""}
               id="create-room-button"
               phx-update="ignore"
-              class="group relative flex min-h-64 cursor-pointer flex-col justify-end rounded-base border-2 border-border bg-pink-300 p-5 text-left shadow-shadow transition-colors enabled:hover:bg-pink-400 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+              class="group relative flex min-h-64 cursor-pointer flex-col justify-end overflow-hidden rounded-base border-2 border-border bg-pink-300 p-5 text-left shadow-shadow transition-colors enabled:hover:bg-pink-400 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
             >
               <img
                 src={~p"/images/home/mode-classic.png"}
                 alt=""
-                class="absolute -top-2 right-0 w-40 [clip-path:inset(0.5rem_0_0)] group-disabled:opacity-60"
+                class="absolute -top-2 right-0 w-40 group-disabled:opacity-60"
               />
               <span class="relative text-3xl font-black group-disabled:opacity-50">
                 Create room

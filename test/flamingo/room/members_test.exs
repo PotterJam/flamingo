@@ -23,8 +23,7 @@ defmodule Flamingo.Room.MembersTest do
       "legs" => "99",
       "legs_color" => "7",
       "feet" => "3",
-      "feet_color" => "5",
-      "accessory" => "4"
+      "feet_color" => "5"
     }
 
     {:ok, members} = Members.add(Members.new(), "alice", "alice-token", "Alice", avatar)
@@ -41,8 +40,7 @@ defmodule Flamingo.Room.MembersTest do
              "legs_drawing" => "",
              "feet" => 3,
              "feet_color" => 5,
-             "feet_drawing" => "",
-             "accessory" => 4
+             "feet_drawing" => ""
            }
   end
 

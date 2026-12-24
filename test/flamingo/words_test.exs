@@ -73,7 +73,6 @@ defmodule Flamingo.WordsTest do
              {"Films", :films},
              {"Landmarks & places", :landmarks},
              {"Animals", :animals},
-             {"Christmas", :christmas},
              {"Custom", :custom}
            ]
 
