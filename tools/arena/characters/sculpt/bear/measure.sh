@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")"; B=~/blender/blender-4.3.2-linux-x64/blender
+cd "$(dirname "$0")"; B=~/blender/blender-5.3.1-linux-x64/blender
 $B -b /tmp/bear3d/model.blend --python-exit-code 1 -P margins.py 2>&1 | grep -E "^M|Error" > /tmp/bearmargins.log; grep -E "<<<|Error" /tmp/bearmargins.log
 $B -b /tmp/bear3d/model.blend --python-exit-code 1 -P grips.py 2>&1 | grep -E "^G|Error" > /tmp/beargrips.log
 python3 -I - <<'PY'

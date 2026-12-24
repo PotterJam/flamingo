@@ -1,7 +1,7 @@
 import subprocess, re, ast, os
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[5]
-B = os.path.expanduser('~/blender/blender-4.3.2-linux-x64/blender'); here = os.path.dirname(os.path.abspath(__file__))
+B = os.path.expanduser('~/blender/blender-5.3.1-linux-x64/blender'); here = os.path.dirname(os.path.abspath(__file__))
 o = subprocess.run([B, '-b', '/tmp/frog3d/model.blend', '-P', here + '/grips.py'], capture_output=True, text=True).stdout
 g = {int(m[1]): [0 if v == 0 else int(v) if v == int(v) else v for v in ast.literal_eval(m[2])] for m in re.finditer(r'^G (\d+) (\[.*\])', o, re.M)}
 show = lambda v: '[' + ', '.join(map(str, v)) + ']'

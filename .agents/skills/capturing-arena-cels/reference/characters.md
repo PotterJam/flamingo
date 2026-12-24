@@ -37,7 +37,7 @@ Give each material the `pass_index` of its palette slot below. Set ink per part 
 
 ## Recapture the sheets
 
-Run from the repository root with Blender 4.3.2 and NumPy, Pillow and SciPy available to Blender’s Python. Replace `cat` with the animal name. The exporter rewrites material nodes in memory, so run it in a separate Blender process after saving the editable source.
+Run from the repository root with Blender 5.3.1 and NumPy, Pillow and SciPy available to Blender’s Python. Replace `cat` with the animal name. The exporter rewrites material nodes in memory, so run it in a separate Blender process after saving the editable source.
 
 ```sh
 t=tools/arena/characters

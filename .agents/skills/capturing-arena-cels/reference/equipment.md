@@ -6,7 +6,7 @@ Edit `tools/arena/equipment/equipment.blend`. The frame number selects a view, n
 - Frame 2: the same pistol faces down between the hands. Check the stripe from overhead too. A raised plane hid it in this view even though the profile still looked right. Keep the existing hand anchor and recoil in `characters.ts`.
 - Frame 3: one grenade serves the 18×22 throw, 26×32 pickup and 45×54 HUD. Check the hole in the loop and the gap beside the body at 18×22 first. Wrap markings around curved panels. Flat stripes disappeared into the shell or stuck out past the band.
 
-Run from the repo root with Blender 4.5.3, NumPy and Pillow. Save first: capture replaces material nodes in memory.
+Run from the repo root with Blender 5.3.1, NumPy and Pillow. Save first: capture replaces material nodes in memory.
 
 ```sh
 t=tools/arena/equipment

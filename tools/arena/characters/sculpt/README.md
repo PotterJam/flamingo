@@ -6,7 +6,7 @@ An export overwrites that animal's `.blend`, its two sheets in `priv/static/imag
 
 ## Build an animal
 
-Install `uv` and ImageMagick, then run `./setup.sh` once for Blender 4.3.2 and the Python tools. Run each animal's commands from its own folder. A full build and export takes 5 to 10 minutes. Working files go in `/tmp`, where several animals share names, so build one at a time.
+Install `uv` and ImageMagick, then run `./setup.sh` once for Blender 5.3.1 and the Python tools. Run each animal's commands from its own folder. A full build and export takes 5 to 10 minutes. Working files go in `/tmp`, where several animals share names, so build one at a time.
 
 | Animal | Build | Export |
 | --- | --- | --- |

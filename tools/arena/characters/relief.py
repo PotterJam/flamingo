@@ -39,24 +39,24 @@ def prepare(scene):
 def record_passes(scene, folder):
     layer = scene.view_layers[0]
     layer.use_pass_z = layer.use_pass_object_index = True
-    scene.use_nodes = True
-
-    nodes = scene.node_tree.nodes
-    nodes.clear()
+    tree = scene.compositing_node_group = bpy.data.node_groups.new('Passes', 'CompositorNodeTree')
+    nodes = tree.nodes
     layers = nodes.new('CompositorNodeRLayers')
     output = nodes.new('CompositorNodeOutputFile')
-    output.base_path = str(folder)
+    output.directory = str(folder)
+    output.file_name = ''
+    output.format.media_type = 'IMAGE'
     output.format.file_format = 'OPEN_EXR'
     output.format.color_depth = '32'
-    output.file_slots.clear()
+    output.file_output_items.clear()
 
-    for name in ('Image', 'Depth', 'IndexOB'):
-        output.file_slots.new(name)
-        scene.node_tree.links.new(layers.outputs[name], output.inputs[name])
+    for name, layer in (('Image', 'Image'), ('Depth', 'Depth'), ('IndexOB', 'Object Index')):
+        output.file_output_items.new('RGBA', name)
+        tree.links.new(layers.outputs[layer], output.inputs[name])
 
 
-def read_pass(folder, name, frame):
-    image = bpy.data.images.load(str(folder / f'{name}{frame:04d}.exr'))
+def read_pass(folder, name):
+    image = bpy.data.images.load(str(folder / f'{name}.exr'))
     image.colorspace_settings.name = 'Non-Color'
     width, height = image.size
     pixels = np.empty(width * height * 4, np.float32)
@@ -117,12 +117,12 @@ def contour(inside, line):
 
 def draw(folder, frame, width, styles, smoothing):
     unit = SIZE * 3 / width
-    colour = read_pass(folder, 'Image', frame)
+    colour = read_pass(folder, 'Image')
     materials = (colour[..., 2] * 255).round().astype(np.uint8)
-    parts = read_pass(folder, 'IndexOB', frame)[..., 0].round().astype(int)
+    parts = read_pass(folder, 'IndexOB')[..., 0].round().astype(int)
     inside = materials > 0
     parts[~inside] = 0
-    height = np.where(inside, -read_pass(folder, 'Depth', frame)[..., 0], FAR)
+    height = np.where(inside, -read_pass(folder, 'Depth')[..., 0], FAR)
 
     normals = colour[..., :3] * 2 - 1
     normals[..., 2] = np.sqrt(np.clip(1 - normals[..., 0] ** 2 - normals[..., 1] ** 2, 0, 1))

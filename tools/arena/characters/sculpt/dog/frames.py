@@ -6,7 +6,8 @@ import rig
 s = bpy.context.scene; O = '/tmp/dogframes'; os.makedirs(O, exist_ok=True); over = s.camera
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 for a in bpy.data.actions:
-    for c in [c for c in a.fcurves if c.data_path in ('hide_render', 'hide_viewport')]: a.fcurves.remove(c)
+    curves = a.layers[0].strips[0].channelbags[0].fcurves
+    for c in [c for c in curves if c.data_path in ('hide_render', 'hide_viewport')]: curves.remove(c)
 s.render.engine = 'BLENDER_WORKBENCH'; s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = .55
 s.world = s.world or bpy.data.worlds.new('Look'); s.world.color = (.035, .035, .035)
 sh = s.display.shading; sh.light = 'STUDIO'; sh.show_cavity = True; sh.cavity_type = 'BOTH'; sh.color_type = 'MATERIAL'; s.display.render_aa = '8'; s.render.use_compositing = False

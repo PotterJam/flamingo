@@ -2,7 +2,6 @@ import bpy, pickle, os, sys
 import numpy as np
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[5]
-sys.modules['numpy._core'] = np.core; sys.modules['numpy._core.multiarray'] = np.core.multiarray; sys.modules['numpy._core.numeric'] = np.core.numeric
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 SOURCE = f'{REPO}/tools/arena/characters/flamingo.blend'

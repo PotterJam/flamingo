@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")"; B=~/blender/blender-4.3.2-linux-x64/blender; export PYTHONDONTWRITEBYTECODE=1; rm -f /tmp/cap.log
+cd "$(dirname "$0")"; B=~/blender/blender-5.3.1-linux-x64/blender; export PYTHONDONTWRITEBYTECODE=1; rm -f /tmp/cap.log
 SHOTS="face:124:42:8:130:71" COLS=1 SIZE=560x760 ./run.sh "${1:-none}"; tail -3 /tmp/go.log > /tmp/cap.log
 $B -b /tmp/new3d/model.blend -P margins.py 2>&1 | grep "^M" > /tmp/margins.txt; grep "<<<" /tmp/margins.txt >> /tmp/cap.log
 $B -b /tmp/new3d/model.blend -P grips.py 2>&1 | grep "^G" > /tmp/grips.txt; echo CHECKED >> /tmp/cap.log

@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig
 s = bpy.context.scene; O = '/tmp/motion'; os.makedirs(O, exist_ok=True)
 for a in bpy.data.actions:
-    for c in [c for c in a.fcurves if c.data_path in ('hide_render', 'hide_viewport')]: a.fcurves.remove(c)
+    curves = a.layers[0].strips[0].channelbags[0].fcurves
+    for c in [c for c in curves if c.data_path in ('hide_render', 'hide_viewport')]: curves.remove(c)
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 s.render.engine = 'BLENDER_WORKBENCH'; s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = .55
 s.world = s.world or bpy.data.worlds.new('Look'); s.world.color = (.035, .035, .035)

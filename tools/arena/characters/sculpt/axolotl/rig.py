@@ -223,8 +223,9 @@ def build(scene):
                 if now != last: setattr(ob, path, now); ob.keyframe_insert(path, frame=f); last = now
     camera(scene)
     for a in bpy.data.actions:
-        for c in a.fcurves:
-            for k in c.keyframe_points: k.interpolation = 'CONSTANT'
+        for bag in a.layers[0].strips[0].channelbags:
+            for c in bag.fcurves:
+                for k in c.keyframe_points: k.interpolation = 'CONSTANT'
     for n, f in MARKERS: scene.timeline_markers.new(n, frame=f)
     scene.frame_end = SHEET; scene.frame_set(1); arm.show_in_front = True; arm.data.display_type = 'STICK'
     print('RIG', len(arm.data.bones), 'bones')
