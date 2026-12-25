@@ -542,14 +542,15 @@ const SpellArena = {
 
     const world = () => ({ width: shown!.width, height: shown!.height, water_level: shown!.water_level, wind: shown!.wind, physics: shown!.physics, solid: solidAt });
 
+    const living = () => shown!.units.filter((u) => !u.dead && u.hp > 0);
+
     const previewPath = (power: number, steps: number) => {
       const wizard = myWizard();
       const spell = spellDef();
       if (!shown || !wizard || !spell || !aim || spell.input === "instant") return [];
       // Rounded to the tenths the cast is sent with, so the arc is the one the server flies.
       const sent = (v: number) => Math.round(v * 10) / 10;
-      const alive = shown.units.filter((u) => !u.dead && u.hp > 0);
-      return flightPreview(world(), alive, wizard, spell, sent(aim.angle), sent(power), steps);
+      return flightPreview(world(), living(), wizard, spell, sent(aim.angle), sent(power), steps);
     };
 
     // ---- Drawing ----
@@ -1505,6 +1506,17 @@ const SpellArena = {
       if (a.x !== undefined) return a.x >= unit.x ? 1 : -1;
       return Math.cos(((a.angle ?? 0) * Math.PI) / 180) >= 0 ? 1 : -1;
     };
+    const beamPreview = (from: Unit, angle: number, steps: number) => {
+      const rad = (angle * Math.PI) / 180;
+      const points: [number, number][] = [];
+      for (let d = 1; d <= steps; d++) {
+        const x = from.x + 0.5 + Math.cos(rad) * d;
+        const y = from.y - 2 - Math.sin(rad) * d;
+        if (solidAt(Math.floor(x), Math.floor(y)) || y >= shown!.water_level) break;
+        points.push([x, y]);
+      }
+      return points;
+    };
     const drawBotAim = (t: number) => {
       const a = shown?.bot_aim;
       const bot = shown?.units.find((u) => u.id === shown?.current_id && !u.dead);
@@ -1531,24 +1543,14 @@ const SpellArena = {
         ctx.stroke();
         return;
       }
-      const p = shown.physics;
       const sp = spell ?? { speed: 1, gravity: 1, wind: 1 };
       const beam = spell?.input === "beam";
-      const power = beam ? 100 : (a.power ?? 50) * (0.35 + 0.65 * k);
-      const speed = (p.max_speed * sp.speed * Math.max(power, 5)) / 100;
-      const rad = ((a.angle ?? 0) * Math.PI) / 180;
-      let vx = Math.cos(rad) * speed;
-      let vy = -Math.sin(rad) * speed;
-      let x = bot.x + 0.5;
-      let y = bot.y - 2;
+      const power = (a.power ?? 50) * (0.35 + 0.65 * k);
+      const angle = a.angle ?? 0;
       const steps = beam ? Math.min(spell?.range ?? 30, 30) : 26;
-      for (let i = 0; i < steps; i++) {
-        vx += shown.wind * p.wind_accel * sp.wind * p.dt;
-        vy += p.gravity * sp.gravity * p.dt;
-        x += beam ? Math.cos(rad) : vx * p.dt;
-        y += beam ? -Math.sin(rad) : vy * p.dt;
-        if (solidAt(Math.floor(x), Math.floor(y)) || y >= shown.water_level) break;
-        if (i % 3 !== 2) continue;
+      const points = beam ? beamPreview(bot, angle, steps) : flightPreview(world(), living(), bot, sp, angle, power, steps);
+      for (let i = 2; i < points.length; i += 3) {
+        const [x, y] = points[i];
         ctx.globalAlpha = (1 - i / (steps + 4)) * 0.9;
         ctx.fillStyle = color;
         ctx.strokeStyle = "rgba(17,24,39,0.6)";
