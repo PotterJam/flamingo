@@ -95,7 +95,10 @@ defmodule Flamingo.GameModes.Horse do
   end
 
   def input(%{phase: :run} = state, id, %{seq: _} = input),
-    do: %{state | inputs: Map.update(state.inputs, id, [input], &(&1 ++ [input]))}
+    do: %{
+      state
+      | inputs: Map.update(state.inputs, id, [input], &Enum.take(&1 ++ [input], -@silence))
+    }
 
   def input(state, _, _), do: state
 

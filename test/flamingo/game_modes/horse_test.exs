@@ -252,6 +252,11 @@ defmodule Flamingo.GameModes.HorseTest do
              ticks(state, 30)
   end
 
+  test "a flood of inputs keeps only the last second" do
+    flooded = Enum.reduce(1..500, start(), &Horse.input(&2, :a, %{seq: &1}))
+    assert Enum.map(flooded.inputs[:a], & &1.seq) == Enum.to_list(471..500)
+  end
+
   test "walls stop horizontal movement" do
     state = run(start(), List.duplicate(%{@idle | x: -1}, 30))
     assert state.players.a.x == 0
