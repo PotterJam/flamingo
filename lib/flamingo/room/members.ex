@@ -70,12 +70,9 @@ defmodule Flamingo.Room.Members do
         order = List.delete(members.order, seat_id)
 
         host_id =
-          if members.host_id == seat_id do
-            Enum.find(order, fn id -> members.seats[id].connection_count > 0 end) ||
-              List.first(order)
-          else
-            members.host_id
-          end
+          if members.host_id == seat_id,
+            do: Enum.find(order, &online?(members, &1)),
+            else: members.host_id
 
         resume_tokens =
           Map.reject(members.resume_tokens, fn {_resume_token, id} -> id == seat_id end)
@@ -98,7 +95,9 @@ defmodule Flamingo.Room.Members do
     with {:ok, seat} <- fetch(members, seat_id) do
       transition = if seat.connection_count == 0, do: :became_online, else: :unchanged
       seat = %{seat | connection_count: seat.connection_count + 1}
-      {:ok, put_seat(members, seat), transition}
+
+      host_id = if online?(members, members.host_id), do: members.host_id, else: seat_id
+      {:ok, put_seat(%{members | host_id: host_id}, seat), transition}
     end
   end
 
@@ -109,8 +108,14 @@ defmodule Flamingo.Room.Members do
       else
         connection_count = seat.connection_count - 1
         transition = if connection_count == 0, do: :became_offline, else: :unchanged
-        seat = %{seat | connection_count: connection_count}
-        {:ok, put_seat(members, seat), transition}
+        members = put_seat(members, %{seat | connection_count: connection_count})
+
+        host_id =
+          if transition == :became_offline and members.host_id == seat_id,
+            do: Enum.find(members.order, &online?(members, &1)),
+            else: members.host_id
+
+        {:ok, %{members | host_id: host_id}, transition}
       end
     end
   end

@@ -135,7 +135,6 @@ defmodule FlamingoWeb.TelephonePreviewLive do
         | phase: :telephone_reveal,
           players: players,
           player_order: ["alice", "bob", "charlie", "you"],
-          host_id: "you",
           participants: Map.new(players, fn {id, _} -> {id, :active} end),
           chains: chains,
           reveal_chain_index: 0,
@@ -167,7 +166,9 @@ defmodule FlamingoWeb.TelephonePreviewLive do
   end
 
   defp command(socket, command) do
-    case Telephone.command(socket.assigns.preview_game, "you", command, %{}) do
+    context = %{roster: %{host_id: "you"}}
+
+    case Telephone.command(socket.assigns.preview_game, "you", command, context) do
       {:ok, %{state: game}} ->
         socket = socket |> assign(:preview_game, game) |> project()
 

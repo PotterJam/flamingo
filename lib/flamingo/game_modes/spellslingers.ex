@@ -52,7 +52,6 @@ defmodule Flamingo.GameModes.Spellslingers do
       crate_spots: [],
       participants: %{},
       players: %{},
-      host_id: nil,
       terrain: <<>>,
       water_level: @initial_water,
       units: %{},
@@ -107,14 +106,10 @@ defmodule Flamingo.GameModes.Spellslingers do
 
   ## Room callbacks
 
-  def admit_member(state, %{id: id}, context) do
+  def admit_member(state, %{id: id}, _context) do
     participation = if state.phase == :lobby, do: :active, else: :spectator
 
-    ok(%{
-      state
-      | participants: Map.put(state.participants, id, participation),
-        host_id: state.host_id || context.roster.host_id
-    })
+    ok(%{state | participants: Map.put(state.participants, id, participation)})
   end
 
   # A player who drops while the arena loads no longer holds the duel up.
@@ -124,8 +119,7 @@ defmodule Flamingo.GameModes.Spellslingers do
   def connection_changed(state, _id, _status, _context), do: ok(state)
 
   def remove_member(state, id, _removed, context) do
-    host_id = if state.host_id == id, do: context.roster.host_id, else: state.host_id
-    state = %{state | participants: Map.delete(state.participants, id), host_id: host_id}
+    state = %{state | participants: Map.delete(state.participants, id)}
 
     if state.phase in [:arena_loading, :arena_intro, :arena_aim, :arena_resolve] and
          Units.alive?(state, id) do
@@ -217,7 +211,6 @@ defmodule Flamingo.GameModes.Spellslingers do
             Map.new(roster.player_order, &{&1, if(&1 in order, do: :active, else: :spectator)})
             |> Map.merge(Map.new(bot_ids, &{&1, :active})),
           players: players,
-          host_id: roster.host_id,
           terrain: arena.terrain,
           turn_order: turn_order,
           turn_number: 0,
@@ -449,7 +442,7 @@ defmodule Flamingo.GameModes.Spellslingers do
       participation: Map.get(state.participants, viewer, :spectator),
       players: state.players,
       player_order: state.turn_order,
-      host_id: state.host_id || roster.host_id,
+      host_id: roster.host_id,
       online:
         Map.new(roster.players, fn {id, player} -> {id, player.connected} end)
         |> Map.merge(for({id, %{bot: true}} <- state.players, into: %{}, do: {id, true})),

@@ -40,7 +40,7 @@ defmodule FlamingoWeb.LobbyLive do
     do: {:noreply, push_navigate(socket, to: ~p"/")}
 
   def render(assigns) do
-    host? = assigns.player_id == assigns.host_id
+    host? = assigns.player_id != nil and assigns.player_id == assigns.host_id
 
     assigns =
       assign(assigns,

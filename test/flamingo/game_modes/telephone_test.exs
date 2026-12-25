@@ -404,7 +404,7 @@ defmodule Flamingo.GameModes.TelephoneTest do
         context(new_roster)
       )
 
-    assert migrated.host_id == "b"
+    assert Telephone.view(migrated, "b", new_roster).host_id == "b"
     assert {:ok, _result} = Telephone.command(migrated, "b", :advance_reveal, context(new_roster))
   end
 
@@ -427,14 +427,12 @@ defmodule Flamingo.GameModes.TelephoneTest do
     {:ok, %{state: returned}} =
       Telephone.remove_member(returned, "b", %{name: "Bob"}, context(empty_roster))
 
-    assert returned.host_id == nil
-
     sam_roster = %{roster(["s"]) | host_id: "s"}
 
     {:ok, %{state: returned}} =
       Telephone.admit_member(returned, sam_roster.players["s"], context(sam_roster, "s"))
 
-    assert returned.host_id == "s"
+    assert Telephone.view(returned, "s", sam_roster).host_id == "s"
 
     assert {:ok, %{state: reveal}} =
              Telephone.command(returned, "s", :start_reveal, context(sam_roster, "s"))

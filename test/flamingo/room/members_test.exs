@@ -76,14 +76,33 @@ defmodule Flamingo.Room.MembersTest do
     end
   end
 
-  test "removing the host promotes the first remaining seat" do
+  test "only an online seat hosts, and the first to return hosts an abandoned room" do
+    members = members_fixture()
+    {:ok, members, :became_online} = Members.connection_added(members, "alice")
+    {:ok, members, :became_online} = Members.connection_added(members, "bob")
+
+    {:ok, members, :became_offline} = Members.connection_removed(members, "alice")
+    assert Members.host_id(members) == "bob"
+
+    {:ok, members, :became_online} = Members.connection_added(members, "alice")
+    assert Members.host_id(members) == "bob"
+
+    {:ok, members, :became_offline} = Members.connection_removed(members, "alice")
+    {:ok, members, :became_offline} = Members.connection_removed(members, "bob")
+    assert Members.host_id(members) == nil
+
+    {:ok, members, :became_online} = Members.connection_added(members, "alice")
+    assert Members.host_id(members) == "alice"
+  end
+
+  test "removing the last online seat leaves the room without a host" do
     members = members_fixture()
 
     assert {:ok, members, %{id: "alice", name: "Alice"}} =
              Members.remove(members, "alice")
 
     assert Members.ordered_ids(members) == ["bob"]
-    assert Members.host_id(members) == "bob"
+    assert Members.host_id(members) == nil
 
     assert {:ok, members, %{id: "bob"}} = Members.remove(members, "bob")
     assert Members.ordered_ids(members) == []

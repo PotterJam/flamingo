@@ -11,7 +11,6 @@ defmodule Flamingo.GameModes.Telephone do
       participants: %{},
       players: %{},
       player_order: [],
-      host_id: nil,
       prompt_choices: %{},
       selected_prompts: %{},
       chains: [],
@@ -31,28 +30,16 @@ defmodule Flamingo.GameModes.Telephone do
   @doc "Telephone has no winners, so its games keep no history."
   def history(_result), do: nil
 
-  def admit_member(state, %{id: id}, context) do
+  def admit_member(state, %{id: id}, _context) do
     participation = if state.phase == :lobby, do: :active, else: :spectator
 
-    ok(%{
-      state
-      | participants: Map.put(state.participants, id, participation),
-        host_id: state.host_id || context.roster.host_id
-    })
+    ok(%{state | participants: Map.put(state.participants, id, participation)})
   end
 
   def connection_changed(state, _id, _connection, context), do: reconcile(state, context)
 
   def remove_member(state, id, _removed, context) do
-    host_id = if state.host_id == id, do: context.roster.host_id, else: state.host_id
-
-    state = %{
-      state
-      | participants: Map.delete(state.participants, id),
-        host_id: host_id
-    }
-
-    reconcile(state, context)
+    reconcile(%{state | participants: Map.delete(state.participants, id)}, context)
   end
 
   def start(%{phase: phase}, _settings, _context) when phase not in [:lobby, :game_ended],
@@ -90,7 +77,6 @@ defmodule Flamingo.GameModes.Telephone do
           participants: Map.new(roster.player_order, &{&1, participation(&1, order)}),
           players: players,
           player_order: order,
-          host_id: roster.host_id,
           prompt_choices: prompt_choices,
           selected_prompts: %{},
           chains: [],
@@ -200,18 +186,18 @@ defmodule Flamingo.GameModes.Telephone do
 
   def command(_state, _actor, {:submit_guess, _}, _context), do: {:error, :invalid_guess}
 
-  def command(state, actor, :start_reveal, _context) do
+  def command(state, actor, :start_reveal, context) do
     cond do
       state.phase != :telephone_return -> {:error, :not_return}
-      actor != state.host_id -> {:error, :not_host}
+      actor != context.roster.host_id -> {:error, :not_host}
       true -> ok(enter_reveal(state))
     end
   end
 
-  def command(state, actor, :advance_reveal, _context) do
+  def command(state, actor, :advance_reveal, context) do
     cond do
       state.phase != :telephone_reveal -> {:error, :not_reveal}
-      actor != state.host_id -> {:error, :not_host}
+      actor != context.roster.host_id -> {:error, :not_host}
       final_reveal?(state) -> finish(state)
       true -> ok(advance_reveal(state))
     end
@@ -261,7 +247,7 @@ defmodule Flamingo.GameModes.Telephone do
       participation: Map.get(state.participants, viewer),
       players: state.players,
       player_order: state.player_order,
-      host_id: state.host_id || roster.host_id,
+      host_id: roster.host_id,
       turn_length: state.turn_length,
       current_step: state.current_step,
       step_count: length(state.player_order),
@@ -276,13 +262,9 @@ defmodule Flamingo.GameModes.Telephone do
       votes: viewer_votes(state, viewer),
       vote_counts: vote_counts(state),
       awards: if(state.phase == :game_ended, do: state.awards, else: %{}),
-      custom_words:
-        if(viewer == (state.host_id || roster.host_id), do: state.custom_words, else: []),
+      custom_words: if(viewer == roster.host_id, do: state.custom_words, else: []),
       include_default_words:
-        if(viewer == (state.host_id || roster.host_id),
-          do: state.include_default_words,
-          else: false
-        ),
+        if(viewer == roster.host_id, do: state.include_default_words, else: false),
       word_list: state.word_list
     }
   end
