@@ -1,5 +1,5 @@
 defmodule Flamingo.GameModes.Arena.Rules do
-  alias Flamingo.GameModes.Arena.{Geometry, Level}
+  alias Flamingo.GameModes.Arena.{Geometry, Level, Strikes}
 
   @tick_rate 30
   @view %{width: 1056, height: 594}
@@ -72,6 +72,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       tick_rate: @tick_rate,
       pistol: @pistol,
       shotgun: @shotgun,
+      fists: Strikes.rules(),
       toss: @toss,
       grenade: @grenade,
       dash: @dash,
@@ -86,13 +87,18 @@ defmodule Flamingo.GameModes.Arena.Rules do
   def dashing?(player), do: player.dash > @dash.recharge
 
   def advance(player, input, walls) do
-    player = dash(player, input)
+    player = player |> dash(input) |> Strikes.step(input)
 
-    if dashing?(player) do
-      stride = {:math.cos(player.heading), :math.sin(player.heading)}
-      Enum.reduce(1..@dash.boost, player, fn _, player -> move(player, stride, walls) end)
-    else
-      move(player, input.move, walls)
+    cond do
+      dashing?(player) ->
+        stride = {:math.cos(player.heading), :math.sin(player.heading)}
+        Enum.reduce(1..@dash.boost, player, fn _, player -> move(player, stride, walls) end)
+
+      Strikes.striking?(player) ->
+        Strikes.lunge(player, walls)
+
+      true ->
+        move(player, input.move, walls)
     end
   end
 

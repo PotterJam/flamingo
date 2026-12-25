@@ -189,7 +189,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         ctx.shadowBlur = 4 * density;
         ctx.shadowOffsetY = 2 * density;
         ctx.imageSmoothingQuality = "high";
-        drawMagazine(ctx, world, hud, scene[hud.weapon]()?.icon ?? pistol, style);
+        if (hud.weapon !== "fists") drawMagazine(ctx, world, hud, scene[hud.weapon]()?.icon ?? pistol, style);
 
         const grenade = scene.grenade()?.icon ?? scene.fallbackGrenade;
         const grenadeRight = MARGIN + 234;
@@ -198,7 +198,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         }
 
         if (!hud.stun) {
-          ctx.translate(grenadeRight + 18, -MARGIN);
+          ctx.translate(hud.weapon === "fists" ? MARGIN + 6 : grenadeRight + 18, -MARGIN);
           if (hud.grenades) {
             drawHint(ctx, style, "F", "THROW GRENADE");
             ctx.translate(0, -17);
@@ -211,7 +211,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
 
           if (hud.weapon === "shotgun") {
             drawHint(ctx, style, "Q", "THROW GUN", hud.ammo ? style.ivory : style.warning);
-          } else if (!hud.reloading && hud.ammo < world.pistol.magazine) {
+          } else if (hud.weapon === "pistol" && !hud.reloading && hud.ammo < world.pistol.magazine) {
             drawHint(ctx, style, "R", "RELOAD");
           }
         }

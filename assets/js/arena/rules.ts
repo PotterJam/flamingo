@@ -1,4 +1,5 @@
-import type { Gun, Input, Piece, Player, World } from "./protocol";
+import type { Firearm, Gun, Input, Piece, Player, World } from "./protocol";
+import { drop, lunge, striking, swing } from "./strikes";
 
 export type Position = { x: number; y: number };
 
@@ -27,7 +28,7 @@ export const move = (at: Position, input: Position, world: World): Position => {
   return settle({ x: at.x + input.x * step, y: at.y + input.y * step }, world);
 };
 
-export type Body = Position & Pick<Player, "dash" | "heading">;
+export type Body = Position & Pick<Player, "dash" | "heading" | "strike" | "swing" | "queued" | "weapon">;
 
 export const dashing = (body: Pick<Player, "dash">, world: Pick<World, "dash">) => body.dash > world.dash.recharge;
 
@@ -39,11 +40,17 @@ export const advance = (body: Body, input: Input, world: World): Body => {
   const dash = starts ? ticks + recharge : Math.max(0, body.dash - 1);
   const active = dashing({ dash }, world);
 
+  body = { ...body, dash, heading };
+  if (body.weapon === "fists") {
+    body = active ? drop(body) : swing(body, input, world);
+    if (striking(body, world)) return lunge(body, world);
+  }
+
   const stride = active ? { x: Math.cos(heading), y: Math.sin(heading) } : input;
   let { x, y }: Position = body;
   for (let i = 0; i < (active ? boost : 1); i++) ({ x, y } = move({ x, y }, stride, world));
 
-  return { x, y, dash, heading };
+  return { ...body, x, y };
 };
 
 export const distance = (from: Position, dx: number, dy: number, p: Piece, padding = 0, normal?: Position) => {
@@ -113,7 +120,7 @@ export const trigger = (held: Gun, input: Input, world: World): { gun: Gun; even
   return { gun: next, event: null };
 };
 
-export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Gun["weapon"], seq: number) => {
+export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Firearm, seq: number) => {
   const { spread, range, variation } = world[weapon];
   const seed = Math.imul(seq, 0x9e3779b9);
   const sample = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b) >>> 0;

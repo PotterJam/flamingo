@@ -8,7 +8,7 @@ import { flamingo } from "./moves/flamingo";
 import { frog } from "./moves/frog";
 import { penguin } from "./moves/penguin";
 import { pig } from "./moves/pig";
-import type { Player, World } from "./protocol";
+import type { Firearm, Player, Strike, World } from "./protocol";
 
 type Grip = [x: number, y: number, angle: number];
 type Kick = [x: number, y: number, angle: number, length: number];
@@ -17,7 +17,9 @@ type Fall = { start: number; ticks: number[]; grips: Grip[] };
 type Gun = { start: number; hold: number; recoil: Recoil | null };
 type Dive = { start: number; poses: number[]; grips: number[] };
 
-export type Moves = { stride: number | null; guns: Record<Player["weapon"], Gun>; fall: Fall; dive: Dive | null };
+type Melee = { start: number; guard: number };
+
+export type Moves = { stride: number | null; guns: Record<Firearm, Gun>; fall: Fall; dive: Dive | null; melee?: Melee };
 
 const sprawl: Fall = {
   start: 38,
@@ -65,10 +67,56 @@ export const divePose = (
   return { frame: dive.start + pose, grip: dive.grips[pose], lean: 1 - Math.max(0, recovery) };
 };
 
+const cels = [
+  "jabCoil", "jabHit", "crossCoil", "crossHit", "crossThrough",
+  "spinLoad", "spinChamber", "kickOpen", "kickHit", "kickThrough", "crane",
+  "snapped", "rattled", "whipped", "reeling", "folded",
+  "launched", "corkscrew", "slammed", "bounce", "heap",
+] as const;
+type Timeline = [tick: number, cel: (typeof cels)[number]][];
+
+const strikes: Record<Strike, Timeline> = {
+  jab: [[0, "jabCoil"], [3, "jabHit"]],
+  cross: [[0, "crossCoil"], [4, "crossHit"], [6, "crossThrough"]],
+  kick: [[0, "spinLoad"], [2, "spinChamber"], [3, "kickOpen"], [5, "kickHit"], [9, "kickThrough"], [13, "crane"]],
+};
+
+const reactions: Record<Strike, { end: number; timeline: Timeline }> = {
+  jab: { end: 12, timeline: [[0, "snapped"], [4, "rattled"]] },
+  cross: { end: 20, timeline: [[0, "whipped"], [5, "reeling"]] },
+  kick: { end: 24, timeline: [[0, "folded"], [8, "reeling"]] },
+};
+
+export const FLIGHT = 6;
+export const SLAM = 13;
+const knockout: { end: number; timeline: Timeline } = {
+  end: 22,
+  timeline: [[0, "folded"], [FLIGHT, "launched"], [FLIGHT + 3, "corkscrew"], [SLAM, "slammed"], [SLAM + 3, "bounce"], [SLAM + 6, "heap"]],
+};
+
+const celAt = (animal: string, timeline: Timeline, elapsed: number) => {
+  const { melee } = choreography(animal);
+  return melee && melee.start + cels.indexOf(timeline.findLast(([tick]) => tick <= elapsed)![1]);
+};
+
+export const strikePose = (animal: string, { fists }: Pick<World, "fists">, { strike, swing }: Pick<Player, "strike" | "swing">) => {
+  if (!strike || (strike !== "kick" && swing >= fists.moves[strike].length)) return;
+  return celAt(animal, strikes[strike], swing);
+};
+
+export const reactionPose = (animal: string, strike: Strike, fatal: boolean, elapsed: number) => {
+  const { end, timeline } = fatal ? knockout : reactions[strike];
+  return elapsed < end ? celAt(animal, timeline, elapsed) : undefined;
+};
+
+export const fallenPose = (animal: string, death: Player["death"]) =>
+  death === "melee" ? celAt(animal, knockout.timeline, knockout.end) : death === "blast" ? 37 : 36;
+
 export const celWidth = (animal: string, frame: number) => {
   if (frame < 36) return 48;
 
-  const { stride, guns } = choreography(animal);
+  const { stride, guns, melee } = choreography(animal);
+  if (melee && frame >= melee.start) return frame < melee.guard ? 96 : 56;
   if (stride !== null && frame >= stride && frame < stride + 12) return 64;
   if (!guns.pistol.recoil || frame < guns.pistol.recoil.start) return 96;
   return frame < guns.shotgun.start ? 48 : 56;

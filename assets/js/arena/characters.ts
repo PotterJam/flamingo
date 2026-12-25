@@ -2,7 +2,7 @@ import { layer, type Lighting } from "./office";
 import type { DrawModel } from "./blender";
 import type { Equipment } from "./equipment";
 import type { Player, World } from "./protocol";
-import { choreography, divePose, fallPose, recoilPose } from "./choreography";
+import { choreography, divePose, fallenPose, fallPose, recoilPose, strikePose } from "./choreography";
 import { turnHips, type Hips } from "./hips";
 import { animals } from "./stride";
 
@@ -258,8 +258,16 @@ export function drawCharacter(
   c.lineCap = "round";
   c.rotate(angle - Math.PI / 2);
 
+  const strike = strikePose(player.animal, world, player);
+  const struck = player.pose ?? strike;
+  if (drawModel && struck !== undefined) {
+    if (player.pose === undefined) c.rotate(player.heading - angle);
+    drawModel(c, light, struck, player.id, time);
+    return drawHeld();
+  }
+
   if (drawModel && player.death) {
-    drawModel(c, light, player.death === "blast" ? 37 : 36, player.id, time);
+    drawModel(c, light, fallenPose(player.animal, player.death) ?? 36, player.id, time);
     return composite(true);
   }
 
@@ -348,12 +356,13 @@ export function drawCharacter(
     return pace > 0.25 ? step + 1 : 0;
   };
 
-  const { stride, guns } = choreography(player.animal);
-  const gun = guns[player.weapon];
+  const { stride, guns, melee } = choreography(player.animal);
+  const unarmed = player.weapon === "fists";
+  const gun = player.weapon === "fists" ? { start: melee?.guard ?? 0, hold: 18, recoil: null } : guns[player.weapon];
   const { cooldown } = world[player.weapon];
-  const wounds = critical ? 2 : hurt ? 1 : 0;
+  const wounds = unarmed ? 0 : critical ? 2 : hurt ? 1 : 0;
   const posed = drawModel && gun.recoil;
-  const kick = posed ? 0 : player.cooldown / cooldown;
+  const kick = posed || !player.cooldown ? 0 : player.cooldown / cooldown;
   const recoil = posed && player.cooldown ? recoilPose(posed, wounds, cooldown - player.cooldown) : undefined;
 
   if (drawModel && stride !== null) {
@@ -735,6 +744,7 @@ export function drawCharacter(
       return;
     }
     const sprite = held?.lit(c, light);
+    if (player.weapon === "fists") return composite(false);
     if (sprite) {
       if (player.weapon === "shotgun") c.drawImage(sprite, -7, 10, 14, 32);
       else c.drawImage(sprite, -4.75, 13, 9.5, 23);
@@ -772,7 +782,7 @@ export function drawCharacter(
           M-13 -9Q-35 -28 -32 -19T-13 -9 M18 12Q35 15 29 20Z M-1 17Q6 35 1 31Z
           M27 -10q13 -10 8 -3Z M-21 18q-8 6 -3 6Z M14 -20q-1 -7 -4 -2Z M-32 4q-7 4 -2 4Z
         `));
-      } else {
+      } else if (player.death === "shot") {
         scene.fill(new Path2D("M-4 1Q-2 -7 11 -5C24 -6 20 9 6 8ZM18 -5q3 -4 3 1Z"));
       }
       scene.restore();

@@ -1,11 +1,11 @@
 defmodule Flamingo.GameModes.Arena.Tosses do
-  alias Flamingo.GameModes.Arena.{Geometry, Rules}
+  alias Flamingo.GameModes.Arena.{Geometry, Rewind, Rules}
 
   @stun Rules.tick_rate()
 
   def remaining(player), do: player.stun / @stun
 
-  def launch(id, player) do
+  def launch(id, player, view_tick) do
     %{
       kind: :shotgun,
       owner: id,
@@ -14,16 +14,18 @@ defmodule Flamingo.GameModes.Arena.Tosses do
       x: player.x,
       y: player.y,
       aim: player.aim,
+      view_tick: view_tick,
       bounced: false,
       flight: Rules.toss().flight
     }
   end
 
-  def step(tosses, walls, players, pool) do
+  def step(tosses, tick, history, walls, players, pool) do
     %{radius: padding, hit_radius: hit_radius, clearance: clearance} = Rules.toss()
     radius = Rules.hit_radius() + hit_radius
 
     Enum.reduce(tosses, {[], players, pool}, fn gun, {flying, players, pool} ->
+      at = Rewind.seen_at(gun.view_tick, tick - 1) + 1
       step = if gun.bounced, do: Rules.toss().rebound, else: Rules.toss().step
       dx = :math.cos(gun.aim)
       dy = :math.sin(gun.aim)
@@ -32,7 +34,7 @@ defmodule Flamingo.GameModes.Arena.Tosses do
       wall = if contact, do: elem(contact, 0) * step, else: step
 
       hits =
-        for {id, %{alive: true} = player} <- players,
+        for {id, %{alive: true} = player} <- Rewind.players(players, history, at, gun.owner),
             id != gun.owner,
             x = player.x - gun.x,
             y = player.y - gun.y,
@@ -45,7 +47,14 @@ defmodule Flamingo.GameModes.Arena.Tosses do
             do: {d, id}
 
       {distance, hit} = Enum.min(hits, fn -> {wall, nil} end)
-      gun = %{gun | x: gun.x + dx * distance, y: gun.y + dy * distance, flight: gun.flight - 1}
+
+      gun = %{
+        gun
+        | x: gun.x + dx * distance,
+          y: gun.y + dy * distance,
+          flight: gun.flight - 1,
+          view_tick: at
+      }
 
       cond do
         contact && !hit && !gun.bounced ->
@@ -57,7 +66,7 @@ defmodule Flamingo.GameModes.Arena.Tosses do
 
         hit || contact || gun.flight == 0 ->
           players = if hit, do: Map.update!(players, hit, &knock_down/1), else: players
-          drop = Map.drop(gun, [:flight, :aim, :bounced])
+          drop = Map.drop(gun, [:flight, :aim, :bounced, :view_tick])
           drop = Enum.reduce(walls, drop, fn {p, _}, at -> Geometry.push(at, p, clearance) end)
           {flying, players, %{pool | active: [drop | pool.active]}}
 

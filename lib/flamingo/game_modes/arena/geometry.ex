@@ -83,6 +83,13 @@ defmodule Flamingo.GameModes.Arena.Geometry do
     end
   end
 
+  def nearest(at, p) do
+    {x, y} = local(at, p)
+    x = max(-p.w / 2, min(x, p.w / 2))
+    y = max(-p.h / 2, min(y, p.h / 2))
+    %{x: p.x + x * p.c - y * p.s, y: p.y + x * p.s + y * p.c}
+  end
+
   def separation(at, p) do
     {x, y} = local(at, p)
     :math.sqrt(max(abs(x) - p.w / 2, 0) ** 2 + max(abs(y) - p.h / 2, 0) ** 2)

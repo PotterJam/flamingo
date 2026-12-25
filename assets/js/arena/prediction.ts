@@ -16,7 +16,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
     if (dashing(position, world)) Object.assign(input, { fire: false, throw: false, toss: false });
 
     const pulled = trigger(gun!, input, world);
-    input.fire = pulled.event === "fired";
+    if (gun!.weapon !== "fists") input.fire = pulled.event === "fired";
     if (input.toss && gun!.weapon === "shotgun") input.throw = false;
     pending.push(input);
     gun = pulled.gun;
@@ -38,6 +38,10 @@ export const predict = (world: World, before: (seq: number) => World) => {
       y: server.y,
       dash: server.dash,
       heading: server.heading,
+      strike: server.strike,
+      swing: server.swing,
+      queued: server.queued,
+      weapon: server.weapon,
     });
     previous =
       phase === "playing" && !server.stun && previous && position

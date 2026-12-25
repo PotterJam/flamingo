@@ -17,6 +17,8 @@ export type Level = {
   decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
   pieces: Piece[];
 };
+export type Strike = "jab" | "cross" | "kick";
+type Move = { contact: number; length: number; link: number; next: Strike; lunge: number[]; area: { from: number; to: number; width: number; angles: number[] }; spacing: number; fist: number };
 type Weapon = { magazine: number; cooldown: number; damage: number; range: number; variation: number; spread: number[] };
 
 export type World = Level & {
@@ -27,6 +29,7 @@ export type World = Level & {
   tick_rate: number;
   pistol: Weapon & { reload: number; knockback: number };
   shotgun: Weapon;
+  fists: { magazine: number; cooldown: number; moves: Record<Strike, Move>; nearest: number; slide: number };
   toss: { step: number; flight: number; radius: number; hit_radius: number; rebound: number; clearance: number };
   grenade: {
     speed: number; momentum: number; flight: number; air: number; bounce: number;
@@ -46,17 +49,24 @@ export type Player = {
   aim: number;
   seq: number;
   alive: boolean;
-  death: "shot" | "blast" | null;
+  death: "shot" | "blast" | "melee" | null;
   grenades: number;
   stun: number;
   dash: number;
   heading: number;
+  strike: Strike | null;
+  swing: number;
+  queued: boolean;
+  pose?: number;
   health: number;
 } & Gun;
-export type Gun = { weapon: "pistol" | "shotgun"; ammo: number; cooldown: number; reloading: number };
+export type Firearm = "pistol" | "shotgun";
+export type Gun = { weapon: Firearm | "fists"; ammo: number; cooldown: number; reloading: number };
 export type Shot = {
   shooter: string;
-  flash?: Gun["weapon"] | null;
+  strike?: Strike;
+  seq?: number;
+  flash?: Firearm | null;
   expired?: boolean;
   hit: string | null;
   lethal: boolean;

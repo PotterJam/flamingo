@@ -22,7 +22,13 @@ Each character carries 121 frames from a full-height model with one skeleton, so
 - Frames 68–76, 48 units: pistol recoil, three frames each for healthy, hurt and critical. The hands and muzzle jump first, the shoulder and back follow, then he pushes past the aim.
 - Frames 77–112, 56 units: frames 1–36 again with the shotgun, stock in the shoulder and support hand on the barrels.
 - Frames 113–121, 56 units: shotgun recoil, in the same order as the pistol’s.
-- Frames 122–124 are for viewing only and stay out of the sheet: relaxed, portrait and the rest pose.
+- The last three frames are for viewing only and stay out of the sheet: relaxed, portrait and the rest pose. They are 122–124, except on the flamingo.
+
+The flamingo is the only animal that can fight unarmed. Its sheet has 33 more frames, posed in `sculpt/flamingo/melee.py`, and its viewing frames move to 155–157:
+
+- Frames 122–132, 96 units: the jab, cross and spinning kick.
+- Frames 133–142, 96 units: the reaction to each hit, then the melee death.
+- Frames 143–154, 56 units: the unarmed guard, in the order of frames 1–12.
 
 Recoil is posed on the skeleton. Never fake it by scaling the drawing.
 

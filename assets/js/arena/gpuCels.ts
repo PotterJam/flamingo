@@ -130,20 +130,20 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
     const m = limbs.getTransform().inverse().translate(middle, middle).scale(2);
     gl.uniformMatrix3fv(location, false, [m.a, m.b, 0, m.c, m.d, 0, m.e, m.f, 1]);
   };
-  return (view: Camera, clip: boolean, p: Player, angle: number, time: number, motion: Motion, step: number, sheet: ImageData, held: Equipment) => {
+  return (view: Camera, clip: boolean, p: Player, angle: number, time: number, motion: Motion, step: number, sheet: ImageData, held?: Equipment) => {
     let model = models.get(p.animal);
     if (!model) {
       model = prepare(p.animal, sheet);
       models.set(p.animal, model);
     }
-    let item = items.get(held);
-    if (!item) {
+    let item = held ? items.get(held) : empty;
+    if (held && !item) {
       item = packed(held.image.width, held.image.height, held.image.data);
       items.set(held, item);
     }
     gl.useProgram(program);
     bind(1, model.lut);
-    bind(4, item);
+    bind(4, item!);
     bind(5, metal);
     gl.uniform4f(camera, view.x, view.y, view.width, view.height);
     gl.uniform2f(centre, p.x, p.y);

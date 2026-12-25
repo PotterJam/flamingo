@@ -95,7 +95,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "practice targets stay put and an empty shotgun stays empty until reload" do
-    state = start(%{practice: true, bots: 6})
+    state = start(%{practice: :shotgun, bots: 6})
 
     {:continue, countdown} =
       state |> Arena.input(:a, :ready) |> Arena.input(:b, :ready) |> Arena.tick()
@@ -121,12 +121,192 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert Map.take(ready.players, Map.keys(ready.bots)) == targets
   end
 
+  defp sparring do
+    state = %{start(%{practice: :fists}) | phase: :playing, loading: [], resume_at: nil}
+    put_in(state.players.a.x, state.players.b.x + 60)
+  end
+
+  defp spar(state, clicks, ticks) do
+    Enum.flat_map_reduce(1..ticks, state, fn seq, state ->
+      input = %{
+        seq: seq,
+        move: {0, 0},
+        aim: 0,
+        fire: seq in clicks,
+        reload: false,
+        view_tick: 0
+      }
+
+      {:continue, next} = state |> Arena.input(:b, input) |> Arena.tick()
+      {for(shot <- next.shots, do: {seq, shot.strike, shot.lethal}), next}
+    end)
+  end
+
+  test "three clicks chain a jab, cross and kick that kill, and the partner gets back up" do
+    {hits, state} = spar(sparring(), [1, 3, 10], 20)
+    assert hits == [{4, :jab, false}, {11, :cross, false}, {20, :kick, true}]
+    assert %{alive: false, death: :melee, health: 0} = state.players.a
+    %{x: x, y: y} = state.players.a
+
+    {[], state} = spar(state, [], 59)
+    refute state.players.a.alive
+
+    {[], state} = spar(state, [], 1)
+    assert %{alive: true, x: ^x, y: ^y, health: 100, weapon: :fists} = state.players.a
+    assert %{phase: :playing, round: 1, winner: nil} = state
+  end
+
+  test "a combo delivered in one late burst lands in order and through the glass it breaks" do
+    state = sparring()
+    %{x: x, y: y} = state.players.b
+    {pane, id} = Enum.find(state.level.walls, fn {piece, _} -> piece.material == "glass" end)
+    pane = %{pane | x: x + 38, y: y, w: 4, h: 40, c: 1, s: 0}
+
+    burst = fn walls ->
+      state =
+        for seq <- 1..20, reduce: put_in(state.level.walls, walls) do
+          state ->
+            fire = seq in [1, 3, 10]
+            input = %{seq: seq, move: {0, 0}, aim: 0, fire: fire, reload: false, view_tick: 0}
+            Arena.input(state, :b, input)
+        end
+
+      {:continue, state} = Arena.tick(state)
+      for shot <- state.shots, do: {shot.seq, shot.strike, shot.lethal}
+    end
+
+    assert burst.([]) == [{4, :jab, false}, {11, :cross, false}, {20, :kick, true}]
+    assert burst.([{pane, id}]) == [{11, :cross, false}, {20, :kick, false}]
+  end
+
+  test "someone joining the practice does not stop the fallen from getting up" do
+    member = %{id: :c, name: "c"}
+    context = %{roster: %{players: %{c: %{avatar: %{"head" => 0}}}}}
+    {:ok, %{state: state}} = Arena.admit_member(sparring(), member, context)
+
+    {_, state} = spar(state, [1, 3, 10], 80)
+    assert state.players.a.alive
+  end
+
+  test "a pause after a punch starts the combo again from the jab" do
+    {hits, _state} = spar(sparring(), [1, 40], 50)
+    assert hits == [{4, :jab, false}, {43, :jab, false}]
+  end
+
+  test "punches need reach and a clear line" do
+    state = sparring()
+    %{x: x, y: y} = state.players.b
+
+    health = fn distance, walls ->
+      state = put_in(state.level.walls, walls)
+      {_, state} = spar(put_in(state.players.a.x, x + distance), [1], 8)
+      state.players.a.health
+    end
+
+    pane = %{
+      x: x + 37,
+      y: y,
+      w: 4,
+      h: 200,
+      c: 1,
+      s: 0,
+      material: "glass",
+      hits: 1,
+      blocks_view: false
+    }
+
+    assert health.(74, []) == 66
+    assert health.(78, []) == 100
+    assert health.(60, [{pane, 0}]) == 100
+  end
+
+  test "the kick hits everyone in its sweep and nobody behind, while a punch hits only the nearest" do
+    state = sparring()
+    %{x: x, y: y} = state.players.b
+
+    hurt = fn strike, spots ->
+      {chair, id} = Enum.find(state.level.walls, fn {piece, _} -> piece[:sprite] == "chair" end)
+      chair = %{chair | x: x + 40, y: y + 44, c: 1, s: 0}
+
+      crowd =
+        for {spot, {dx, dy}} <- spots,
+            into: %{},
+            do: {spot, %{state.players.a | x: x + dx, y: y + dy}}
+
+      state = put_in(state.level.walls, [{chair, id}])
+      player = Map.merge(state.players.b, %{strike: strike, swing: 2})
+      {_, state} = spar(%{state | players: Map.put(crowd, :b, player)}, [], 4)
+
+      {Enum.sort(for {spot, %{health: 66}} <- state.players, do: spot),
+       length(state.level.broken)}
+    end
+
+    spots = %{ahead: {45, 0}, beyond: {55, 0}, beside: {5, 45}, behind: {-20, 0}}
+    assert hurt.(:kick, spots) == {[:ahead, :beside, :beyond], 1}
+    assert hurt.(:jab, spots) == {[:ahead], 0}
+  end
+
+  test "every aimed weapon hits a runner where the attacker saw them, without pulling them back" do
+    state = game({10, 3}, {14, 3})
+    state = put_in(state.level.walls, [])
+    %{x: x, y: y} = state.players.a
+    state = update_in(state.players.b, &%{&1 | x: x + 50, y: y - 20})
+    still = %{move: {0, 0}, aim: 0, fire: false, reload: false, view_tick: 0}
+
+    running =
+      Enum.reduce(1..8, state, fn seq, state ->
+        input = Map.merge(still, %{seq: seq, move: {0, 1}})
+        {:continue, state} = state |> Arena.input(:b, input) |> Arena.tick()
+        state
+      end)
+
+    attack = fn weapon, extra, ticks, view ->
+      aim = if weapon == :pistol, do: -Rules.deviation(Rules.pistol(), 1), else: 0
+
+      Enum.reduce(1..ticks, put_in(running.players.a.weapon, weapon), fn seq, state ->
+        input = Map.merge(still, %{seq: seq, aim: aim, view_tick: view + seq - 1})
+        input = if seq == 1, do: Map.merge(input, extra), else: input
+        {:continue, state} = state |> Arena.input(:a, input) |> Arena.tick()
+        state
+      end).players.b
+    end
+
+    behind = running.tick - 6
+    assert %{health: 66} = attack.(:pistol, %{fire: true}, 1, behind)
+    assert %{health: 100} = attack.(:pistol, %{fire: true}, 1, running.tick)
+    assert %{stun: 30} = attack.(:shotgun, %{toss: true}, 1, behind)
+    assert %{stun: 0} = attack.(:shotgun, %{toss: true}, 1, running.tick)
+    assert %{health: 66, x: pushed, y: kept} = attack.(:fists, %{fire: true}, 4, behind - 3)
+    assert %{health: 100} = attack.(:fists, %{fire: true}, 4, running.tick)
+    assert pushed >= x + 50
+    assert kept > y + 30
+  end
+
+  test "strikes break glass and furniture within reach but never walls" do
+    state = sparring()
+    %{x: x, y: y} = state.players.b
+    state = put_in(state.players.a.x, x + 500)
+
+    broken = fn find, clicks ->
+      {piece, id} = Enum.find(state.level.walls, fn {piece, _} -> find.(piece) end)
+      piece = %{piece | x: x + 20 + piece.w / 2, y: y, c: 1, s: 0}
+      {_, state} = spar(put_in(state.level.walls, [{piece, id}]), clicks, 40)
+      Enum.map(state.level.broken, &(hd(&1) == id))
+    end
+
+    assert broken.(&(&1.material == "glass"), [1]) == [true]
+    assert broken.(&(&1[:sprite] == "desk"), [1, 3]) == []
+    assert broken.(&(&1[:sprite] == "desk"), [1, 3, 10]) == [true]
+    assert broken.(&(&1.material == "wood" and &1.hits == 2), [1, 3, 10]) == []
+    assert broken.(&(&1.material == "concrete"), [1, 3, 10]) == []
+  end
+
   test "a tossed shotgun interrupts controls for one second without damage or disarming" do
     state = game({10, 3}, {13, 3})
     state = put_in(state.level.walls, [])
     {:continue, state} = Arena.tick(%{state | pickups: pickup(:shotgun, Level.centre({10, 3}))})
     assert %{weapon: :shotgun, ammo: 4} = state.players.a
-    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
     {:continue, flying} = state |> Arena.input(:a, toss) |> Arena.tick()
     assert %{weapon: :pistol, grenades: 1} = flying.players.a
     assert [%{flight: 5, ammo: 4, x: x}] = Arena.frame(flying).pickups
@@ -196,7 +376,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert dashing.players.b.y == state.players.b.y + 24
 
     %{x: x, y: y} = dashing.players.b
-    thrown = %{Tosses.launch(:a, state.players.a) | x: x - 40, y: y, aim: 0}
+    thrown = %{Tosses.launch(:a, state.players.a, dashing.tick) | x: x - 40, y: y, aim: 0}
     {:continue, hit} = Arena.tick(%{dashing | tosses: [thrown]})
     assert hit.players.b.stun == 30
 
@@ -236,7 +416,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   test "grazing shots and thrown guns hit up to their respective edges" do
     state = game({10, 3}, {13, 3})
     state = put_in(state.level.walls, [])
-    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
 
     for {offset, health, stun} <- [{15, 66, 30}, {15.1, 100, 30}, {25, 100, 30}, {25.1, 100, 0}] do
       target = put_in(state.players.b.y, state.players.a.y + offset)
@@ -253,7 +433,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     state = game({10, 3}, {11, 3})
     state = put_in(state.players.a.weapon, :shotgun)
     state = put_in(state.players.b.x, state.players.a.x + 28)
-    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
     {:continue, hit} = state |> Arena.input(:a, toss) |> Arena.tick()
     back = %{toss | seq: 2, move: {-1, 0}, toss: false}
     away = hit |> Arena.input(:a, back) |> Arena.input(:a, %{back | seq: 3})
@@ -273,7 +453,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     state = put_in(state.players.a.weapon, :shotgun)
     %{x: x, y: y} = state.players.a
     wall = %{x: x + 320, y: y, w: 20, h: 120, c: 1, s: 0}
-    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+    toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
 
     for {walls, reach} <- [{[], 300}, {[{wall, 0}], 286}] do
       state = put_in(state.level.walls, walls)
@@ -290,7 +470,17 @@ defmodule Flamingo.GameModes.ArenaTest do
     %{x: x, y: y} = state.players.a
     wall = %{x: x + 76, y: y, w: 20, h: 360, c: 1, s: 0}
     state = put_in(state.level.walls, [{wall, 0}])
-    toss = %{seq: 1, move: {0, 0}, aim: :math.pi() / 4, fire: false, reload: false, toss: true}
+
+    toss = %{
+      seq: 1,
+      move: {0, 0},
+      aim: :math.pi() / 4,
+      fire: false,
+      reload: false,
+      toss: true,
+      view_tick: 0
+    }
+
     state = Arena.input(state, :a, toss)
 
     {:continue, outbound} = Arena.tick(state)
@@ -312,7 +502,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     for ammo <- [0, 2] do
       state = game({10, 7}, {14, 7})
       state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: ammo, cooldown: 21})
-      toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true}
+      toss = %{seq: 1, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
       state = Arena.input(state, :a, toss)
 
       {:continue, landed} =
@@ -1102,7 +1292,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "pings wait 90 seconds in a full room and 30 seconds once two of eight are left" do
-    full = game({35, 41}, {33, 41}, %{practice: true, bots: 6})
+    full = game({35, 41}, {33, 41}, %{practice: :shotgun, bots: 6})
 
     overtime = pings(full, 90 * 30 + 240)
     assert Enum.min_by(overtime, & &1.at).at > 90 * 30

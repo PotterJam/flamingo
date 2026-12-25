@@ -7,6 +7,7 @@ import { predict } from "./prediction";
 import type { Frame, World } from "./protocol";
 import { settle, shoot, sight } from "./rules";
 
+const move = { contact: 3, length: 6, link: 10, lunge: [], area: { from: 26, to: 32, width: 12, angles: [0] }, spacing: 48, fist: 42 };
 const world: World = {
   level: "office",
   width: 300,
@@ -27,6 +28,13 @@ const world: World = {
   dash: { ticks: 6, recharge: 36, boost: 3 },
   pistol: { magazine: 12, cooldown: 5, reload: 36, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, variation: 0, spread: [-0.3, 0, 0.3] },
+  fists: {
+    magazine: 0,
+    cooldown: 0,
+    nearest: 36,
+    slide: 8,
+    moves: { jab: { ...move, next: "cross" }, cross: { ...move, next: "kick" }, kick: { ...move, next: "jab" } },
+  },
 };
 
 const cat = {
@@ -45,6 +53,9 @@ const cat = {
   stun: 0,
   dash: 0,
   heading: 0,
+  strike: null,
+  swing: 0,
+  queued: false,
   cooldown: 0,
   reloading: 0,
 };

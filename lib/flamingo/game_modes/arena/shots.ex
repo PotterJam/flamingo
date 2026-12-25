@@ -1,8 +1,6 @@
 defmodule Flamingo.GameModes.Arena.Shots do
-  alias Flamingo.GameModes.Arena.Rules
+  alias Flamingo.GameModes.Arena.{Rewind, Rules}
 
-  @rewind_ticks 10
-  @history_ticks 12
   @jitter_ticks 2
   @close_range 130
 
@@ -51,16 +49,9 @@ defmodule Flamingo.GameModes.Arena.Shots do
     end
   end
 
-  def record(history, tick, players) do
-    positions =
-      for {id, %{alive: true} = p} <- players, into: %{}, do: {id, %{x: p.x, y: p.y}}
-
-    Enum.take([{tick, positions} | history], @history_ticks)
-  end
-
   def resolve(shot, tick, history, players, walls) do
-    at = shot.view_tick |> max(tick - @rewind_ticks) |> min(tick)
-    seen = positions_at(history, at)
+    at = Rewind.seen_at(shot.view_tick, tick)
+    seen = Rewind.players(players, history, at, shot.shooter)
 
     rays =
       for offset <- shot.gun.spread do
@@ -69,7 +60,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
             do: :math.sin(shot.seq + offset * 100) * 0.035,
             else: 0
 
-        ray(shot, shot.aim + offset + jitter, seen, players, walls)
+        ray(shot, shot.aim + offset + jitter, seen, walls)
       end
 
     counts = Enum.frequencies_by(rays, fn {ray, _} -> ray.hit end)
@@ -80,16 +71,16 @@ defmodule Flamingo.GameModes.Arena.Shots do
     end
   end
 
-  defp ray(shot, aim, seen, players, walls) do
+  defp ray(shot, aim, seen, walls) do
     dx = :math.cos(aim)
     dy = :math.sin(aim)
 
     {wall, pieces} = Rules.trace(shot, dx, dy, walls, shot.gun.range)
 
     hit =
-      for {id, %{alive: true} = p} <- players,
+      for {id, %{alive: true} = target} <- seen,
           id != shot.shooter,
-          distance = along(shot, dx, dy, Map.get(seen, id, p)),
+          distance = along(shot, dx, dy, target),
           distance < wall,
           do: {id, distance}
 
@@ -101,7 +92,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
       expired: length == shot.gun.range,
       hit: target,
       damage: if(target, do: damage(shot, length), else: 0),
-      body: target && knocked(Map.get(seen, target, players[target]), dx, dy, walls),
+      body: target && knocked(Map.take(seen[target], [:x, :y]), dx, dy, walls),
       x1: shot.x,
       y1: shot.y,
       x2: shot.x + dx * length,
@@ -122,25 +113,6 @@ defmodule Flamingo.GameModes.Arena.Shots do
   defp knocked(at, dx, dy, walls) do
     push = Rules.pistol().knockback
     Rules.settle(%{x: at.x + dx * push, y: at.y + dy * push}, walls)
-  end
-
-  defp positions_at(history, at) do
-    from = floor(at)
-    t = at - from
-
-    case {List.keyfind(history, from, 0), List.keyfind(history, from + 1, 0)} do
-      {{_, a}, {_, b}} ->
-        Map.new(a, fn {id, p} ->
-          q = Map.get(b, id, p)
-          {id, %{x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t}}
-        end)
-
-      {{_, a}, nil} ->
-        a
-
-      _ ->
-        %{}
-    end
   end
 
   defp along(shot, dx, dy, target) do

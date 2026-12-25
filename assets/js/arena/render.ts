@@ -6,6 +6,8 @@ import { drawTracer, type Tracer } from "./tracer";
 import type { Position } from "./rules";
 import { characterLayer, drawCharacter, markBody, type Motion } from "./characters";
 import { createRushes } from "./rush";
+import { drawBlow, drawSwing } from "./brawl";
+import type { Blow } from "./blows";
 import { drawSmear } from "./smear";
 import { prepareModels } from "./blender";
 import { compareModels } from "./compareModels";
@@ -55,6 +57,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     pickups: Pickup[],
     seen: Sight | null,
     aimed: Position[] | null,
+    blows: Blow[],
   ) => {
     const { impact } = effects;
     const victim = impact && (players.find((p) => p.id === impact.id) ?? seen?.sensed.find((p) => p.id === impact.id));
@@ -90,6 +93,16 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       }
       return motion;
     };
+    const stroke = (x: number, y: number, radius: number, draw: (c: CanvasRenderingContext2D) => void) => {
+      const local = (c: CanvasRenderingContext2D) => {
+        c.save();
+        c.translate(x, y);
+        draw(c);
+        c.restore();
+      };
+      if (gpu) gpu.paint(x, y, radius, local);
+      else local(ctx);
+    };
     const drawRush = (player: Player) => {
       if (target || !player.alive || player.stun) return;
       const angle = player.id === world.you ? ownAim : player.aim;
@@ -119,7 +132,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         showPair = true;
       }
 
-      if (!player.alive) {
+      if (!player.alive && player.pose === undefined) {
         const posed = !!model && !!player.death;
         let body = bodies.get(player.id);
         if (
@@ -162,7 +175,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       if (gpu) {
         if (own && !target) gpu.ring(player.x, player.y);
         if (target) gpu.silhouette(true);
-        if (cel && held) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.sheet, held);
+        if (cel && (held || player.weapon === "fists")) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.sheet, held);
         else gpu.paint(player.x, player.y, 56, c => drawCharacter(c, player, angle, time, world, room.lighting, motion, step, model, held));
         if (target) gpu.silhouette(false);
         motion.time = time;
@@ -231,10 +244,14 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         else drawTracer(ctx, shot, ms);
       }
     }
+    if (!target) {
+      for (const player of players) if (player.alive) drawSwing(stroke, player);
+    }
     players.concat(seen?.sensed ?? []).forEach(drawRush);
     players.forEach(drawPlayer);
     if (gpu) {
       gpu.specks(effects.specks, !!target);
+      if (!target) for (const blow of blows) drawBlow(stroke, blow, time * 1000, world.tick_rate);
       if (!target) {
         for (const g of grenades) gpu.paint(g.x, g.y, 80, c => drawGrenade(c, g, scene));
         gpu.blasts(time, effects);
@@ -244,6 +261,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       gpu.finish(seen, time, effects);
     } else {
       drawSpray(ctx, effects.specks, !!target);
+      if (!target) for (const blow of blows) drawBlow(stroke, blow, time * 1000, world.tick_rate);
       if (!target) {
         for (const g of grenades) drawGrenade(ctx, g, scene);
         for (const blast of effects.blasts) drawBlast(ctx, blast, time * 1000 - blast.born, scene.blast);

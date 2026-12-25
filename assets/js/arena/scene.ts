@@ -13,7 +13,7 @@ const prepare = (world: Level) => {
   const grenade = equipment(art, "grenade");
   const pistol = equipment(art, "pistol");
   const shotgun = equipment(art, "shotgun");
-  const held = { pistol: equipment(art, "held"), shotgun: equipment(art, "shotgun-held") };
+  const held = { pistol: equipment(art, "held"), shotgun: equipment(art, "shotgun-held"), fists: () => undefined };
   const medkit = art.image("medkit.webp");
   const blast = art.image("blast.webp");
   return { level: world.level, room, cover, art, fallbackGrenade, grenade, pistol, shotgun, held, medkit, blast };

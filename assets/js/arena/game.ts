@@ -2,6 +2,8 @@ import { createCamera, renderSize, viewport } from "./camera";
 import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
+import { createBlows } from "./blows";
+import { land } from "./strikes";
 import { createFog } from "./fog";
 import { frameMeter } from "./frameMeter";
 import { predictThrow } from "./grenades";
@@ -63,6 +65,7 @@ const ArenaGame = {
     let prediction: ReturnType<typeof predict> | null = null;
     let fog: ReturnType<typeof createFog> | null = null;
     let others: ReturnType<typeof interpolate> | null = null;
+    let blows: ReturnType<typeof createBlows> | null = null;
     let previousGrenades: Frame["grenades"] = [];
     let thrown = 0;
     let fired: (Tracer & { at: number })[] = [];
@@ -110,6 +113,7 @@ const ArenaGame = {
         ready = false;
         prediction = predict(joined, destruction.before);
         others = interpolate(joined);
+        blows = createBlows(joined);
         resize();
         renderer?.stop();
         renderer = createRenderer(ctx, destruction.displayed, startScene(joined, preload), document.getElementById("arena-world")!);
@@ -124,6 +128,7 @@ const ArenaGame = {
           effects.clear();
           renderer?.reset(next.players);
           killed.clear();
+          blows?.clear();
           thrown = 0;
           previousGrenades = [];
         }
@@ -131,7 +136,7 @@ const ArenaGame = {
         const hits = next.shots.concat(next.blasts.flatMap((blast) => blast.hits));
         if (server) {
           if (frame?.phase === "countdown" && next.phase === "playing") input.sample(server);
-          if (refill) refill.hidden = !server.alive || server.grenades > 0 || next.phase !== "playing";
+          if (refill) refill.hidden = !server.alive || server.weapon === "fists" || server.grenades > 0 || next.phase !== "playing";
           updateCover(destruction.receive(next, server.seq));
           prediction?.reconcile(server, next.phase);
           const cue = effects.confirm(hits, server.id);
@@ -154,11 +159,17 @@ const ArenaGame = {
 
         frame = next;
         others?.push(next);
+        for (const player of next.players) blows?.revive(player);
         hits.forEach((shot) => {
           if (!shot.hit) return;
           if (shot.hit === world?.you) {
             camera.hit(Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1), performance.now());
             if (shot.lethal) camera.watch(shot.shooter);
+          }
+
+          if (shot.strike) {
+            blows?.confirm(shot, next.players.find((player) => player.id === shot.hit)!, next.tick, performance.now());
+            return;
           }
 
           if (shot.lethal && shot.shooter === world?.you) {
@@ -167,8 +178,16 @@ const ArenaGame = {
             killed.set(victim.id, { from, to: victim, at: performance.now() });
           }
         });
+        if (server) blows?.acknowledge(server.seq, others!.renderTick());
       },
     });
+
+    const targets = (view: number) => {
+      const standing = new Set(frame!.players.filter((player) => player.alive).map((player) => player.id));
+      return others!.snapshot(view).players
+        .filter((player) => player.id !== world!.you && player.alive && standing.has(player.id))
+        .map((player) => blows!.shoved(player, view));
+    };
 
     const send = () => {
       const at = prediction?.position();
@@ -179,6 +198,7 @@ const ArenaGame = {
       const held = prediction.gun()!;
       const { input: next, event } = prediction.apply({
         ...sampled,
+        aim: shotAim && held.weapon === "fists" ? shotAim(at) : sampled.aim,
         fire: !!shotAim,
         view_tick: others.renderTick(),
       });
@@ -190,13 +210,23 @@ const ArenaGame = {
         thrown = next.seq;
         sounds.toss();
       }
-      if (event === "fired" && shotAim) {
+      const body = prediction.position()!;
+      if (body.strike && body.swing === world.fists.moves[body.strike].contact) {
+        const { people, pieces } = land(body, targets(next.view_tick), world);
+        const now = performance.now();
+        for (const { target, heading, along } of people) {
+          blows!.add(target, body.strike, body, heading, along, next.seq, world, now);
+          sounds.nearby(destruction.displayed, body, target, "smack");
+        }
+        if (people.length || pieces.length) camera.hit(body.heading, now);
+        if (pieces.length) updateCover(destruction.predict(next.seq, [{ impacts: pieces, aim: body.heading }]));
+      }
+      if (body.strike && body.swing === 0) sounds.toss();
+      const { weapon } = prediction.gun()!;
+      if (event === "fired" && shotAim && weapon !== "fists") {
         const from = prediction.position()!;
         next.aim = shotAim(from);
-        const targets = others.snapshot(next.view_tick).players
-          .filter((player) => player.id !== world!.you && player.alive && !killed.has(player.id));
-        const weapon = prediction.gun()!.weapon;
-        const rays = shoot(from, next.aim, targets, world, weapon, next.seq);
+        const rays = shoot(from, next.aim, targets(next.view_tick), world, weapon, next.seq);
         const at = performance.now();
         sounds.shot(0, weapon);
         for (const { aim, hit, to, expired, flash } of rays) {
@@ -235,6 +265,8 @@ const ArenaGame = {
       const snapshot = others.snapshot();
       const drawn = snapshot.players.flatMap((player) => {
         if (player.id === you) return [];
+        const reeling = blows!.pose(player, others!.renderTick(), now);
+        if (reeling) return [reeling];
         const kill = killed.get(player.id);
         if (!kill) return [player];
         if (now - kill.at >= KNOCK_MS && !player.alive) killed.delete(player.id);
@@ -307,6 +339,7 @@ const ArenaGame = {
       const othersInView = subject ? [...drawn.filter((p) => p !== subject), own] : drawn;
 
       for (const player of [...drawn, own]) {
+        if (player.pose !== undefined) continue;
         const contact = renderer?.advance(player, now / 1000);
         if (!contact) continue;
         const phase = player === own ? frame.phase : snapshot.phase;
@@ -348,6 +381,7 @@ const ArenaGame = {
         snapshot.pickups,
         seen,
         aimed,
+        blows!.all(),
       );
 
       if (meter && renderer && frame.phase !== "loading") {

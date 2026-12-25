@@ -121,12 +121,12 @@ export const createEffects = () => {
 
       const angle = Math.atan2(shot.y2 - shot.y1, shot.x2 - shot.x1);
       const at = { x: shot.x2, y: shot.y2 };
-      kill(at, angle);
+      if (!shot.strike) kill(at, angle);
       if (cue === "death") continue;
       cue = death ? "death" : "kill";
       const born = performance.now();
       if (!death && (impact?.id === you || born < nextFlash)) continue;
-      impact = { id: shot.hit, ...at, angle, born };
+      impact = { id: shot.hit, ...at, angle: shot.strike ? angle - 0.42 : angle, born };
       nextFlash = born + 400;
     }
     return cue;
