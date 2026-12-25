@@ -36,6 +36,7 @@ export type World = Level & {
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
   you: string;
+  practice?: boolean;
 };
 export type Player = {
   id: string;

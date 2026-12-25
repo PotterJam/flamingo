@@ -152,6 +152,7 @@ defmodule Flamingo.GameModes.Arena do
       map: state.level.layout.id,
       host_id: roster.host_id,
       fog: state.settings.fog,
+      practice: state.settings[:practice] == true,
       scores: scores(state),
       result: result(state)
     }

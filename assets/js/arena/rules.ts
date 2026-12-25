@@ -87,8 +87,12 @@ export const sight = (from: Position, dx: number, dy: number, world: Pick<World,
 
 export type Trigger = "fired" | "reloading" | "dry" | null;
 
-export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
+export const trigger = (held: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
   const pistol = world.pistol;
+  const gun: Gun =
+    world.practice && input.reload
+      ? { ...held, weapon: "shotgun", ammo: world.shotgun.magazine, reloading: 0 }
+      : held;
   if (input.toss && gun.weapon === "shotgun") {
     return { gun: { weapon: "pistol", ammo: pistol.magazine, cooldown: 0, reloading: 0 }, event: null };
   }
@@ -97,16 +101,16 @@ export const trigger = (gun: Gun, input: Input, world: World): { gun: Gun; event
   const ammo = done ? pistol.magazine : gun.ammo;
   const reloading = Math.max(gun.reloading - 1, 0);
   const { weapon } = gun;
-  const held = { weapon, ammo, cooldown, reloading };
-  if (reloading > 0) return { gun: held, event: input.fire ? "dry" : null };
+  const next = { weapon, ammo, cooldown, reloading };
+  if (reloading > 0) return { gun: next, event: input.fire ? "dry" : null };
   if (input.fire && cooldown === 0 && ammo > 0) {
     const left = ammo - 1;
     const reload = weapon === "pistol" && left === 0 ? pistol.reload : 0;
     return { gun: { weapon, ammo: left, cooldown: world[weapon].cooldown, reloading: reload }, event: "fired" };
   }
   if (input.reload && weapon === "pistol" && ammo < pistol.magazine)
-    return { gun: { ...held, reloading: pistol.reload }, event: "reloading" };
-  return { gun: held, event: null };
+    return { gun: { ...next, reloading: pistol.reload }, event: "reloading" };
+  return { gun: next, event: null };
 };
 
 export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Gun["weapon"], seq: number) => {
