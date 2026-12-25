@@ -13,6 +13,7 @@ from surface import encode_surface, pack, raw_render
 
 SIZE = 288
 COLUMNS = 6
+MELEE = 121
 STRIDE = 18
 CREST = 6
 FAR = -1000
@@ -152,8 +153,11 @@ def save(sheet, path):
 
 scene = bpy.context.scene
 styles, smoothing = prepare(scene)
-rows = -(-scene.frame_end // COLUMNS)
-surfaces, heights = (Image.new(mode, (COLUMNS * SIZE, rows * SIZE)) for mode in ('RGB', 'L'))
+animal = Path(bpy.data.filepath).stem
+sheets = [
+    (name, first, *(Image.new(mode, (COLUMNS * SIZE, -(-count // COLUMNS) * SIZE)) for mode in ('RGB', 'L')))
+    for name, first, count in ((animal, 0, MELEE), (f'{animal}-melee', MELEE, scene.frame_end - MELEE))
+]
 
 with TemporaryDirectory() as folder:
     folder = Path(folder)
@@ -163,12 +167,14 @@ with TemporaryDirectory() as folder:
         scene.frame_set(frame)
         bpy.ops.render.render()
 
-        cell = ((frame - 1) % COLUMNS * SIZE, (frame - 1) // COLUMNS * SIZE)
+        _, first, surfaces, heights = sheets[frame > MELEE]
+        index = frame - 1 - first
+        cell = (index % COLUMNS * SIZE, index // COLUMNS * SIZE)
         surface, height = draw(folder, frame, scene.camera.data.ortho_scale, styles, smoothing)
         surfaces.paste(surface, cell)
         heights.paste(height, cell)
 
 output = Path('priv/static/images/arena')
-animal = Path(bpy.data.filepath).stem
-save(surfaces, output / f'{animal}.webp')
-save(heights.convert('RGB'), output / f'{animal}-height.webp')
+for name, _, surfaces, heights in sheets:
+    save(surfaces, output / f'{name}.webp')
+    save(heights.convert('RGB'), output / f'{name}-height.webp')

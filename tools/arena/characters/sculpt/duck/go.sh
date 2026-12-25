@@ -1,6 +1,6 @@
 #!/bin/bash
 set -o pipefail
-export PYTHONDONTWRITEBYTECODE=1 SHOTS=${SHOTS:-a:122:35:12:270:42}
+export PYTHONDONTWRITEBYTECODE=1 SHOTS=${SHOTS:-a:155:35:12:270:42}
 cd "$(dirname "$0")"
 B=~/blender/blender-5.3.1-linux-x64/blender
 only=("$1"); [ "$1" = all ] && only=()

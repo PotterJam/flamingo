@@ -503,7 +503,7 @@ defmodule Flamingo.GameModes.Arena do
          state.players[id]
          |> unarmed()
          |> Map.merge(Level.centre(cell))
-         |> Map.put(:aim, aims[id])}
+         |> Map.merge(%{aim: aims[id], animal: state.players[host].animal})}
       end)
 
     %{state | players: Map.merge(state.players, players), pickups: Pickups.fresh([])}
@@ -518,7 +518,7 @@ defmodule Flamingo.GameModes.Arena do
   end
 
   defp unarmed(player),
-    do: %{player | weapon: :fists, ammo: 0, grenades: 0, animal: "flamingo"}
+    do: %{player | weapon: :fists, ammo: 0, grenades: 0}
 
   defp bot_animal(state) do
     animals = Flamingo.Avatar.animals()

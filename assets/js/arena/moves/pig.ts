@@ -64,4 +64,5 @@ export const pig: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [18.9, 25.5, 32.1, 30.1, 18.5, 16.4],
   },
+  melee: { start: 121, guard: 142 },
 };

@@ -106,7 +106,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     const drawRush = (player: Player) => {
       if (target || !player.alive || player.stun) return;
       const angle = player.id === world.you ? ownAim : player.aim;
-      const model = models(player.animal)?.draw;
+      const model = models(player)?.draw;
 
       const rush = rushes.track(player, time, brush =>
         drawCharacter(brush, player, angle, time, world, room.lighting, motionOf(player, angle), strides.step(player.id), model, scene.held[player.weapon]()));
@@ -124,7 +124,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       const own = player.id === world.you;
       const angle = own && player.alive ? ownAim : player.aim;
       if (impact?.id === player.id) strike(player.x, player.y);
-      const cel = models(player.animal);
+      const cel = models(player);
       const model = cel?.draw;
       const step = strides.step(player.id);
       if (compare && own && model && !impact) {
@@ -175,7 +175,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       if (gpu) {
         if (own && !target) gpu.ring(player.x, player.y);
         if (target) gpu.silhouette(true);
-        if (cel && (held || player.weapon === "fists")) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.sheet, held);
+        if (cel && (held || player.weapon === "fists")) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.cut, held);
         else gpu.paint(player.x, player.y, 56, c => drawCharacter(c, player, angle, time, world, room.lighting, motion, step, model, held));
         if (target) gpu.silhouette(false);
         motion.time = time;
@@ -312,11 +312,11 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     get mode() { return mode; },
     get actors() { return actors; },
     get revision() { return cover.revision; },
-    ready: (animal: string) => cover.ready && (output?.ready ?? true) && !!models(animal),
+    ready: (player: Player) => cover.ready && (output?.ready ?? true) && !!models(player),
     advance: strides.advance,
     cover: cover.update,
     reset(players: Player[]) {
-      for (const player of players) models(player.animal);
+      for (const player of players) models(player);
       heldSize = null;
       strides.reset();
       motions.clear();

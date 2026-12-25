@@ -4,11 +4,11 @@ defmodule Flamingo.GameModes.ArenaTest do
   alias Flamingo.GameModes.Arena
   alias Arena.{Bots, Geometry, Grenades, Level, Pickups, Rules, Tosses}
 
-  defp start(settings) do
+  defp start(settings, heads \\ %{a: 0, b: 0}) do
     players =
       for id <- [:b, :a],
           into: %{},
-          do: {id, %{name: to_string(id), avatar: %{"head" => 0}, connected: true}}
+          do: {id, %{name: to_string(id), avatar: %{"head" => heads[id]}, connected: true}}
 
     context = %{roster: %{players: players, player_order: [:b, :a]}}
     {:ok, %{state: state}} = Arena.start(Arena.new(), settings, context)
@@ -154,6 +154,11 @@ defmodule Flamingo.GameModes.ArenaTest do
     {[], state} = spar(state, [], 1)
     assert %{alive: true, x: ^x, y: ^y, health: 100, weapon: :fists} = state.players.a
     assert %{phase: :playing, round: 1, winner: nil} = state
+  end
+
+  test "the partner in fists practice is the same animal as the player" do
+    state = start(%{practice: :fists}, %{a: 2, b: 5})
+    assert %{a: %{animal: "penguin"}, b: %{animal: "penguin"}} = state.players
   end
 
   test "a combo delivered in one late burst lands in order and through the glass it breaks" do

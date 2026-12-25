@@ -64,4 +64,5 @@ export const bunny: Moves = {
     poses: [0, 1, 2, 2, 2, 3, 4, 4, 5, 5],
     grips: [15.6, 23.2, 27.9, 23.5, 13.3, 15.4],
   },
+  melee: { start: 121, guard: 142 },
 };

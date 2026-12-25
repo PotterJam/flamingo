@@ -1,4 +1,4 @@
-import { modelPalette } from "./blender";
+import { modelPalette, SIZE, type CutCel } from "./blender";
 import { celWidth } from "./choreography";
 import { localLight } from "./cel";
 import { drawCharacter, type Motion } from "./characters";
@@ -102,19 +102,10 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
   const lut = (colours: number[][]) => packed(4, colours.length, new Uint8Array(new Uint32Array(colours.flat()).buffer));
   const metal = lut(equipmentPalette);
   const models = new Map<string, ReturnType<typeof prepare>>();
-  const prepare = (animal: string, sheet: ImageData) => {
+  const prepare = (animal: string, cut: CutCel) => {
     const { palette, colours } = modelPalette(animal);
     const frames: WebGLTexture[] = [];
-    const size = 288;
-    const columns = sheet.width / size;
-    const surface = (index: number) => {
-      if (frames[index]) return frames[index];
-      const start = size * (index % columns + Math.floor(index / columns) * sheet.width);
-      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, sheet.width);
-      frames[index] = packed(size, size, sheet.data.subarray(start * 4));
-      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-      return frames[index];
-    };
+    const surface = (index: number) => (frames[index] ??= packed(SIZE, SIZE, cut(index)));
     return { surface, lut: lut(palette), count: colours.length };
   };
   const items = new Map<Equipment, WebGLTexture>();
@@ -130,10 +121,10 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
     const m = limbs.getTransform().inverse().translate(middle, middle).scale(2);
     gl.uniformMatrix3fv(location, false, [m.a, m.b, 0, m.c, m.d, 0, m.e, m.f, 1]);
   };
-  return (view: Camera, clip: boolean, p: Player, angle: number, time: number, motion: Motion, step: number, sheet: ImageData, held?: Equipment) => {
+  return (view: Camera, clip: boolean, p: Player, angle: number, time: number, motion: Motion, step: number, cut: CutCel, held?: Equipment) => {
     let model = models.get(p.animal);
     if (!model) {
-      model = prepare(p.animal, sheet);
+      model = prepare(p.animal, cut);
       models.set(p.animal, model);
     }
     let item = held ? items.get(held) : empty;

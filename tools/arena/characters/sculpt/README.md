@@ -2,7 +2,7 @@
 
 These scripts build the models in `tools/arena/characters/*.blend`. For a small change, such as nudging a pose or recolouring a jacket, edit the `.blend` and recapture it as described in the [character capture contract](../../../../.agents/skills/capturing-arena-cels/reference/characters.md). Use the scripts to reshape an animal, change how a gun is held in every frame, or make a new animal.
 
-An export overwrites that animal's `.blend`, its two sheets in `priv/static/images/arena/` and, except for the duck and flamingo, `assets/js/arena/moves/<animal>.ts`. Commit any edits made by hand in the `.blend` first, because a rebuild does not include them. Colours live in `assets/js/arena/celPaint.ts` and are edited there.
+An export overwrites that animal's `.blend`, its four sheets in `priv/static/images/arena/` and, except for the duck and flamingo, `assets/js/arena/moves/<animal>.ts`. Commit any edits made by hand in the `.blend` first, because a rebuild does not include them. Colours live in `assets/js/arena/celPaint.ts` and are edited there.
 
 ## Build an animal
 
@@ -30,7 +30,7 @@ Where a build takes `all`, pass part names such as `"Head,Bill"` to rebuild only
 - `sdf.py` holds the shape tools. `base.py` holds the joint landmarks and the helpers for folds and stitching.
 - `head.py`, `jacket.py`, `legs.py`, `hands.py`, `wounds.py` and the animal's own files, such as `gills.py` or `mane.py`, make the parts. `parts.py` lists them and `sculpt.py` meshes them.
 - `assemble.py` builds the Blender file. It takes its materials from `flamingo.blend`, so keep all 17 slots there. Slots 16 and 17 are blood.
-- `rig.py` is the skeleton, with IK hands and feet and a `gun` bone. `moves.py` holds the poses. `blast.py` breaks the body up for the blast death.
+- `rig.py` is the skeleton, with IK hands and feet and a `gun` bone. `moves.py` holds the poses and `melee.py` the unarmed ones. `blast.py` breaks the body up for the blast death.
 - `margins.py`, `reachcheck.py` and `grips.py` print the room left in each tile, how far each hand misses its target and where the gun sits. Run them with `blender -b <model> -P <file>`.
 - `frames.sh 1,68,113 3` draws those frames from overhead with the game's gun laid on, beside two 3D views, in three columns.
 

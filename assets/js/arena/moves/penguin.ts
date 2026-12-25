@@ -64,4 +64,5 @@ export const penguin: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [17.5, 26.2, 29.3, 28.3, 14.9, 14.8],
   },
+  melee: { start: 121, guard: 142 },
 };

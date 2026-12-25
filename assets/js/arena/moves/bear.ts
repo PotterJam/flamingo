@@ -64,4 +64,5 @@ export const bear: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [19.5, 29.8, 30.8, 26.9, 14.3, 14.2],
   },
+  melee: { start: 121, guard: 142 },
 };

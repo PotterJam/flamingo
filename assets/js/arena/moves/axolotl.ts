@@ -64,4 +64,5 @@ export const axolotl: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [17.5, 22.2, 26.9, 25.9, 13.3, 15.3],
   },
+  melee: { start: 121, guard: 142 },
 };

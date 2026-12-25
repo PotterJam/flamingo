@@ -64,4 +64,5 @@ export const frog: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [16.6, 22.2, 26.9, 25.9, 14.7, 15.1],
   },
+  melee: { start: 121, guard: 142 },
 };

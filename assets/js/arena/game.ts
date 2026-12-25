@@ -389,7 +389,7 @@ const ArenaGame = {
         meter.sample({ start: now, draw, end: performance.now(), actors, revision }, mode);
       }
 
-      if (frame.phase === "loading" && !ready && renderer?.ready(own.animal)) {
+      if (frame.phase === "loading" && !ready && renderer?.ready(own)) {
         ready = true;
         net.ready();
       }

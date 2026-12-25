@@ -64,4 +64,5 @@ export const dog: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [16.6, 23.2, 27.9, 26.8, 13.7, 15.3],
   },
+  melee: { start: 121, guard: 142 },
 };

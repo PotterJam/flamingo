@@ -45,6 +45,7 @@ export const bear: Moves = {{
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [{', '.join(n(g[f][1]) for f in range(62, 68))}],
   }},
+  melee: {{ start: 121, guard: 142 }},
 }};
 ''')
 PY

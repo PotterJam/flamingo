@@ -1,12 +1,14 @@
 import { paints } from "./celPaint";
-import { celWidth } from "./choreography";
+import { celWidth, choreography } from "./choreography";
 import { cutCel, inkPalette, loadRelief, localLight, type Light } from "./cel";
 import { layer } from "./office";
+import type { Player } from "./protocol";
 import { shadeRelief } from "./relief";
 import type { Textures } from "./textures";
 
 const blood = [0x570f2b, 0xac1236, 0xe72740];
 const fresh = [0x981032, 0xf12a43, 0xff9270];
+export const SIZE = 288;
 type Cel = {
   surface: CanvasRenderingContext2D;
   frame: number;
@@ -18,16 +20,31 @@ type Cel = {
 };
 
 export const prepareModels = (art: Textures) => {
-  const models = new Map<string, ReturnType<typeof prepare> | undefined>();
-  return (animal: string) => {
-    if (!paints[animal]) return;
-    if (!models.has(animal)) {
-      models.set(animal, undefined);
-      loadRelief(art, animal).then(sheet => {
-        if (sheet) models.set(animal, prepare(sheet, animal));
-      });
+  const sheets = new Map<string, ImageData | undefined>();
+  const models = new Map<string, ReturnType<typeof prepare>>();
+
+  const load = (name: string) => {
+    if (!sheets.has(name)) {
+      sheets.set(name, undefined);
+      loadRelief(art, name).then((sheet) => sheets.set(name, sheet));
     }
-    return models.get(animal);
+    return sheets.get(name);
+  };
+
+  return ({ animal, weapon }: Pick<Player, "animal" | "weapon">) => {
+    if (!paints[animal]) return;
+    const sheet = load(animal);
+    const ready = weapon !== "fists" || load(`${animal}-melee`);
+    if (!sheet || !ready) return;
+
+    let model = models.get(animal);
+    if (!model) {
+      const start = choreography(animal).melee?.start ?? Infinity;
+      model = prepare(animal, (frame) =>
+        frame < start ? cutCel(sheet, frame, SIZE, SIZE) : cutCel(load(`${animal}-melee`)!, frame - start, SIZE, SIZE));
+      models.set(animal, model);
+    }
+    return model;
   };
 };
 
@@ -37,16 +54,15 @@ export const modelPalette = (animal: string) => {
   return { colours, palette: inkPalette(colours, ink, seam) };
 };
 
-const prepare = (sheet: ImageData, animal: string) => {
+const prepare = (animal: string, cut: (frame: number) => Uint8ClampedArray) => {
   const { colours, palette } = modelPalette(animal);
-  const size = 288;
-  const output = new ImageData(size, size);
+  const output = new ImageData(SIZE, SIZE);
   const pixels = new Uint32Array(output.data.buffer);
   const frames: Uint8ClampedArray[] = [];
 
   const shade = (frame: number, width: number, x: number, y: number, elevation: number, level: number) => {
-    const cel = (frames[frame] ??= cutCel(sheet, frame, size, size));
-    shadeRelief(cel, pixels, palette, colours.length, size / width, { x, y, elevation, level });
+    const cel = (frames[frame] ??= cut(frame));
+    shadeRelief(cel, pixels, palette, colours.length, SIZE / width, { x, y, elevation, level });
   };
 
   const cache = new Map<string, Cel>();
@@ -65,7 +81,7 @@ const prepare = (sheet: ImageData, animal: string) => {
       Math.abs(light.level - cached.level) >= threshold
     ) {
       shade(frame, width, x, y, light.elevation, light.level);
-      const surface = cached?.surface ?? layer(size, size, { willReadFrequently: true });
+      const surface = cached?.surface ?? layer(SIZE, SIZE, { willReadFrequently: true });
       surface.putImageData(output, 0, 0);
       cached = { frame, time, x, y, elevation: light.elevation, level: light.level, surface };
       cache.set(id, cached);
@@ -75,7 +91,9 @@ const prepare = (sheet: ImageData, animal: string) => {
     ctx.drawImage(cached.surface.canvas, -width / 2, -width / 2, width, width);
   };
 
-  return { draw, sheet };
+  return { draw, cut };
 };
 
-export type DrawModel = ReturnType<typeof prepare>["draw"];
+type Model = ReturnType<typeof prepare>;
+export type DrawModel = Model["draw"];
+export type CutCel = Model["cut"];

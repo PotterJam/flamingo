@@ -64,4 +64,5 @@ export const cat: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [16.6, 23.6, 26.9, 27.3, 14.7, 15.5],
   },
+  melee: { start: 121, guard: 142 },
 };

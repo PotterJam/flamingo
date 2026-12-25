@@ -64,4 +64,5 @@ export const duck: Moves = {
     poses: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     grips: [16.6, 23.6, 29.3, 15.1, 15.4, 15.4],
   },
+  melee: { start: 121, guard: 142 },
 };
