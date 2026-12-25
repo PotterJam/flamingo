@@ -67,11 +67,16 @@ defmodule ArenaEditor do
         error -> error
       end
 
-    if expected == current do
-      tmp = path <> ".tmp"
-      with :ok <- File.write(tmp, data), do: File.rename(tmp, path)
-    else
-      :conflict
+    case current do
+      ^expected ->
+        tmp = path <> ".tmp"
+        with :ok <- File.write(tmp, data), do: File.rename(tmp, path)
+
+      {:error, _} = error ->
+        error
+
+      _ ->
+        :conflict
     end
   end
 end

@@ -20,7 +20,7 @@ function segment(wall, index, selected, { pieces, art, unit }) {
   const angle = Math.atan2(v - y, u - x) * 180 / Math.PI;
   const count = Math.max(1, Math.round(length / 30));
   const step = length / count;
-  const seams = pieces && count > 1 ? `<path d="M${step / 2} 0H${length - step / 2}" stroke="white" stroke-opacity=".55" stroke-width="${thickness}" stroke-dasharray="2 ${step - 2}" stroke-dashoffset="${step / 2 + 1}"/>` : '';
+  const seams = pieces && !indestructible && count > 1 ? `<path d="M${step / 2} 0H${length - step / 2}" stroke="white" stroke-opacity=".55" stroke-width="${thickness}" stroke-dasharray="2 ${step - 2}" stroke-dashoffset="${step / 2 + 1}"/>` : '';
   return `<g data-index="${index}" data-layer="walls" transform="translate(${x} ${y}) rotate(${angle})">
     <rect width="${length}" y="${-thickness / 2}" height="${thickness}" fill="${colours[material]}" stroke="${selected ? blue : 'none'}" stroke-width="5"/>
     ${art ? `<rect width="${length}" height="30" transform="translate(0 ${-thickness/2}) scale(1 ${thickness/30})" fill="url(#paint-${material})"/>` : ''}
