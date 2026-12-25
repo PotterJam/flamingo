@@ -527,6 +527,26 @@ defmodule Flamingo.GameModes.SpellslingersTest do
     assert boom.units[second].hp > 130
   end
 
+  test "a quick spell that kills the last opponent finishes the duel" do
+    {state, r} = started()
+    [first, second] = state.turn_order
+    pop = %{Catalog.spell("firebolt") | id: "idea_pop", quick: true, radius: 12}
+
+    state =
+      calm(%{state | sudden_after: 99, community: [pop]}) |> flat(%{first => 100, second => 106})
+
+    state = put_in(state.units[second].hp, 1)
+
+    {:ok, %{state: won, timers: timers}} =
+      Spellslingers.command(state, first, {:cast, "idea_pop", 0, 100}, context(r, first))
+
+    assert won.units[second].dead
+    assert Enum.any?(timers, &match?({:schedule_phase_timeout, :arena_fallen, _}, &1))
+
+    assert {:ok, %{status: {:finished, %{winner_id: ^first}}}} =
+             Spellslingers.timeout(won, :arena_fallen, context(r))
+  end
+
   test "an egg laid in flight falls to the ground below, or into the sea" do
     {state, r} = started()
     [first, second] = state.turn_order

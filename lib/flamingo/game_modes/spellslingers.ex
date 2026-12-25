@@ -940,9 +940,16 @@ defmodule Flamingo.GameModes.Spellslingers do
       end
 
     # Quick spells leave the turn open for walking and one more cast, once they have played.
-    if spell.quick,
-      do: ok(settling(%{state | quick_used: true}, count, context)),
-      else: play_out(state, :arena_resolve, 500)
+    cond do
+      not spell.quick ->
+        play_out(state, :arena_resolve, 500)
+
+      winner_decided?(state) or not Units.alive?(state, actor) ->
+        play_out(state, :arena_fallen, 300)
+
+      true ->
+        ok(settling(%{state | quick_used: true}, count, context))
+    end
   end
 
   defp play_out(state, then, pause) do
