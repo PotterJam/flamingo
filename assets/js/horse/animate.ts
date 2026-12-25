@@ -56,8 +56,9 @@ export const animator = (sounds: Sounds) => {
     for (const [i, p] of players.entries()) {
       let a = poses.get(p.id);
       const feet = p.y + 32;
+      const pan = ((2 * (p.x + 12)) / world.width - 1) * 0.7;
       const warped = !!a && p.status === "running" && Math.hypot(a.x - p.x, a.y - p.y) > 96;
-      if (warped) sounds.play("tube", { gain: p.id === you ? 0.8 : 0.35, pan: ((p.x + 12) / 480 - 1) * 0.7 });
+      if (warped) sounds.play("tube", { gain: p.id === you ? 0.8 : 0.35, pan });
       if (!a || (p.status !== "out" && Math.hypot(a.x - p.x, a.y - p.y) > 96)) {
         a = {
           x: p.x, y: p.y, vy: p.vy, grounded: p.grounded, status: p.status,
@@ -70,7 +71,6 @@ export const animator = (sounds: Sounds) => {
       a.landing -= dt;
       a.blink = (clock + i) % 3.2 < 0.09;
       const own = p.id === you;
-      const pan = ((2 * (p.x + 12)) / world.width - 1) * 0.7;
       const gain = own ? 1 : 0.35;
       if (a.status === "running" && p.status === "out") {
         a.death = reduced.matches ? 1 : -0.04;

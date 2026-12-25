@@ -1077,14 +1077,14 @@ function impact(c: Pen, cause: Player["cause"], t: number) {
   c.restore();
 }
 
-function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator, named = false) {
+function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator, pit: number, named = false) {
   if (p.status === "waiting" || p.status === "gone") return;
   const a = anim.pose(p.id)!;
   if (p.cause) {
     c.save();
     c.translate(a.hitX + 12, a.hitY + 16);
     impact(c, p.cause, a.death);
-    sprite(c, suit, p, a);
+    sprite(c, suit, p, a, pit);
     c.restore();
     return;
   }
@@ -1095,7 +1095,7 @@ function worker(c: Pen, p: Player, suit: string, own: boolean, anim: Animator, n
   c.globalAlpha = 1;
   c.save();
   c.translate(p.x + 12, p.y + 32);
-  sprite(c, suit, p, a);
+  sprite(c, suit, p, a, pit);
   c.restore();
   const y = p.y + 32 - 48 * a.s;
   if (own) shape(c, ink, p.x + 6, y - 8, p.x + 18, y - 8, p.x + 12, y);
@@ -1171,13 +1171,13 @@ export function draw(
     c.strokeRect(preview.x, preview.y, preview.w, preview.h);
   }
   players.forEach((p, i) => {
-    if (p.cause) worker(c, p, color(i), false, anim);
+    if (p.cause) worker(c, p, color(i), false, anim, world.pit);
   });
   players.forEach((p, i) => {
-    if (!p.cause && p.id !== you) worker(c, p, color(i), false, anim, f.phase === "run");
+    if (!p.cause && p.id !== you) worker(c, p, color(i), false, anim, world.pit, f.phase === "run");
   });
   const i = players.findIndex((p) => p.id === you);
-  if (i >= 0 && !players[i].cause) worker(c, players[i], color(i), true, anim);
+  if (i >= 0 && !players[i].cause) worker(c, players[i], color(i), true, anim, world.pit);
   anim.paint(c);
   if (f.phase === "ready") {
     c.setTransform(2, 0, 0, 2, 0, 0);

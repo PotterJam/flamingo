@@ -320,6 +320,7 @@
     --width: min(96vw, (100dvh - 120px) * 2.14);
   }
   #horse-stage header,
+  #horse-toolbar,
   #horse-end {
     height: 30px;
   }

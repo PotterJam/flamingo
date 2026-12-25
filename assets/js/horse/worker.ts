@@ -99,7 +99,7 @@ function frame(p: Player, a: Pose) {
 export const stamp = (c: CanvasRenderingContext2D, suit: string, cell: keyof typeof frames) =>
   c.drawImage(sheets.get(suit)!, cells.indexOf(cell) * size, 0, size, size, -32, -51, 64, 64);
 
-export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: Pose) {
+export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: Pose, pit: number) {
   c.save();
   c.scale(a.face, 1);
   if (p.cause) {
@@ -115,7 +115,7 @@ export function sprite(c: CanvasRenderingContext2D, suit: string, p: Player, a: 
     }
     const travel = Math.min(1, t * 18);
     const roll = Math.min(1, t * 6);
-    c.translate((p.x - a.hitX) * a.face * travel, (Math.min(413, p.y) - a.hitY) * travel + roll * 4);
+    c.translate((p.x - a.hitX) * a.face * travel, (Math.min(pit - 35, p.y) - a.hitY) * travel + roll * 4);
     if (p.grounded) c.scale(2 - a.s, a.s);
     c.rotate(-Math.PI * 0.5 * roll - a.tumble);
     const scale = 1.2 - 0.3 * roll;

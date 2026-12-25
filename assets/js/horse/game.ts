@@ -294,7 +294,8 @@ const HorseGame = {
         }
         if (next.phase === "run") {
           prediction = predict(world, next.pieces);
-          origin = performance.now();
+          cued = world.time - next.remaining;
+          origin = performance.now() - (cued * 1000) / world.tick_rate;
           sent = 0;
           elapsed = 0;
           remote = 0;
