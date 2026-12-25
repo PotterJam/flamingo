@@ -26,7 +26,7 @@ def scatter(scene):
     for ob in sources:
         names = [g.name for g in ob.vertex_groups]; me = ob.evaluated_get(dg).to_mesh(); m = ob.matrix_world
         co = [m @ v.co for v in me.vertices]; best = [max(v.groups, key=lambda g: g.weight).group if v.groups else 0 for v in me.vertices]
-        loose = ob.name.startswith(LOOSE); keys = [('loose ear' if ob.name.startswith('Ear') else 'loose ' + ob.name) if loose else chunk(names[b], c.x) for b, c in zip(best, co)]
+        loose = ob.name.startswith(LOOSE); keys = [('looseear' if ob.name.startswith('Ear') else 'loose ' + ob.name) if loose else chunk(names[b], c.x) for b, c in zip(best, co)]
         faces = {}
         for q in me.polygons: faces.setdefault(keys[q.vertices[0]], []).append(tuple(q.vertices))
         for key, polys in faces.items():

@@ -11,7 +11,7 @@ for l in open('/tmp/frames/log'):
 rows = []
 for f in map(int, sys.argv[1].split(',')):
     top = Image.open(f'/tmp/frames/{f}-top.png').convert('RGBA'); long = 77 <= f <= 121; gun = Image.open('../guns/gun-long.png' if long else '../guns/gun-short.png').convert('RGBA')
-    k = 480 / (56 if long else 48); x, y, a, L = grips[f]; w, h, ox, oy = (14, 32, -7, -4) if long else (9.5, 23, -4.75, -1)
+    k = 480 / (56 if long else 48 if f <= 36 or f >= 68 else 64 if 39 <= f <= 50 else 96); x, y, a, L = grips[f]; w, h, ox, oy = (14, 32, -7, -4) if long else (9.5, 23, -4.75, -1)
     g = gun.resize((int(w * k), int(h * k * L))); layer = Image.new('RGBA', (960, 960)); layer.paste(g, (int(480 + ox * k), int(480 + oy * k * L)))
     layer = layer.rotate(-math.degrees(a), center=(480, 480)); at = (int(240 + x * k - 480), int(240 + y * k - 480)); out = Image.new('RGBA', (480, 660), (60, 60, 60, 255)); out.paste(top, (0, 0)); out.paste(layer, at, layer)
     side = Image.new('RGB', (900, 660)); side.paste(out.convert('RGB'), (0, 0)); side.paste(Image.open(f'/tmp/frames/{f}-l.png').convert('RGB').resize((330, 330)), (480, 0)); side.paste(Image.open(f'/tmp/frames/{f}-r.png').convert('RGB').resize((330, 330)), (480, 330)); side = side.crop((0, 0, 812, 660)); ImageDraw.Draw(side).text((8, 6), str(f), fill='yellow', font_size=30); rows.append(side)
