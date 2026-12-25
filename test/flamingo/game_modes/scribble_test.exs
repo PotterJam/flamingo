@@ -780,6 +780,15 @@ defmodule Flamingo.GameModes.ScribbleTest do
     end
   end
 
+  test "accents are optional in guesses" do
+    state = %{admitted() | phase: :playing, drawer_id: "a", word: "Les Misérables"}
+
+    for guess <- ["les miserables", "Les Misérables", "les mise\u0301rables"] do
+      assert {:ok, %{reply: :correct}} =
+               Scribble.command(state, "b", {:guess, guess}, context())
+    end
+  end
+
   test "correct guesses preserve other punctuation and spacing behavior" do
     state = %{admitted() | phase: :playing, drawer_id: "a", word: "cat"}
 

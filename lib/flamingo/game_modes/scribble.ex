@@ -776,7 +776,7 @@ defmodule Flamingo.GameModes.Scribble do
   defp correct?(guess, word) do
     pattern =
       word
-      |> String.downcase()
+      |> fold()
       |> String.graphemes()
       |> Enum.map_join(fn char ->
         if char =~ ~r/^[\p{P}\p{S}]+$/u,
@@ -784,10 +784,17 @@ defmodule Flamingo.GameModes.Scribble do
           else: Regex.escape(char)
       end)
 
-    Regex.match?(Regex.compile!("\\A#{pattern}\\z", "u"), String.downcase(String.trim(guess)))
+    Regex.match?(Regex.compile!("\\A#{pattern}\\z", "u"), fold(String.trim(guess)))
   end
 
-  defp normalize(t), do: t |> String.downcase() |> String.replace(~r/[^\p{L}\p{N}]/u, "")
+  defp fold(text) do
+    text
+    |> String.downcase()
+    |> String.normalize(:nfd)
+    |> String.replace(~r/[\x{0300}-\x{036f}]/u, "")
+  end
+
+  defp normalize(t), do: t |> fold() |> String.replace(~r/[^\p{L}\p{N}]/u, "")
 
   defp close?(a, b) do
     x = String.graphemes(normalize(a))
