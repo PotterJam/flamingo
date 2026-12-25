@@ -637,7 +637,12 @@ defmodule Flamingo.RoomServer do
         context = context(state)
 
         {:ok, result} =
-          state.game_module.remove_member(state.game, id, %{id: id, name: seat.name}, context)
+          state.game_module.remove_member(
+            state.game,
+            id,
+            Map.take(seat, [:id, :name, :avatar]),
+            context
+          )
 
         accept(state, result, context.now)
       end

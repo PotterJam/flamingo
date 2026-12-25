@@ -555,6 +555,78 @@ defmodule Flamingo.GameModes.ScribbleTest do
     assert continuing.phase == :playing
   end
 
+  defp three_playing do
+    players = Map.put(roster().players, "c", %{id: "c", name: "Cara", connected: true})
+    three = %{roster() | players: players, player_order: ["a", "b", "c"]}
+    {:ok, %{state: state}} = Scribble.admit_member(admitted(), players["c"], context())
+    {:ok, %{state: state}} = Scribble.start(state, %{round_count: 1}, context(roster: three))
+    {:ok, %{state: state}} = Scribble.command(state, "a", {:select_word, "cat"}, context())
+    {:ok, %{state: state}} = Scribble.command(state, "b", {:guess, "cat"}, context(roster: three))
+    {state, three}
+  end
+
+  defp leave(state, id, roster) do
+    {removed, players} = Map.pop!(roster.players, id)
+    roster = %{roster | players: players, player_order: List.delete(roster.player_order, id)}
+    {:ok, result} = Scribble.remove_member(state, id, removed, context(roster: roster))
+    {result, roster}
+  end
+
+  test "a disconnected player is not the first drawer" do
+    three = %{
+      players:
+        Map.new([{"a", false}, {"b", true}, {"c", true}], fn {id, connected} ->
+          {id, %{id: id, name: id, connected: connected}}
+        end),
+      player_order: ["a", "b", "c"],
+      host_id: "b"
+    }
+
+    {:ok, %{state: state}} = Scribble.admit_member(admitted(), three.players["c"], context())
+
+    {:ok, %{state: state}} =
+      Scribble.start(state, %{}, context(roster: three, actor_id: "b"))
+
+    assert state.drawer_id == "b"
+  end
+
+  test "a turn whose drawer leaves scores nobody" do
+    {state, three} = three_playing()
+    {%{state: state}, _} = leave(state, "a", three)
+
+    assert state.phase == :turn_reveal
+    assert state.scores == %{"b" => 0, "c" => 0}
+    assert state.score_gains == %{}
+  end
+
+  test "a guesser who leaves keeps their guess and their place in the results, unranked in history" do
+    {state, three} = three_playing()
+    {%{state: state}, two} = leave(state, "b", three)
+    {:ok, %{state: state}} = Scribble.command(state, "c", {:guess, "cat"}, context(roster: two))
+
+    assert state.phase == :turn_reveal
+    assert state.scores["a"] == 350
+
+    {%{state: state}, one} = leave(state, "c", two)
+
+    {:ok, %{status: {:finished, result}}} =
+      Scribble.timeout(state, :turn_reveal, context(roster: one))
+
+    assert %{name: "Bob", score: 400} = result.players["b"]
+    assert result.player_order == ["a", "b", "c"]
+
+    assert [%{placement: 1, seat_id: "a"}, %{placement: nil, score: 400}, %{placement: nil}] =
+             Scribble.history(result).players
+  end
+
+  test "a game ends once one player is left" do
+    {state, three} = three_playing()
+    {%{state: state, status: :continue}, two} = leave(state, "c", three)
+    {%{status: {:finished, result}}, _} = leave(%{state | phase: :playing}, "b", two)
+
+    refute Scribble.history(result).completed?
+  end
+
   test "a removed next drawer is skipped after reveal" do
     three_player_roster = %{
       players: %{

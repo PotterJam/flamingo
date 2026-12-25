@@ -46,7 +46,7 @@ defmodule Flamingo.GameModes.Scribble do
       score_history: [],
       final_drawings: [],
       drawing_id: nil,
-      departed_scores: %{},
+      departed: %{},
       final_result: nil,
       feed: Feed.new()
     })
@@ -76,10 +76,15 @@ defmodule Flamingo.GameModes.Scribble do
     state = %{
       state
       | participants: Map.delete(state.participants, seat_id),
-        departed_scores:
-          Map.put(state.departed_scores, seat_id, Map.get(state.scores, seat_id, 0)),
+        departed:
+          Map.put(
+            state.departed,
+            seat_id,
+            removed
+            |> Map.take([:id, :name, :avatar])
+            |> Map.put(:score, Map.get(state.scores, seat_id, 0))
+          ),
         scores: Map.delete(state.scores, seat_id),
-        correct_guesses: Map.delete(state.correct_guesses, seat_id),
         score_gains: Map.delete(state.score_gains, seat_id),
         remaining_constraints: Map.delete(state.remaining_constraints, seat_id)
     }
@@ -89,6 +94,9 @@ defmodule Flamingo.GameModes.Scribble do
 
     next =
       cond do
+        state.phase in [:word_choice, :playing] and length(context.roster.player_order) < 2 ->
+          game_ended(state, context.roster, false)
+
         state.phase in [:word_choice, :playing] and seat_id == state.drawer_id ->
           if state.phase == :playing,
             do: enter_reveal(state, context),
@@ -132,7 +140,8 @@ defmodule Flamingo.GameModes.Scribble do
           constraint: nil,
           remaining_constraints: %{},
           participants: participants,
-          drawer_id: Enum.find(roster.player_order, &active?(participants, &1)),
+          drawer_id:
+            Enum.find(roster.player_order, &(active?(participants, &1) and online?(roster, &1))),
           current_round: 0,
           drawn_this_round: MapSet.new(),
           used_words: MapSet.new(),
@@ -457,19 +466,28 @@ defmodule Flamingo.GameModes.Scribble do
   defp schedule_hint(state), do: ok(state, :ok, [:cancel_hint_timeout])
 
   defp enter_reveal(state, context) do
-    active_order =
-      Enum.filter(context.roster.player_order, &active?(state, &1))
+    departed_guessers = Map.keys(Map.take(state.correct_guesses, Map.keys(state.departed)))
+
+    scoring_order =
+      Enum.filter(context.roster.player_order, &active?(state, &1)) ++ departed_guessers
 
     gains =
-      Scoring.calculate_round_scores(
-        state.correct_guesses,
-        state.drawer_id,
-        active_order,
-        state.turn_length
-      )
-      |> Map.filter(fn {id, _} -> Map.has_key?(state.scores, id) end)
+      if Map.has_key?(state.scores, state.drawer_id),
+        do:
+          Scoring.calculate_round_scores(
+            state.correct_guesses,
+            state.drawer_id,
+            scoring_order,
+            state.turn_length
+          ),
+        else: %{}
 
     scores = Map.new(state.scores, fn {id, score} -> {id, score + Map.get(gains, id, 0)} end)
+
+    departed =
+      Map.new(state.departed, fn {id, player} ->
+        {id, %{player | score: player.score + Map.get(gains, id, 0)}}
+      end)
 
     drawing = %{
       id: state.drawing_id,
@@ -490,9 +508,12 @@ defmodule Flamingo.GameModes.Scribble do
          spin_started_at: nil,
          drawn_this_round: MapSet.put(state.drawn_this_round, state.drawer_id),
          final_drawings: state.final_drawings ++ [drawing],
-         score_gains: gains,
+         score_gains: Map.take(gains, Map.keys(scores)),
          scores: scores,
-         score_history: state.score_history ++ [scores],
+         departed: departed,
+         score_history:
+           state.score_history ++
+             [Map.merge(scores, Map.new(departed, fn {id, player} -> {id, player.score} end))],
          feed: feed,
          pending_hint_delays: []
      }, [:cancel_hint_timeout, {:schedule_phase_timeout, :turn_reveal, 5_000}]}
@@ -511,11 +532,14 @@ defmodule Flamingo.GameModes.Scribble do
       )
 
     cond do
+      is_nil(next) and state.current_round + 1 >= state.round_count ->
+        game_ended(state, context.roster, true)
+
+      length(context.roster.player_order) < 2 ->
+        game_ended(state, context.roster, false)
+
       next ->
         enter_word_choice(%{state | drawer_id: next}, context)
-
-      state.current_round + 1 >= state.round_count ->
-        game_ended(state, context.roster, true)
 
       first =
           Enum.find(
@@ -541,12 +565,15 @@ defmodule Flamingo.GameModes.Scribble do
   defp game_ended(state, roster, completed?) do
     players =
       Map.new(roster.players, fn {id, p} ->
+        {id,
+         p |> Map.take([:id, :name, :avatar]) |> Map.put(:score, Map.fetch!(state.scores, id))}
+      end)
+      |> Map.merge(state.departed)
+      |> Map.new(fn {id, p} ->
         drawings = Enum.filter(state.final_drawings, &(&1.drawer_id == id))
 
         {id,
          p
-         |> Map.take([:id, :name, :avatar])
-         |> Map.put(:score, Map.fetch!(state.scores, id))
          |> Map.put(:thumbs_up, Enum.sum(Enum.map(drawings, & &1.thumbs_up)))
          |> Map.put(:thumbs_down, Enum.sum(Enum.map(drawings, & &1.thumbs_down)))}
       end)
@@ -559,11 +586,11 @@ defmodule Flamingo.GameModes.Scribble do
          pending_hint_delays: [],
          final_result: %{
            players: players,
-           player_order: roster.player_order,
+           player_order: roster.player_order ++ Map.keys(state.departed),
+           departed: Map.keys(state.departed),
            drawings: state.final_drawings,
            score_history: state.score_history,
            round_count: state.round_count,
-           departed_scores: state.departed_scores,
            # False when the game stopped because nobody was left to draw.
            completed?: completed?
          }
@@ -575,11 +602,12 @@ defmodule Flamingo.GameModes.Scribble do
   players who left kept unranked.
   """
   def history(result) do
-    scores = Map.new(result.player_order, &{&1, result.players[&1].score})
+    present_ids = result.player_order -- result.departed
+    scores = Map.new(present_ids, &{&1, result.players[&1].score})
     placements = GameHistory.placements(scores)
 
     present =
-      Enum.map(result.player_order, fn id ->
+      Enum.map(present_ids, fn id ->
         %{
           seat_id: id,
           score: scores[id],
@@ -590,8 +618,14 @@ defmodule Flamingo.GameModes.Scribble do
       end)
 
     departed =
-      Enum.map(result.departed_scores, fn {id, score} ->
-        %{seat_id: id, score: score, placement: nil, team: nil, score_history: nil}
+      Enum.map(result.departed, fn id ->
+        %{
+          seat_id: id,
+          score: result.players[id].score,
+          placement: nil,
+          team: nil,
+          score_history: nil
+        }
       end)
 
     %{
