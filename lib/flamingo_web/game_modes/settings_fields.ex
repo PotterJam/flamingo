@@ -72,6 +72,8 @@ defmodule FlamingoWeb.GameModes.SettingsFields do
       |> integer("turn_length", GameSettings.defaults().turn_length)
       |> clamp(@turn_length_range)
 
+  def turn_length_fact(params), do: {"Round length", "#{parse_turn_length(params)}s"}
+
   attr :form, Phoenix.HTML.Form, required: true
 
   def spin(assigns) do
@@ -184,6 +186,11 @@ defmodule FlamingoWeb.GameModes.SettingsFields do
     with {:ok, words} <- custom_words(word_list, params["custom_words"] || "") do
       {:ok, %{word_list: word_list, custom_words: words, include_default_words: false}}
     end
+  end
+
+  def words_fact(params) do
+    {name, _id} = List.keyfind(Words.word_list_options(), parse_word_list(params), 1)
+    {"Word theme", name}
   end
 
   defp parse_word_list(params), do: Words.parse_word_list(params["word_list"], :default)

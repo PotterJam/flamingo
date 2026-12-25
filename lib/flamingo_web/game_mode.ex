@@ -17,14 +17,13 @@ defmodule FlamingoWeb.GameMode do
   @typedoc """
   Colours for the mode. Each value is a literal Tailwind class so the build sees it.
 
-    * `:selected` and `:hover` - the mode's picker button
+    * `:selected` - the mode's picker button
     * `:lobby` - the lobby background
     * `:game` and `:game_text` - the in-game flamingo background and its text
     * `:banner` - the word repeated across the in-game background
   """
   @type theme :: %{
           selected: String.t(),
-          hover: String.t(),
           lobby: String.t(),
           game: String.t(),
           game_text: String.t(),
@@ -35,6 +34,12 @@ defmodule FlamingoWeb.GameMode do
   @callback id() :: atom()
   @callback title() :: String.t()
   @callback description() :: String.t()
+
+  @doc "How to play, shown to players waiting for the host."
+  @callback guide() :: String.t()
+
+  @doc "Path of the mode's illustration."
+  @callback art() :: String.t()
   @callback theme() :: theme()
 
   @doc "The `Flamingo.GameModes.*` engine that runs the game."
@@ -55,6 +60,9 @@ defmodule FlamingoWeb.GameMode do
   """
   @callback settings(assigns :: map()) :: Phoenix.LiveView.Rendered.t()
 
+  @doc "The draft's settings as label and value pairs, for players who can't edit them."
+  @callback facts(params :: map()) :: [{String.t(), String.t() | integer()}]
+
   @doc """
   Turns the host's draft params into settings for `engine().start/3`, or returns
   form errors keyed by field. Params may lack fields this mode never rendered.
@@ -63,7 +71,7 @@ defmodule FlamingoWeb.GameMode do
 
   @doc """
   Static files the game will need straight away, which the lobby fetches ahead while
-  the host sets up, given the host's draft params (empty for everyone else).
+  the host sets up, given the host's draft params.
   """
   @callback prefetch(params :: map()) :: [String.t()]
 

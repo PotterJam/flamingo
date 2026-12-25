@@ -776,7 +776,11 @@ defmodule Flamingo.RoomServer do
       phase: :lobby,
       game_mode: state.game_mode,
       # The draft may hold custom words, which only the host may see.
-      settings_draft: if(id == state.members.host_id, do: state.settings_draft, else: %{}),
+      settings_draft:
+        if(id == state.members.host_id,
+          do: state.settings_draft,
+          else: Map.delete(state.settings_draft, "custom_words")
+        ),
       arena_map: state.settings_draft["map"],
       saved_lobby: state.saved_lobby,
       mode_vote: mode_vote_view(state.mode_vote, id),
@@ -800,7 +804,7 @@ defmodule Flamingo.RoomServer do
   defp mode_vote_view(vote, id),
     do: %{
       ends_at: vote.ends_at,
-      tally: Enum.frequencies(Map.values(vote.ballots)),
+      voters: Enum.group_by(vote.ballots, &elem(&1, 1), &elem(&1, 0)),
       ballot: vote.ballots[id]
     }
 

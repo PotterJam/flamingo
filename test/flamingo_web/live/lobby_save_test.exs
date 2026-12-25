@@ -41,7 +41,7 @@ defmodule FlamingoWeb.LobbySaveTest do
     refute has_element?(host, "#save-lobby-form")
     assert SavedLobbies.get_saved_lobby_by_name(name).creator_id == user.id
     assert Rooms.open_saved_lobby(name) == {:ok, room_id}
-    assert render(guest) =~ "The host is configuring the game"
+    assert render(guest) =~ "Waiting for Alice to start"
   end
 
   test "signed-in players already in the room find the lobby on their home screen", context do
@@ -70,7 +70,7 @@ defmodule FlamingoWeb.LobbySaveTest do
     refute has_element?(home, "#my-saved-lobbies")
   end
 
-  test "a taken name is explained without saving the lobby", context do
+  test "a taken name is explained, and handing over hosting closes the form", context do
     taken = unique_name()
     other_room = "lobby-save-other-#{System.unique_integer([:positive])}"
     {:ok, ^other_room} = RoomSupervisor.start_room(other_room)
@@ -92,6 +92,12 @@ defmodule FlamingoWeb.LobbySaveTest do
            |> render_submit() =~ "is already taken"
 
     refute has_element?(host, "#saved-lobby-name")
+
+    {:ok, _guest, _} = live(context.conn, context.guest_path)
+    host |> element("[id^='make-host-']") |> render_click()
+    _ = render(host)
+    refute has_element?(host, "#save-lobby-form")
+    assert has_element?(host, "#copy-link-button")
   end
 
   test "only a signed-in host is offered saving, and others cannot force it", context do

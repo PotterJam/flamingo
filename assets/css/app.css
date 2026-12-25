@@ -4,6 +4,7 @@
 @import "./arena-scores.css";
 @import "./horse.css";
 @import "./scribble.css";
+@import "./lobby.css";
 @import "./home.css";
 @source "../css";
 @source "../js";

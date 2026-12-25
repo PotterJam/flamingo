@@ -351,7 +351,7 @@ defmodule Flamingo.RoomServerTest do
     assert {:ok, %{arena_map: "twilight_tower", settings_draft: draft}} =
              snapshot_as(room_id, bob)
 
-    assert draft == %{}
+    assert draft == %{"map" => "twilight_tower"}
   end
 
   test "only the host hands hosting, with its draft, to an online player in the lobby", %{
@@ -361,7 +361,7 @@ defmodule Flamingo.RoomServerTest do
     {:ok, bob, %{viewer_id: bob_id}} = join_connected(room_id, "Bob")
     {:ok, carol, %{viewer_id: carol_id}} = join_connected(room_id, "Carol")
     {:ok, _, %{viewer_id: offline_id}} = Rooms.join(room_id, "Dave")
-    draft = %{"round_count" => "2"}
+    draft = %{"round_count" => "2", "custom_words" => "penguin"}
     :ok = as_player(alice, fn -> Rooms.update_lobby(room_id, :classic, draft) end)
 
     assert {:error, :not_host} = as_player(bob, fn -> Rooms.make_host(room_id, carol_id) end)
@@ -369,7 +369,11 @@ defmodule Flamingo.RoomServerTest do
     assert :ok = as_player(alice, fn -> Rooms.make_host(room_id, bob_id) end)
 
     assert {:ok, %{host_id: ^bob_id, settings_draft: ^draft}} = snapshot_as(room_id, bob)
-    assert {:ok, %{host_id: ^bob_id, settings_draft: %{}}} = snapshot_as(room_id, alice)
+
+    assert {:ok, %{host_id: ^bob_id, settings_draft: former_host_draft}} =
+             snapshot_as(room_id, alice)
+
+    assert former_host_draft == %{"round_count" => "2"}
     assert {:error, :not_host} = as_player(alice, fn -> Rooms.make_host(room_id, carol_id) end)
 
     :ok = start_game_as(room_id, bob, %{})
@@ -412,10 +416,10 @@ defmodule Flamingo.RoomServerTest do
   test "a mode vote picks the most voted mode among players still in the room", %{
     room_id: room_id
   } do
-    [host, bob, cara, drew, eve] =
+    [{host, host_id}, {bob, bob_id}, {cara, _}, {drew, drew_id}, {eve, _}] =
       for name <- ~w(Alice Bob Cara Drew Eve) do
-        {:ok, token, _} = join_connected(room_id, name)
-        token
+        {:ok, token, %{viewer_id: id}} = join_connected(room_id, name)
+        {token, id}
       end
 
     assert {:error, :not_host} = start_mode_vote_as(room_id, bob)
@@ -437,8 +441,10 @@ defmodule Flamingo.RoomServerTest do
     :ok = leave_as(room_id, cara)
     :ok = leave_as(room_id, eve)
 
-    assert {:ok, %{mode_vote: %{tally: %{telephone: 2, classic: 1}, ballot: :telephone}}} =
+    assert {:ok, %{mode_vote: %{voters: voters, ballot: :telephone}}} =
              snapshot_as(room_id, drew)
+
+    assert voters == %{telephone: Enum.sort([host_id, drew_id]), classic: [bob_id]}
 
     end_mode_vote(room_id)
     assert {:ok, %{game_mode: :telephone, mode_vote: nil}} = snapshot_as(room_id, bob)

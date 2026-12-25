@@ -5,12 +5,17 @@ defmodule FlamingoWeb.GameModes.Horse do
   def title, do: "Ultimate Flamingo Horse"
 
   def description,
-    do: "Build a course together across four levels. Reach the flag while someone else falls."
+    do: "Build a deadly course, then race your friends through it."
+
+  def guide,
+    do:
+      "Everyone places a piece each round. Reach the flag to score, but if everybody makes it, nobody does."
+
+  def art, do: ~p"/images/home/mode-horse.png"
 
   def theme,
     do: %{
       selected: "bg-orange-400",
-      hover: "hover:bg-orange-400",
       lobby: "bg-orange-100",
       game: "bg-orange-100",
       game_text: "text-orange-300",
@@ -36,6 +41,12 @@ defmodule FlamingoWeb.GameModes.Horse do
       />
     </div>
     """
+  end
+
+  def facts(params) do
+    {:ok, %{level: level}} = parse_settings(params)
+    {name, _id} = List.keyfind(Flamingo.GameModes.Horse.Level.options(), "#{level}", 1)
+    [{"Level", name}]
   end
 
   def parse_settings(params),

@@ -9,12 +9,17 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
   def title, do: "Spells"
 
   def description,
-    do: "Flamingos take turns hurling spells across a crumbling island"
+    do: "Take turns casting spells across a crumbling island."
+
+  def guide,
+    do:
+      "Choose a spell and aim at the other flamingos. Watch the ground beneath you and try to be the last one standing."
+
+  def art, do: ~p"/images/home/mode-spells.png"
 
   def theme,
     do: %{
       selected: "bg-amber-400",
-      hover: "hover:bg-amber-400",
       lobby: "bg-amber-100",
       game: "bg-amber-100",
       game_text: "text-amber-300",
@@ -55,7 +60,7 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
         field={@form[:spell_book]}
         type="select"
         label="Spells"
-        options={[{"Standard", "standard"}, {"Standard + community", "community"}]}
+        options={spell_book_options()}
         id="arena-spell-book-select"
       />
       <.link
@@ -92,7 +97,23 @@ defmodule FlamingoWeb.GameModes.Spellslingers do
   defp arena_options,
     do: [{"Random arena", "random"} | Enum.map(Engine.maps(), fn {id, name} -> {name, id} end)]
 
+  defp spell_book_options,
+    do: [{"Standard", "standard"}, {"Standard + community", "community"}]
+
   defp bot_options, do: [{"None", "0"} | Enum.map(@bot_range, &{"#{&1}", "#{&1}"})]
+
+  def facts(params) do
+    {:ok, settings} = parse_settings(params)
+    {arena, _id} = List.keyfind(arena_options(), settings.arena_map, 1)
+    {spells, _id} = List.keyfind(spell_book_options(), settings.spell_book, 1)
+
+    [
+      {"Turn length", "#{settings.turn_length}s"},
+      {"Arena", arena},
+      {"Spells", spells},
+      {"AI flamingos", settings.bots}
+    ]
+  end
 
   def parse_settings(params) do
     arena_ids = Enum.map(Engine.maps(), fn {id, _name} -> id end)

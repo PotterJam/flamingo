@@ -48,7 +48,7 @@ export const ArenaPreload = {
     const timer = window.setTimeout(() => {
       const level = prepare(JSON.parse(this.el.dataset.world!));
       scene = { ...level, sounds: preloadSounds(level.art) };
-    }, 200);
+    }, 300);
 
     const handoff = (event: Event) => {
       const { kind, to } = (event as CustomEvent).detail;

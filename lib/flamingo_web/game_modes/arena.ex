@@ -5,12 +5,17 @@ defmodule FlamingoWeb.GameModes.Arena do
 
   def id, do: :arena
   def title, do: "Arena"
-  def description, do: "Top-down realtime shootout"
+  def description, do: "A top-down shootout where everyone moves at once."
+
+  def guide,
+    do:
+      "Move around the arena and aim at other players. With fog of war on, opponents can hide beyond your line of sight."
+
+  def art, do: ~p"/images/home/mode-arena.png"
 
   def theme,
     do: %{
       selected: "bg-red-400",
-      hover: "hover:bg-red-400",
       lobby: "bg-red-100",
       game: "bg-red-100",
       game_text: "text-red-300",
@@ -39,15 +44,16 @@ defmodule FlamingoWeb.GameModes.Arena do
 
   def settings(assigns) do
     ~H"""
-    <div class="mb-4 space-y-1">
+    <div :if={length(Level.options()) > 1} class="mb-4">
       <.input
-        :if={length(Level.options()) > 1}
         field={@form[:map]}
         type="select"
         label="Map"
         options={Level.options()}
         id="arena-level-select"
       />
+    </div>
+    <div class="mb-4">
       <.input
         field={@form[:bots]}
         type="select"
@@ -55,6 +61,8 @@ defmodule FlamingoWeb.GameModes.Arena do
         options={bot_range(@form[:map].value)}
         id="arena-bots-select"
       />
+    </div>
+    <div class="mb-4 space-y-1">
       <.input
         field={@form[:fog]}
         value={@form[:fog].value || "true"}
@@ -73,6 +81,16 @@ defmodule FlamingoWeb.GameModes.Arena do
   end
 
   defp bot_range(map), do: 0..(Level.layout(Level.select(map)).capacity - 1)
+
+  def facts(params) do
+    {:ok, settings} = parse_settings(params)
+
+    [
+      {"Bots", settings.bots},
+      {"Fog of war", if(settings.fog, do: "On", else: "Off")},
+      {"Bots shoot", if(settings.bots_fire, do: "On", else: "Off")}
+    ]
+  end
 
   def parse_settings(params) do
     bots =

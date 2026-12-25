@@ -5,12 +5,17 @@ defmodule FlamingoWeb.GameModes.Telephone do
 
   def id, do: :telephone
   def title, do: "Telephone"
-  def description, do: "Cycle through guessing and drawing before revealing the chaos"
+  def description, do: "Pass drawings and guesses around the room."
+
+  def guide,
+    do:
+      "Start a chain with a prompt. Draw the words you receive, then describe the next drawing. At the end, follow each chain from its first prompt to the last guess."
+
+  def art, do: ~p"/images/home/mode-telephone.png"
 
   def theme,
     do: %{
       selected: "bg-sky-400",
-      hover: "hover:bg-sky-400",
       lobby: "bg-sky-100",
       game: "bg-sky-100",
       game_text: "text-sky-300",
@@ -28,6 +33,9 @@ defmodule FlamingoWeb.GameModes.Telephone do
     <SettingsFields.words form={@form} />
     """
   end
+
+  def facts(params),
+    do: [SettingsFields.turn_length_fact(params), SettingsFields.words_fact(params)]
 
   def parse_settings(params) do
     with {:ok, words} <- SettingsFields.parse_words(params),

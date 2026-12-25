@@ -7,6 +7,8 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
         id: :constraint_roulette,
         title: "Roulette",
         description: "...",
+        guide: "...",
+        art: "/images/home/mode-roulette.png",
         theme: %{...},
         engine_settings: %{game_variant: :constraint_roulette},
         spin: true
@@ -27,6 +29,8 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
       def id, do: Keyword.fetch!(@family_opts, :id)
       def title, do: Keyword.fetch!(@family_opts, :title)
       def description, do: Keyword.fetch!(@family_opts, :description)
+      def guide, do: Keyword.fetch!(@family_opts, :guide)
+      def art, do: FlamingoWeb.Endpoint.static_path(Keyword.fetch!(@family_opts, :art))
       def theme, do: Keyword.fetch!(@family_opts, :theme)
       def engine, do: Keyword.get(@family_opts, :engine, Flamingo.GameModes.Scribble)
       def live_view, do: FlamingoWeb.ScribbleLive
@@ -36,6 +40,13 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
         do:
           FlamingoWeb.GameModes.ScribbleFamily.settings(
             Map.put(assigns, :spin?, Keyword.get(@family_opts, :spin, false))
+          )
+
+      def facts(params),
+        do:
+          FlamingoWeb.GameModes.ScribbleFamily.facts(
+            params,
+            Keyword.get(@family_opts, :spin, false)
           )
 
       def parse_settings(params),
@@ -60,6 +71,16 @@ defmodule FlamingoWeb.GameModes.ScribbleFamily do
     <SettingsFields.words form={@form} />
     <SettingsFields.spin :if={@spin?} form={@form} />
     """
+  end
+
+  def facts(params, spin?) do
+    spin = if SettingsFields.parse_spin(params), do: "On", else: "Off"
+
+    [
+      {"Rounds", SettingsFields.parse_rounds(params)},
+      SettingsFields.turn_length_fact(params),
+      SettingsFields.words_fact(params)
+    ] ++ if(spin?, do: [{"Last-place Spin", spin}], else: [])
   end
 
   def parse_settings(params, spin?, engine_settings) do

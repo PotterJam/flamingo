@@ -86,7 +86,7 @@ defmodule FlamingoWeb.LobbyLiveTest do
     end
 
     other_guesser |> form("#guess-form", guess_form: %{guess: "shared guess"}) |> render_submit()
-    assert has_element?(game, "#game-feed", "Drew: shared guess")
+    assert has_element?(game, "#game-feed .feed-guess", ~r/Drew\s+shared guess/)
 
     {:ok, snapshot} = Rooms.connect(room_id, token)
     teammate |> form("#guess-form", guess_form: %{guess: snapshot.word}) |> render_submit()
@@ -149,6 +149,19 @@ defmodule FlamingoWeb.LobbyLiveTest do
     refute has_element?(host, "[id^='make-host-']")
     assert has_element?(host, "#lobby-player-row-#{guest_id}", "Host")
     refute has_element?(host, "#lobby-player-row-#{host_id}", "Host")
+  end
+
+  test "guests see the host's settings as they change", context do
+    %{conn: conn, host: host, room_id: room_id} = context
+    {:ok, guest_token, _} = Rooms.join(room_id, "Bob")
+    {:ok, guest, _} = live(conn, ~p"/game/#{room_id}?resume_token=#{guest_token}")
+
+    host
+    |> form("#settings-form", settings: %{turn_length: "75", word_list: "landmarks"})
+    |> render_change()
+
+    assert has_element?(guest, "#lobby-facts div", ~r/Round length\s+75s/)
+    assert has_element?(guest, "#lobby-facts div", ~r/Word theme\s+Landmarks/)
   end
 
   test "a guest's forged start event leaves the room unchanged", context do
