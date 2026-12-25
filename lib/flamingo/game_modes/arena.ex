@@ -13,7 +13,6 @@ defmodule Flamingo.GameModes.Arena do
   }
 
   @load_wait_seconds 15
-  @target_reset_seconds 2
   @impact_ms 600
   @first_mark_ms 2000
   @mark_interval_ms 180
@@ -25,7 +24,7 @@ defmodule Flamingo.GameModes.Arena do
     do: %{
       phase: :lobby,
       loading: [],
-      settings: %{fog: true, bots_fire: false, practice: nil},
+      settings: %{fog: true, bots_fire: false},
       round: 1,
       wins: %{},
       winner: nil,
@@ -123,26 +122,6 @@ defmodule Flamingo.GameModes.Arena do
       ok(put_in(state.players[actor].grenades, 1))
     end
 
-    def command(
-          %{settings: %{practice: {:grenade, jig}}} = state,
-          actor,
-          {:tune_grenades, changes},
-          context
-        )
-        when actor == context.roster.host_id do
-      ok(put_in(state.settings.practice, {:grenade, Map.merge(jig, changes)}))
-    end
-
-    def command(
-          %{phase: :playing, settings: %{practice: {:grenade, _}}} = state,
-          actor,
-          :reset_room,
-          context
-        )
-        when actor == context.roster.host_id do
-      ok(%{next_round(state) | phase: :playing, resume_at: nil})
-    end
-
     def command(state, actor, :respawn, context)
         when actor == context.roster.host_id and
                map_size(state.players) == map_size(state.bots) + 1 do
@@ -173,7 +152,6 @@ defmodule Flamingo.GameModes.Arena do
       map: state.level.layout.id,
       host_id: roster.host_id,
       fog: state.settings.fog,
-      practice: state.settings.practice,
       scores: scores(state),
       result: result(state)
     }
@@ -211,7 +189,7 @@ defmodule Flamingo.GameModes.Arena do
   def input(state, _id, _input), do: state
 
   def tick(state) do
-    state = state |> simulate() |> restock() |> advance()
+    state = state |> simulate() |> advance()
     {status(state), state}
   end
 
@@ -242,7 +220,6 @@ defmodule Flamingo.GameModes.Arena do
     {bot_inputs, bots} = Bots.inputs(state)
     inputs = Map.merge(state.inputs, bot_inputs)
 
-    tuning = tuning(state.settings.practice)
     initial = {%{}, {[], state.grenades, state.tosses}, %{}, %{}}
 
     {players, {fired, grenades, tosses}, pending, paths} =
@@ -252,7 +229,7 @@ defmodule Flamingo.GameModes.Arena do
         batch = Enum.reverse(Map.get(inputs, id, []))
 
         player =
-          if state.settings.practice == :shotgun && player.alive && player.stun == 0 &&
+          if state.settings[:practice] && player.alive && player.stun == 0 &&
                Enum.any?(batch, & &1.reload),
              do: %{player | weapon: :shotgun, ammo: Rules.shotgun().magazine, reloading: 0},
              else: player
@@ -269,9 +246,7 @@ defmodule Flamingo.GameModes.Arena do
 
         {player, actions, path} =
           Enum.reduce(ready, {player, actions, []}, fn input, {before, actions, path} ->
-            {after_move, actions} =
-              apply_input(id, input, {before, actions}, state.level.walls, tuning)
-
+            {after_move, actions} = apply_input(id, input, {before, actions}, state.level.walls)
             {after_move, actions, [after_move | path]}
           end)
 
@@ -302,7 +277,7 @@ defmodule Flamingo.GameModes.Arena do
 
     {blasts, {players, impacts}} =
       Enum.map_reduce(bursts, {players, impacts}, fn g, {players, impacts} ->
-        {hits, pieces} = Grenades.explode(g, targets(state, players), state.level.walls)
+        {hits, pieces} = Grenades.explode(g, players, state.level.walls)
         {hits, players} = Enum.map_reduce(hits, players, &damage(&1, &2, :blast))
         blast = %{x: g.x, y: g.y, hits: hits, pieces: Enum.uniq(Enum.map(pieces, &elem(&1, 0)))}
         {blast, {players, [pieces | impacts]}}
@@ -328,34 +303,6 @@ defmodule Flamingo.GameModes.Arena do
     }
   end
 
-  defp tuning({:grenade, %{using: :tuned, tuned: tuning}}), do: tuning
-  defp tuning(_practice), do: Grenades.tuning()
-
-  defp targets(%{settings: %{practice: {:grenade, _}}, player_order: [host | _]}, players),
-    do: Map.delete(players, host)
-
-  defp targets(_state, players), do: players
-
-  defp restock(%{phase: :playing, settings: %{practice: {:grenade, _}}} = state) do
-    [host | bots] = state.player_order
-    players = Map.update!(state.players, host, &%{&1 | grenades: 1})
-
-    players =
-      if rem(state.tick, @target_reset_seconds * Rules.tick_rate()) == 0 do
-        for {id, bot} <- Map.take(line_up(state), bots),
-            players[id].alive or not Enum.any?(state.history, fn {_, seen} -> seen[id] end),
-            into: players do
-          {id, %{bot | alive: true, death: nil, health: Rules.max_health()}}
-        end
-      else
-        players
-      end
-
-    %{state | players: players, pings: Pings.fresh()}
-  end
-
-  defp restock(state), do: state
-
   def tick_report(state, room_id, clients),
     do:
       "Arena room=#{room_id} map=#{state.level.layout.id} round=#{state.round} " <>
@@ -377,7 +324,7 @@ defmodule Flamingo.GameModes.Arena do
       pickups: state.pickups.active ++ state.tosses,
       collected: state.pickups.collected,
       pings: if(state.phase == :playing, do: state.pings.sent, else: []),
-      grenades: Enum.map(state.grenades, &Map.delete(&1, :tuning)),
+      grenades: state.grenades,
       blasts: state.blasts,
       players:
         Enum.map(state.players, fn {id, p} ->
@@ -411,8 +358,6 @@ defmodule Flamingo.GameModes.Arena do
 
   defp advance(%{phase: :countdown} = state) when state.tick >= state.resume_at,
     do: %{state | phase: :playing, resume_at: nil}
-
-  defp advance(%{phase: :playing, settings: %{practice: {:grenade, _}}} = state), do: state
 
   defp advance(%{phase: :playing} = state) do
     case for({id, %{alive: true}} <- state.players, do: id) do
@@ -500,26 +445,19 @@ defmodule Flamingo.GameModes.Arena do
     |> countdown()
   end
 
-  defp practice(%{settings: %{practice: nil}} = state), do: state
-  defp practice(state), do: %{state | players: line_up(state)}
+  defp practice(%{settings: %{practice: true}, player_order: [host | bots]} = state) do
+    points = Enum.map([{33, 41}, {35, 41}, {32, 45}, {27, 40}], &Level.centre/1)
+    starts = points ++ Enum.take(state.level.layout.spawns, 4)
 
-  defp line_up(%{player_order: [host | bots]} = state) do
-    {cells, gear} =
-      case state.settings.practice do
-        :shotgun ->
-          {[{33, 41}, {35, 41}, {32, 45}, {27, 40}],
-           %{weapon: :shotgun, ammo: Rules.shotgun().magazine}}
+    players =
+      Enum.zip([host | bots], starts)
+      |> Map.new(fn {id, point} -> {id, Map.merge(state.players[id], point)} end)
+      |> Map.update!(host, &%{&1 | weapon: :shotgun, ammo: Rules.shotgun().magazine})
 
-        {:grenade, _} ->
-          {[{24, 42}, {34, 41}, {40, 43}, {46, 42}], %{}}
-      end
-
-    starts = Enum.map(cells, &Level.centre/1) ++ Enum.take(state.level.layout.spawns, 4)
-
-    Enum.zip([host | bots], starts)
-    |> Map.new(fn {id, point} -> {id, Map.merge(state.players[id], point)} end)
-    |> Map.update!(host, &Map.merge(&1, gear))
+    %{state | players: players}
   end
+
+  defp practice(state), do: state
 
   defp bot_animal(state) do
     animals = Flamingo.Avatar.animals()
@@ -588,8 +526,7 @@ defmodule Flamingo.GameModes.Arena do
          id,
          input,
          {%{alive: true, stun: 0} = before, {fired, grenades, tosses}},
-         walls,
-         tuning
+         walls
        ) do
     player = %{Pace.move(before, input, walls) | aim: input.aim, seq: input.seq}
 
@@ -605,7 +542,7 @@ defmodule Flamingo.GameModes.Arena do
       {player, fired} = Shots.trigger(id, player, input, fired)
 
       if input[:throw] && player.grenades > 0 do
-        grenade = Grenades.launch(id, before, player, tuning)
+        grenade = Grenades.launch(id, before, player)
         {%{player | grenades: player.grenades - 1}, {fired, [grenade | grenades], tosses}}
       else
         {player, {fired, grenades, tosses}}
@@ -613,8 +550,7 @@ defmodule Flamingo.GameModes.Arena do
     end
   end
 
-  defp apply_input(_id, input, {player, fired}, _walls, _tuning),
-    do: {%{player | seq: input.seq}, fired}
+  defp apply_input(_id, input, {player, fired}, _walls), do: {%{player | seq: input.seq}, fired}
 
   defp ok(state, timers \\ []),
     do: {:ok, %{state: state, reply: :ok, timers: timers, status: status(state)}}

@@ -28,6 +28,10 @@ export type World = Level & {
   pistol: Weapon & { reload: number; knockback: number };
   shotgun: Weapon;
   toss: { step: number; flight: number; radius: number; hit_radius: number; rebound: number; clearance: number };
+  grenade: {
+    speed: number; momentum: number; flight: number; air: number; bounce: number;
+    body: number; slide: number; fuse: number; rest: number;
+  };
   dash: { ticks: number; recharge: number; boost: number };
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };

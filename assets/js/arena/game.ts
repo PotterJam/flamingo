@@ -4,7 +4,7 @@ import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
 import { createFog } from "./fog";
 import { frameMeter } from "./frameMeter";
-import { predictThrow, type Tuning } from "./grenades";
+import { predictThrow } from "./grenades";
 import { connect } from "./net";
 import { createDestruction } from "./destruction";
 import { predict } from "./prediction";
@@ -70,11 +70,6 @@ const ArenaGame = {
     let sent = 0;
     const effects = createEffects();
     const killed = new Map<string, { from: Position; to: Player; at: number }>();
-
-    const tuning = () => {
-      const { grenade } = canvas.dataset;
-      return grenade ? JSON.parse(grenade) as Tuning : null;
-    };
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
@@ -179,9 +174,8 @@ const ArenaGame = {
       const at = prediction?.position();
       const server = me();
       if (!world || !prediction || !others || !at || !server) return;
-      const { shotAim, release, ...sampled } = input.sample(at);
+      const { shotAim, ...sampled } = input.sample(at);
       if (frame?.phase !== "playing" || !server.alive || server.stun) return;
-      if (tuning()) sampled.throw = release;
       const held = prediction.gun()!;
       const { input: next, event } = prediction.apply({
         ...sampled,
@@ -325,12 +319,11 @@ const ArenaGame = {
       const players = [...opponents, viewer];
       const armed = own.alive && !own.stun && !dashing(own, world) && own.grenades;
       const aiming = input.aiming() && frame.phase === "playing" && armed;
-      const thrownWith = aiming ? tuning() : null;
       let aimed = null;
-      if (thrownWith) {
+      if (aiming) {
         const [from, to] = [prediction!.drawn(0)!, prediction!.drawn(1)!];
         const stride = { x: to.x - from.x, y: to.y - from.y };
-        aimed = predictThrow(destruction.displayed, thrownWith, own, stride, input.aimFrom(own), players);
+        aimed = predictThrow(destruction.displayed, own, stride, input.aimFrom(own), players);
       }
       const hud = spectating ? { roster: drawn, visible: seen ? players.concat(seen.sensed) : players } : own.alive ? own : null;
 

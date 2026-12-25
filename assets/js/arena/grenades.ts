@@ -4,15 +4,11 @@ import type { Scene } from "./scene";
 
 const SIZE = 5;
 
-export type Tuning = {
-  speed: number; momentum: number; flight: number; air: number; bounce: number;
-  body: number | null; slide: number; fuse: number; rest: number;
-};
-
 export const predictThrow = (
-  world: Pick<World, "pieces" | "hit_radius" | "tick_rate">,
-  tuning: Tuning, from: Position, stride: Position, aim: number, players: Player[],
+  world: Pick<World, "pieces" | "hit_radius" | "tick_rate" | "grenade">,
+  from: Position, stride: Position, aim: number, players: Player[],
 ) => {
+  const tuning = world.grenade;
   const speed = tuning.speed / world.tick_rate;
   const contact = world.hit_radius + SIZE;
   let { x, y } = from;
@@ -37,7 +33,7 @@ export const predictThrow = (
       if (t <= 1 && t < (hit?.t ?? Infinity)) hit = { t, normal: { ...normal }, keep: tuning.bounce };
     }
 
-    for (const player of tuning.body === null ? [] : players) {
+    for (const player of players) {
       if (!player.alive) continue;
       const dx = x - player.x;
       const dy = y - player.y;
@@ -48,7 +44,7 @@ export const predictThrow = (
       if (c < 0 || b >= 0 || room < 0) continue;
       const t = (-b - Math.sqrt(room)) / a;
       if (t > 1 || t >= (hit?.t ?? Infinity)) continue;
-      hit = { t, normal: { x: (dx + vx * t) / contact, y: (dy + vy * t) / contact }, keep: tuning.body! };
+      hit = { t, normal: { x: (dx + vx * t) / contact, y: (dy + vy * t) / contact }, keep: tuning.body };
     }
 
     const reach = hit ? hit.t - 0.001 : 1;

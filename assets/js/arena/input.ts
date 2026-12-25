@@ -25,7 +25,6 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   let reloading = false;
   let throwing = false;
   let gripped: number | null = null;
-  let releasing = false;
   let tossing = false;
   let dashing = false;
   let shift = false;
@@ -66,12 +65,9 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
       }
     }
 
-    if (event.code === "KeyF" && event.type === "keydown" && !event.repeat) {
-      throwing = true;
-      gripped = performance.now();
-    }
+    if (event.code === "KeyF" && event.type === "keydown" && !event.repeat) gripped = performance.now();
     if (event.code === "KeyF" && event.type === "keyup") {
-      releasing = gripped !== null;
+      throwing = gripped !== null;
       gripped = null;
     }
     if (event.code === "KeyQ" && event.type === "keydown" && !event.repeat) tossing = true;
@@ -112,7 +108,6 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     shift = false;
     throwing = false;
     gripped = null;
-    releasing = false;
     tossing = false;
     dashing = false;
     shotAim = null;
@@ -163,10 +158,9 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   };
 
   const sample = (player: Position) => {
-    const actions = { reload: reloading, throw: throwing, release: releasing, toss: tossing, dash: dashing };
+    const actions = { reload: reloading, throw: throwing, toss: tossing, dash: dashing };
     const sampled = { ...movement(), aim: aimFrom(player), shotAim, ...actions };
     throwing = false;
-    releasing = false;
     tossing = false;
     dashing = false;
     shotAim = null;

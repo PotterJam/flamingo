@@ -4,38 +4,26 @@ defmodule Flamingo.GameModes.Arena.Grenades do
   @falloff_start 79
   @radius 145
   @size 5
-  @tuning %{
-    speed: 1080,
-    momentum: 1,
-    air: 0.935,
-    flight: 10,
-    bounce: 0.36,
-    body: nil,
-    slide: 0.8,
-    fuse: 34,
-    rest: 10
-  }
+  @grenade Rules.grenade()
 
   def radius, do: @radius
-  def tuning, do: @tuning
 
-  def launch(id, before, player, tuning) do
-    speed = tuning.speed / Rules.tick_rate()
+  def launch(id, before, player) do
+    speed = @grenade.speed / Rules.tick_rate()
 
     %{
       shooter: id,
       seq: player.seq,
       x: player.x,
       y: player.y,
-      vx: speed * :math.cos(player.aim) + tuning.momentum * (player.x - before.x),
-      vy: speed * :math.sin(player.aim) + tuning.momentum * (player.y - before.y),
+      vx: speed * :math.cos(player.aim) + @grenade.momentum * (player.x - before.x),
+      vy: speed * :math.sin(player.aim) + @grenade.momentum * (player.y - before.y),
       bounced: false,
-      fuse: tuning.fuse,
-      tuning: tuning
+      fuse: @grenade.fuse
     }
   end
 
-  def step(grenades, walls, bodies \\ []) do
+  def step(grenades, walls, bodies) do
     grenades
     |> Enum.map(&move(%{&1 | fuse: &1.fuse - 1}, walls, bodies))
     |> Enum.split_with(&(&1.fuse > 0))
@@ -46,15 +34,15 @@ defmodule Flamingo.GameModes.Arena.Grenades do
   defp move(g, walls, bodies) do
     case first_contact(g, walls, bodies) do
       nil ->
-        drag = if g.bounced, do: g.tuning.slide, else: g.tuning.air
+        drag = if g.bounced, do: @grenade.slide, else: @grenade.air
         g = %{g | x: g.x + g.vx, y: g.y + g.vy, vx: g.vx * drag, vy: g.vy * drag}
 
         cond do
           g.vx ** 2 + g.vy ** 2 < 1 ->
             rest(g)
 
-          g.fuse == g.tuning.fuse - g.tuning.flight and not g.bounced ->
-            bounce(g, {0, 0}, {0, 0}, g.tuning.bounce)
+          g.fuse == @grenade.fuse - @grenade.flight and not g.bounced ->
+            bounce(g, {0, 0}, {0, 0}, @grenade.bounce)
 
           true ->
             g
@@ -66,7 +54,7 @@ defmodule Flamingo.GameModes.Arena.Grenades do
     end
   end
 
-  defp rest(g), do: %{g | vx: 0, vy: 0, fuse: min(g.fuse, g.tuning.rest)}
+  defp rest(g), do: %{g | vx: 0, vy: 0, fuse: min(g.fuse, @grenade.rest)}
 
   defp bounce(g, {nx, ny}, {ux, uy}, keep) do
     vx = g.vx - ux
@@ -84,13 +72,12 @@ defmodule Flamingo.GameModes.Arena.Grenades do
   defp first_contact(g, walls, bodies) do
     wall =
       with {t, nx, ny} <- Geometry.first_contact(g, g.vx, g.vy, walls, @size),
-           do: {t, {nx, ny}, {0, 0}, g.tuning.bounce}
+           do: {t, {nx, ny}, {0, 0}, @grenade.bounce}
 
-    released = g.fuse == g.tuning.fuse - 1
+    released = g.fuse == @grenade.fuse - 1
 
     hits =
       for {id, before, player} <- bodies,
-          g.tuning.body != nil,
           not (released and id == g.shooter),
           do: body_contact(g, before, player)
 
@@ -116,7 +103,7 @@ defmodule Flamingo.GameModes.Arena.Grenades do
       t = (-b - :math.sqrt(room)) / a
 
       if t <= 1,
-        do: {t, {(x + dx * t) / reach, (y + dy * t) / reach}, {ux, uy}, g.tuning.body}
+        do: {t, {(x + dx * t) / reach, (y + dy * t) / reach}, {ux, uy}, @grenade.body}
     end
   end
 

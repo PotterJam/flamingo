@@ -23,6 +23,7 @@ const world: World = {
   speed: 240,
   tick_rate: 30,
   toss: { step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24 },
+  grenade: { speed: 1960, momentum: 1, flight: 10, air: 0.9, bounce: 0.84, body: 0.3, slide: 0.8, fuse: 34, rest: 10 },
   dash: { ticks: 6, recharge: 36, boost: 3 },
   pistol: { magazine: 12, cooldown: 5, reload: 36, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, variation: 0, spread: [-0.3, 0, 0.3] },

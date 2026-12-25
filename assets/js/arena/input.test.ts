@@ -95,18 +95,7 @@ test("Space dashes once per press while playing and leaves the spectator camera 
   input.stop();
 });
 
-test("F throws once per press even when held", () => {
-  const { input } = mount();
-  const press = (repeat: boolean) => window.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyF", repeat }));
-  press(false);
-  expect(input.sample(player).throw).toBe(true);
-  expect(input.sample(player).throw).toBe(false);
-  press(true);
-  expect(input.sample(player).throw).toBe(false);
-  input.stop();
-});
-
-test("F aims after a deliberate hold and releases once, unless the menu interrupted it", () => {
+test("F aims after a deliberate hold and throws once on release, unless the menu interrupted it", () => {
   const { input, menu } = mount();
   const clock = spyOn(performance, "now").mockReturnValue(1000);
   const key = (type: string, repeat = false) =>
@@ -118,11 +107,11 @@ test("F aims after a deliberate hold and releases once, unless the menu interrup
   clock.mockReturnValue(1200);
   key("keydown", true);
   expect(input.aiming()).toBe(true);
-  expect(input.sample(player).release).toBe(false);
+  expect(input.sample(player).throw).toBe(false);
   key("keyup");
   expect(input.aiming()).toBe(false);
-  expect(input.sample(player).release).toBe(true);
-  expect(input.sample(player).release).toBe(false);
+  expect(input.sample(player).throw).toBe(true);
+  expect(input.sample(player).throw).toBe(false);
 
   key("keydown");
   menu.dispatchEvent(new Event("focusin"));
@@ -130,7 +119,7 @@ test("F aims after a deliberate hold and releases once, unless the menu interrup
   clock.mockReturnValue(2000);
   expect(input.aiming()).toBe(false);
   key("keyup");
-  expect(input.sample(player).release).toBe(false);
+  expect(input.sample(player).throw).toBe(false);
   clock.mockRestore();
   input.stop();
 });

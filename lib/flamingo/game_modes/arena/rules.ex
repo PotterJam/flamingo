@@ -6,6 +6,17 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @radius 14
   @hit_radius 15
   @speed 240
+  @grenade %{
+    speed: 1960,
+    momentum: 1,
+    flight: 10,
+    air: 0.9,
+    bounce: 0.84,
+    body: 0.3,
+    slide: 0.8,
+    fuse: 34,
+    rest: 10
+  }
   @toss %{step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24}
   @dash %{ticks: 6, recharge: 36, boost: 3}
   @max_health 100
@@ -36,6 +47,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
   def pistol, do: @pistol
   def shotgun, do: @shotgun
   def toss, do: @toss
+  def grenade, do: @grenade
   def dash, do: @dash
   def max_health, do: @max_health
 
@@ -61,6 +73,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       pistol: @pistol,
       shotgun: @shotgun,
       toss: @toss,
+      grenade: @grenade,
       dash: @dash,
       max_health: @max_health,
       vision: @vision,
