@@ -153,7 +153,7 @@ defmodule FlamingoWeb.LobbyLive do
                     >
                       <label for="saved-lobby-name-input" class="text-sm">Lobby name</label>
                       <div class="mt-1 flex flex-row flex-wrap items-start gap-x-1 gap-y-2">
-                        <div class="min-w-0 flex-[1_1_10rem] [&>.fieldset]:py-0">
+                        <div class="min-w-0 flex-[1_1_10rem] [&>.nb-field]:py-0">
                           <.input
                             field={@saved_lobby_form[:name]}
                             id="saved-lobby-name-input"

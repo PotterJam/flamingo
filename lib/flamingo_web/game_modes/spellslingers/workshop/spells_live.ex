@@ -192,7 +192,7 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellsLive do
               for={@form}
               id="spell-form"
               phx-change="change"
-              class="grid min-w-0 grid-cols-1 gap-3 [&_.fieldset]:min-w-0 [&_input]:min-w-0"
+              class="grid min-w-0 grid-cols-1 gap-3 [&_.nb-field]:min-w-0 [&_input]:min-w-0"
             >
               <div class="grid grid-cols-[1fr_auto] items-end gap-2">
                 <.input field={@form[:name]} label="Name" class={@text} phx-debounce="200" />
