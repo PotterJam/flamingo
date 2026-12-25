@@ -16,12 +16,14 @@ import Config
 #
 # Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
 # script that automatically sets the env var above.
-if System.get_env("PHX_SERVER") do
-  config :flamingo, FlamingoWeb.Endpoint, server: true
-end
+if config_env() != :test do
+  if System.get_env("PHX_SERVER") do
+    config :flamingo, FlamingoWeb.Endpoint, server: true
+  end
 
-config :flamingo, FlamingoWeb.Endpoint,
-  http: [port: String.to_integer(System.get_env("PORT", "4000"))]
+  config :flamingo, FlamingoWeb.Endpoint,
+    http: [port: String.to_integer(System.get_env("PORT", "4000"))]
+end
 
 if config_env() == :dev && System.get_env("PUBLIC_URL") do
   public_url = URI.parse(System.fetch_env!("PUBLIC_URL"))
