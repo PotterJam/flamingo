@@ -12,7 +12,7 @@ import { compareModels } from "./compareModels";
 import { createFilm } from "./film";
 import { createFogMask } from "./fogMask";
 import type { Scene } from "./scene";
-import { drawBlast, drawGrenade, drawScorch } from "./grenades";
+import { drawBlast, drawGrenade, drawScorch, drawThrow } from "./grenades";
 import { drawPickup } from "./pickups";
 import { createStrides } from "./stride";
 import { layer } from "./office";
@@ -54,6 +54,7 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
     grenades: Grenade[],
     pickups: Pickup[],
     seen: Sight | null,
+    aimed: Position[] | null,
   ) => {
     const { impact } = effects;
     const victim = impact && (players.find((p) => p.id === impact.id) ?? seen?.sensed.find((p) => p.id === impact.id));
@@ -270,6 +271,13 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
       ctx.globalAlpha = impact.strength;
       ctx.filter = "brightness(1.55) saturate(0.8)";
       ctx.drawImage(ctx.canvas, 0, 0);
+      ctx.restore();
+    }
+    if (aimed && !target) {
+      ctx.save();
+      ctx.scale(width / camera.width, height / camera.height);
+      ctx.translate(-camera.x, -camera.y);
+      drawThrow(ctx, aimed);
       ctx.restore();
     }
     ctx.save();

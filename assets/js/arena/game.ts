@@ -4,6 +4,7 @@ import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
 import { createFog } from "./fog";
 import { frameMeter } from "./frameMeter";
+import { predictThrow, type Tuning } from "./grenades";
 import { connect } from "./net";
 import { createDestruction } from "./destruction";
 import { predict } from "./prediction";
@@ -12,7 +13,7 @@ import type { Position } from "./rules";
 import { createRenderer } from "./render";
 import { startScene, takeScene } from "./scene";
 import type { Tracer } from "./tracer";
-import { shoot } from "./rules";
+import { dashing, shoot } from "./rules";
 import { createSounds } from "./sound";
 import { showWinner } from "./winner";
 
@@ -69,6 +70,11 @@ const ArenaGame = {
     let sent = 0;
     const effects = createEffects();
     const killed = new Map<string, { from: Position; to: Player; at: number }>();
+
+    const tuning = () => {
+      const { grenade } = canvas.dataset;
+      return grenade ? JSON.parse(grenade) as Tuning : null;
+    };
 
     const me = () => frame?.players.find((player) => player.id === world?.you);
 
@@ -173,8 +179,9 @@ const ArenaGame = {
       const at = prediction?.position();
       const server = me();
       if (!world || !prediction || !others || !at || !server) return;
-      const { shotAim, ...sampled } = input.sample(at);
+      const { shotAim, release, ...sampled } = input.sample(at);
       if (frame?.phase !== "playing" || !server.alive || server.stun) return;
+      if (tuning()) sampled.throw = release;
       const held = prediction.gun()!;
       const { input: next, event } = prediction.apply({
         ...sampled,
@@ -316,6 +323,15 @@ const ArenaGame = {
       const seen = fogged && strength > 0 ? { ...fog!.view(viewer, othersInView), strength } : null;
       const opponents = seen && !viewer.alive ? drawn.filter((p) => !seen.sensed.includes(p)) : seen?.visible ?? othersInView;
       const players = [...opponents, viewer];
+      const armed = own.alive && !own.stun && !dashing(own, world) && own.grenades;
+      const aiming = input.aiming() && frame.phase === "playing" && armed;
+      const thrownWith = aiming ? tuning() : null;
+      let aimed = null;
+      if (thrownWith) {
+        const [from, to] = [prediction!.drawn(0)!, prediction!.drawn(1)!];
+        const stride = { x: to.x - from.x, y: to.y - from.y };
+        aimed = predictThrow(destruction.displayed, thrownWith, own, stride, input.aimFrom(own), players);
+      }
       const hud = spectating ? { roster: drawn, visible: seen ? players.concat(seen.sensed) : players } : own.alive ? own : null;
 
       fired = fired.filter((tracer) => now - tracer.at < 10 * tickMs);
@@ -338,6 +354,7 @@ const ArenaGame = {
         others.grenades(),
         snapshot.pickups,
         seen,
+        aimed,
       );
 
       if (meter && renderer && frame.phase !== "loading") {

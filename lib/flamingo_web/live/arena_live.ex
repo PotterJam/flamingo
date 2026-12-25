@@ -2,7 +2,7 @@ defmodule FlamingoWeb.ArenaLive do
   use FlamingoWeb, :live_view
 
   alias Flamingo.Rooms
-  alias FlamingoWeb.RoomRoute
+  alias FlamingoWeb.{ArenaGrenadeJig, RoomRoute}
 
   @dev_routes Application.compile_env(:flamingo, :dev_routes, false)
 
@@ -19,6 +19,7 @@ defmodule FlamingoWeb.ArenaLive do
        host_id: nil,
        finished: false,
        fog: true,
+       jig: nil,
        result: nil
      )}
   end
@@ -59,6 +60,7 @@ defmodule FlamingoWeb.ArenaLive do
           data-room={@room_id}
           data-token={@resume_token}
           data-fog={to_string(@fog)}
+          data-grenade={match?(%{using: :tuned}, @jig) && Jason.encode!(@jig.tuned)}
           class="relative size-full cursor-none"
         />
         <div :if={!@result} id="arena-roster">
@@ -113,6 +115,7 @@ defmodule FlamingoWeb.ArenaLive do
             Respawn
           </button>
         </div>
+        <ArenaGrenadeJig.panel :if={@playtest && @jig} jig={@jig} />
         <dialog id="arena-menu" aria-label="Game menu" phx-mounted={JS.ignore_attributes("open")}>
           <div class="arena-options">
             <button id="arena-resume" commandfor="arena-menu" command="close">Resume</button>
@@ -222,6 +225,26 @@ defmodule FlamingoWeb.ArenaLive do
     {:noreply, socket}
   end
 
+  def handle_event("tune", %{"tuning" => params}, %{assigns: %{playtest: true}} = socket),
+    do: tune(socket, %{using: :tuned, tuned: ArenaGrenadeJig.parse(params)})
+
+  def handle_event("reset-tuning", _params, %{assigns: %{playtest: true}} = socket),
+    do: tune(socket, %{using: :tuned, tuned: ArenaGrenadeJig.start()})
+
+  def handle_event("use", %{"using" => "tuned"}, %{assigns: %{playtest: true}} = socket),
+    do: tune(socket, %{using: :tuned})
+
+  def handle_event("use", %{"using" => "default"}, %{assigns: %{playtest: true}} = socket),
+    do: tune(socket, %{using: :default})
+
+  def handle_event("swap", _params, %{assigns: %{playtest: true, jig: jig}} = socket),
+    do: tune(socket, %{using: if(jig.using == :tuned, do: :default, else: :tuned)})
+
+  def handle_event("reset-room", _params, %{assigns: %{playtest: true}} = socket) do
+    Rooms.command(socket.assigns.room_id, :reset_room)
+    {:noreply, socket}
+  end
+
   def handle_event("end", _params, socket) do
     with :ok <- Rooms.command(socket.assigns.room_id, :end),
          do: Rooms.return_to_lobby(socket.assigns.room_id)
@@ -232,6 +255,14 @@ defmodule FlamingoWeb.ArenaLive do
   def handle_info({:room_snapshot, snapshot}, socket),
     do: {:noreply, RoomRoute.route(socket, snapshot, &apply_snapshot/2)}
 
+  defp tune(socket, changes) do
+    Rooms.command(socket.assigns.room_id, {:tune_grenades, changes})
+    {:noreply, socket}
+  end
+
+  defp jig({:grenade, jig}), do: jig
+  defp jig(_practice), do: nil
+
   defp apply_snapshot(socket, snapshot),
     do:
       socket
@@ -241,6 +272,7 @@ defmodule FlamingoWeb.ArenaLive do
         viewer_id: snapshot.viewer_id,
         host_id: snapshot.host_id,
         fog: snapshot.fog,
+        jig: jig(snapshot.practice),
         result: snapshot.result
       )
 end

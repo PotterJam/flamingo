@@ -12,6 +12,8 @@ const KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
+const AIM_MS = 200;
+
 export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) => {
   const held = new Set<string>();
   const mouse = { x: 0, y: 0 };
@@ -22,6 +24,8 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   let shotAim: ((from: Position) => number) | null = null;
   let reloading = false;
   let throwing = false;
+  let gripped: number | null = null;
+  let releasing = false;
   let tossing = false;
   let dashing = false;
   let shift = false;
@@ -62,7 +66,14 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
       }
     }
 
-    if (event.code === "KeyF" && event.type === "keydown" && !event.repeat) throwing = true;
+    if (event.code === "KeyF" && event.type === "keydown" && !event.repeat) {
+      throwing = true;
+      gripped = performance.now();
+    }
+    if (event.code === "KeyF" && event.type === "keyup") {
+      releasing = gripped !== null;
+      gripped = null;
+    }
     if (event.code === "KeyQ" && event.type === "keydown" && !event.repeat) tossing = true;
     if (event.code === "KeyR" && event.type === "keydown") reloading = true;
     if (!(event.code in KEYS)) return;
@@ -100,6 +111,8 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     wheel = 0;
     shift = false;
     throwing = false;
+    gripped = null;
+    releasing = false;
     tossing = false;
     dashing = false;
     shotAim = null;
@@ -150,9 +163,10 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
   };
 
   const sample = (player: Position) => {
-    const actions = { reload: reloading, throw: throwing, toss: tossing, dash: dashing };
+    const actions = { reload: reloading, throw: throwing, release: releasing, toss: tossing, dash: dashing };
     const sampled = { ...movement(), aim: aimFrom(player), shotAim, ...actions };
     throwing = false;
+    releasing = false;
     tossing = false;
     dashing = false;
     shotAim = null;
@@ -171,5 +185,7 @@ export const trackInput = (canvas: HTMLCanvasElement, menu: HTMLDialogElement) =
     window.removeEventListener("blur", onBlur);
   };
 
-  return { mouse, setView, aimFrom, sample, spectator, updateMouse, peeking: () => shift, reset, stop };
+  const aiming = () => gripped !== null && performance.now() - gripped >= AIM_MS;
+
+  return { mouse, setView, aimFrom, sample, spectator, updateMouse, peeking: () => shift, aiming, reset, stop };
 };

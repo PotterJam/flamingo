@@ -7,7 +7,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
   def hunter,
     do: %{target: nil, ready: 0, scan: 0, next_shot: 0, danger: nil, route: nil, lead: nil}
 
-  def inputs(%{settings: %{practice: true}, bots: bots}), do: {%{}, bots}
+  def inputs(%{settings: %{practice: practice}, bots: bots}) when practice != nil, do: {%{}, bots}
 
   def inputs(state) do
     for {id, brain} <- state.bots, me = state.players[id], me.alive, reduce: {%{}, state.bots} do

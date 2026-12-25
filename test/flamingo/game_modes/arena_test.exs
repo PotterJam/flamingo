@@ -95,7 +95,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "practice targets stay put and an empty shotgun stays empty until reload" do
-    state = start(%{practice: true, bots: 6})
+    state = start(%{practice: :shotgun, bots: 6})
 
     {:continue, countdown} =
       state |> Arena.input(:a, :ready) |> Arena.input(:b, :ready) |> Arena.tick()
@@ -513,6 +513,103 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert x > state.players.a.x
     assert state.players.a.grenades == 0
     assert [%{seq: 1}] = toss(state, {0, 0}).grenades
+  end
+
+  test "grenade practice throws again at once with tuned values, then with the defaults" do
+    tuned = %{Grenades.tuning() | speed: 1800, momentum: 2, air: 1, flight: 6, bounce: 0.5}
+    state = game({24, 42}, {46, 42}, %{practice: {:grenade, %{using: :tuned, tuned: tuned}}})
+    state = put_in(%{state | player_order: [:a, :b]}.level.walls, [])
+
+    first = toss(state, {1, 0})
+    assert [%{vx: 76.0}] = first.grenades
+    swapped = put_in(first.settings.practice, {:grenade, %{using: :default, tuned: tuned}})
+    second = toss(swapped, {1, 0})
+
+    [default, flying] = Enum.map(second.grenades, &Map.take(&1, [:vx, :vy, :bounced]))
+    assert %{vx: 76.0, bounced: false} = flying
+    assert_in_delta default.vx, 44 * 0.935, 0.001
+
+    landed = Enum.reduce(1..4, second, fn _, state -> elem(Arena.tick(state), 1) end)
+    assert [%{bounced: false}, %{bounced: true, vx: 38.0}] = landed.grenades
+  end
+
+  test "a tuned grenade bounces off standing and running players but passes its thrower" do
+    tuned = %{Grenades.tuning() | air: 1, bounce: 0.6, body: 0.25}
+    thrower = %{x: 0, y: 0, aim: 0, seq: 1}
+    launch = Grenades.launch(:a, thrower, thrower, tuned)
+    wall = {%{x: 70, y: 0, w: 20, h: 100, c: 1, s: 0}, 0}
+    own = {:a, thrower, thrower}
+
+    after_two = fn grenade, walls, bodies ->
+      {[grenade], []} = Grenades.step([grenade], walls, bodies)
+      {[grenade], []} = Grenades.step([grenade], walls, bodies)
+      grenade
+    end
+
+    for {name, grenade, walls, bodies, bounced, vx} <- [
+          {"thrower", launch, [], [own], false, 36},
+          {"standing", launch, [], [own, {:b, %{x: 80, y: 0}, %{x: 80, y: 0}}], true, -9},
+          {"wide", launch, [], [{:b, %{x: 80, y: 20.1}, %{x: 80, y: 20.1}}], false, 36},
+          {"wall first", launch, [wall], [{:b, %{x: 90, y: 0}, %{x: 90, y: 0}}], true, -21.6},
+          {"defaults", %{launch | tuning: %{tuned | body: nil}}, [],
+           [{:b, %{x: 80, y: 0}, %{x: 80, y: 0}}], false, 36}
+        ] do
+      result = after_two.(grenade, walls, bodies)
+      assert {name, result.bounced} == {name, bounced}
+      assert_in_delta result.vx, vx, 0.001
+    end
+
+    {[met], []} = Grenades.step([launch], [], [{:b, %{x: 60, y: 0}, %{x: 52, y: 0}}])
+    assert met.bounced
+    assert_in_delta met.vx, -8 - 44 * 0.25, 0.001
+
+    {[glanced], []} = Grenades.step([launch], [], [{:b, %{x: 30, y: 12}, %{x: 30, y: 12}}])
+    assert_in_delta glanced.vx, -36 * 0.28 * 0.25, 0.001
+    assert_in_delta glanced.vy, -36 * 0.96 * 0.25, 0.001
+
+    state = game({24, 42}, {46, 42}, %{practice: {:grenade, %{using: :tuned, tuned: tuned}}})
+    back = %{seq: 1, move: {-1, 0}, aim: 0, fire: false, reload: false}
+    late = Enum.reduce(1..5, state, &Arena.input(&2, :a, %{back | seq: &1}))
+
+    {:continue, thrown} =
+      late |> Arena.input(:a, Map.merge(back, %{seq: 6, throw: true})) |> Arena.tick()
+
+    assert [%{bounced: false, vx: 28.0}] = thrown.grenades
+  end
+
+  test "a thrown grenade follows the shared path off a rotated wall" do
+    %{tuning: tuning, wall: wall, aim: aim, stride: stride, path: path} =
+      "test/support/fixtures/arena_throw.json" |> File.read!() |> Jason.decode!(keys: :atoms!)
+
+    thrower = %{x: 0, y: 0, aim: aim, seq: 1}
+    grenade = Grenades.launch(:a, %{x: -stride.x, y: -stride.y}, thrower, tuning)
+
+    Enum.reduce(path, grenade, fn [x, y], grenade ->
+      {[grenade], []} = Grenades.step([grenade], [{wall, 0}])
+      assert_in_delta grenade.x, x, 0.001
+      assert_in_delta grenade.y, y, 0.001
+      grenade
+    end)
+  end
+
+  test "grenade practice spares the thrower and stands fallen targets back up" do
+    practice = {:grenade, %{using: :tuned, tuned: Grenades.tuning()}}
+    state = game({24, 42}, {24, 43}, %{practice: practice})
+    state = %{state | player_order: [:a, :b], tick: 1}
+    grenade = %{shooter: :a, x: 735, y: 1290, vx: 0, vy: 0, fuse: 1}
+
+    {:continue, blasted} = Arena.tick(%{state | grenades: [grenade]})
+    assert blasted.phase == :playing
+    assert %{alive: true, health: 100} = blasted.players.a
+    refute blasted.players.b.alive
+
+    seen = [{58, %{b: %{x: 735, y: 1290}}}]
+    {:continue, waiting} = Arena.tick(%{blasted | tick: 59, history: seen})
+    refute waiting.players.b.alive
+
+    {:continue, restored} = Arena.tick(%{blasted | tick: 59})
+    assert %{alive: true, health: 100, death: nil} = restored.players.b
+    assert Map.take(restored.players.b, [:x, :y]) == Level.centre({34, 41})
   end
 
   test "only the closest living player with room gets the pickup" do
@@ -1043,7 +1140,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "pings wait 90 seconds in a full room and 30 seconds once two of eight are left" do
-    full = game({35, 41}, {33, 41}, %{practice: true, bots: 6})
+    full = game({35, 41}, {33, 41}, %{practice: :shotgun, bots: 6})
 
     overtime = pings(full, 90 * 30 + 240)
     assert Enum.min_by(overtime, & &1.at).at > 90 * 30

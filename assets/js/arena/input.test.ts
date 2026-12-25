@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { createCamera, viewport } from "./camera";
 import { trackInput } from "./input";
 
@@ -103,6 +103,35 @@ test("F throws once per press even when held", () => {
   expect(input.sample(player).throw).toBe(false);
   press(true);
   expect(input.sample(player).throw).toBe(false);
+  input.stop();
+});
+
+test("F aims after a deliberate hold and releases once, unless the menu interrupted it", () => {
+  const { input, menu } = mount();
+  const clock = spyOn(performance, "now").mockReturnValue(1000);
+  const key = (type: string, repeat = false) =>
+    window.dispatchEvent(Object.assign(new Event(type), { code: "KeyF", repeat }));
+
+  key("keydown");
+  clock.mockReturnValue(1199);
+  expect(input.aiming()).toBe(false);
+  clock.mockReturnValue(1200);
+  key("keydown", true);
+  expect(input.aiming()).toBe(true);
+  expect(input.sample(player).release).toBe(false);
+  key("keyup");
+  expect(input.aiming()).toBe(false);
+  expect(input.sample(player).release).toBe(true);
+  expect(input.sample(player).release).toBe(false);
+
+  key("keydown");
+  menu.dispatchEvent(new Event("focusin"));
+  key("keydown", true);
+  clock.mockReturnValue(2000);
+  expect(input.aiming()).toBe(false);
+  key("keyup");
+  expect(input.sample(player).release).toBe(false);
+  clock.mockRestore();
   input.stop();
 });
 

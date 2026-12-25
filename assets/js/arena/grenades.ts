@@ -1,6 +1,114 @@
-import type { Grenade } from "./protocol";
-import type { Position } from "./rules";
+import type { Grenade, Player, World } from "./protocol";
+import { distance, type Position } from "./rules";
 import type { Scene } from "./scene";
+
+const SIZE = 5;
+
+export type Tuning = {
+  speed: number; momentum: number; flight: number; air: number; bounce: number;
+  body: number | null; slide: number; fuse: number; rest: number;
+};
+
+export const predictThrow = (
+  world: Pick<World, "pieces" | "hit_radius" | "tick_rate">,
+  tuning: Tuning, from: Position, stride: Position, aim: number, players: Player[],
+) => {
+  const speed = tuning.speed / world.tick_rate;
+  const contact = world.hit_radius + SIZE;
+  let { x, y } = from;
+  let vx = speed * Math.cos(aim) + tuning.momentum * stride.x;
+  let vy = speed * Math.sin(aim) + tuning.momentum * stride.y;
+  let bounced = false;
+  const path = [from];
+
+  const bounce = (normal: Position, keep: number) => {
+    const dot = vx * normal.x + vy * normal.y;
+    vx = (vx - 2 * dot * normal.x) * keep;
+    vy = (vy - 2 * dot * normal.y) * keep;
+    bounced = true;
+  };
+
+  for (let left = tuning.fuse - 1; left >= 0 && (vx || vy); left--) {
+    const normal = { x: 0, y: 0 };
+    let hit: { t: number; normal: Position; keep: number } | undefined;
+
+    for (const piece of world.pieces) {
+      const t = distance({ x, y }, vx, vy, piece, SIZE, normal);
+      if (t <= 1 && t < (hit?.t ?? Infinity)) hit = { t, normal: { ...normal }, keep: tuning.bounce };
+    }
+
+    for (const player of tuning.body === null ? [] : players) {
+      if (!player.alive) continue;
+      const dx = x - player.x;
+      const dy = y - player.y;
+      const a = vx * vx + vy * vy;
+      const b = dx * vx + dy * vy;
+      const c = dx * dx + dy * dy - contact * contact;
+      const room = b * b - a * c;
+      if (c < 0 || b >= 0 || room < 0) continue;
+      const t = (-b - Math.sqrt(room)) / a;
+      if (t > 1 || t >= (hit?.t ?? Infinity)) continue;
+      hit = { t, normal: { x: (dx + vx * t) / contact, y: (dy + vy * t) / contact }, keep: tuning.body! };
+    }
+
+    const reach = hit ? hit.t - 0.001 : 1;
+    x += vx * reach;
+    y += vy * reach;
+    path.push({ x, y });
+
+    if (hit) {
+      if (bounced) break;
+      bounce(hit.normal, hit.keep);
+      continue;
+    }
+
+    const drag = bounced ? tuning.slide : tuning.air;
+    vx *= drag;
+    vy *= drag;
+    if (vx * vx + vy * vy < 1) break;
+    if (left === tuning.fuse - tuning.flight && !bounced) bounce({ x: 0, y: 0 }, tuning.bounce);
+  }
+
+  return path;
+};
+
+const MUZZLE = 38;
+
+export const drawThrow = (ctx: CanvasRenderingContext2D, path: Position[]) => {
+  const legs: { from: Position; angle: number; start: number; end: number }[] = [];
+  let length = 0;
+  path.slice(1).forEach((to, i) => {
+    const from = path[i];
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const start = length;
+    length += Math.hypot(to.x - from.x, to.y - from.y);
+    const leg = legs.at(-1);
+    if (leg && Math.cos(angle - leg.angle) > 0.9999) leg.end = length;
+    else legs.push({ from, angle, start, end: length });
+  });
+
+  for (const { from, angle, start, end } of legs) {
+    const near = Math.max(start, MUZZLE);
+    if (near >= end) continue;
+    const width = (at: number) => 0.4 + 1.2 * (1 - at / length);
+
+    ctx.save();
+    ctx.translate(from.x, from.y);
+    ctx.rotate(angle);
+    ctx.translate(-start, 0);
+    const fade = ctx.createLinearGradient(MUZZLE, 0, length, 0);
+    fade.addColorStop(0, "#fff1cdcc");
+    fade.addColorStop(1, "#fff1cd00");
+    ctx.fillStyle = fade;
+    ctx.beginPath();
+    ctx.moveTo(near, -width(near));
+    ctx.lineTo(end, -width(end));
+    ctx.lineTo(end, width(end));
+    ctx.lineTo(near, width(near));
+    ctx.fill();
+    ctx.restore();
+  }
+};
 
 export const drawGrenade = (ctx: CanvasRenderingContext2D, g: Grenade, scene: Scene) => {
   const moving = g.vx !== 0 || g.vy !== 0;
