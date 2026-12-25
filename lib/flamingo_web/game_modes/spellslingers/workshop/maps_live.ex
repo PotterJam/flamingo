@@ -394,7 +394,7 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.MapsLive do
       rows: rows
     }
 
-    {:noreply, open(socket, map)}
+    {:noreply, socket |> assign(:opened, nil) |> open(map)}
   end
 
   def handle_event("load", %{"map" => id}, socket) do

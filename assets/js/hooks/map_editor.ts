@@ -66,12 +66,13 @@ const MapEditor = {
 
     const store = globalThis.sessionStorage as Storage | undefined;
     let saveTimer = 0;
+    const write = () => {
+      const cells = Array.from(map.cells, (c) => (c ? "1" : "0")).join("");
+      store?.setItem(DRAFT_KEY, JSON.stringify({ ...meta, water: map.water, spawns: map.spawns, crates: map.crates, cells }));
+    };
     const keep = () => {
       clearTimeout(saveTimer);
-      saveTimer = window.setTimeout(() => {
-        const cells = Array.from(map.cells, (c) => (c ? "1" : "0")).join("");
-        store?.setItem(DRAFT_KEY, JSON.stringify({ ...meta, water: map.water, spawns: map.spawns, crates: map.crates, cells }));
-      }, 300);
+      saveTimer = window.setTimeout(write, 300);
     };
 
     const open = (m: Loaded) => {
@@ -120,7 +121,7 @@ const MapEditor = {
     };
     const onSave = () => this.pushEvent("save", draft());
     const onPlay = () => {
-      keep();
+      write();
       this.pushEvent("play", draft());
     };
     canvas.addEventListener("editor:save", onSave);

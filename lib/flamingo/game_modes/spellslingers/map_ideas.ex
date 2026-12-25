@@ -13,8 +13,10 @@ defmodule Flamingo.GameModes.Spellslingers.MapIdeas do
 
   def arena_id(%MapIdea{id: id}), do: @prefix <> String.replace(id, "-", "")
 
-  def get_by_arena_id(@prefix <> hex) do
-    case Ecto.UUID.cast(hex) do
+  def get_by_arena_id(@prefix <> hex) when byte_size(hex) == 32 do
+    <<a::binary-8, b::binary-4, c::binary-4, d::binary-4, e::binary-12>> = hex
+
+    case Ecto.UUID.cast("#{a}-#{b}-#{c}-#{d}-#{e}") do
       {:ok, id} -> Repo.get(MapIdea, id)
       :error -> nil
     end

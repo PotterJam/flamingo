@@ -42,6 +42,7 @@ defmodule Flamingo.GameModes.Spellslingers.MapIdeasTest do
     {:ok, idea} = MapIdeas.submit(scope, original)
     assert byte_size(idea.land) < 1000
     id = MapIdeas.arena_id(idea)
+    assert MapIdeas.get_by_arena_id(id) == Repo.reload!(idea)
     refute List.keymember?(Catalog.maps(), id, 0)
 
     {:ok, idea} = MapIdeas.set_enabled(idea, true)
