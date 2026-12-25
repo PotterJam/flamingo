@@ -104,6 +104,8 @@ defmodule Flamingo.RoomServer do
 
   @impl true
   def handle_call({:join, name, avatar, user_id}, _from, state) do
+    name = String.slice(name, 0, 20)
+
     case Members.find_by_user(state.members, user_id) do
       # A signed-in player opening a second tab returns to their own seat.
       {:ok, id, token} ->
@@ -449,7 +451,13 @@ defmodule Flamingo.RoomServer do
 
     with {:ok, members} <- Members.add(state.members, id, token, name, avatar, user_id),
          {:ok, state} <- admit_member(%{state | members: members}, %{id: id, name: name}) do
-      state = state |> track_game_seat(id) |> Map.put(:idle_timer, nil) |> commit()
+      state =
+        state
+        |> track_game_seat(id)
+        |> mark_disconnected(id)
+        |> Map.put(:idle_timer, nil)
+        |> commit()
+
       {:reply, {:ok, token, snapshot_for(state, id)}, state}
     else
       {:error, reason} -> {:reply, {:error, reason}, state}

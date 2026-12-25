@@ -1011,6 +1011,20 @@ defmodule Flamingo.RoomServerTest do
     assert Map.fetch!(connected_snapshot.players, seat_id).connected
   end
 
+  test "a seat that never connects expires like a dropped one", %{room_id: room_id} do
+    {:ok, _token, _} = join_connected(room_id, "Alice")
+    {:ok, _token, %{viewer_id: ghost}} = Rooms.join(room_id, "Ghost")
+
+    grace = Map.fetch!(runtime_state(room_id).disconnect_timers, ghost)
+    send(room_pid(room_id), {:remove_player, ghost, grace})
+    refute ghost in Members.ordered_ids(runtime_state(room_id).members)
+  end
+
+  test "join cuts names to the length the form allows", %{room_id: room_id} do
+    {:ok, _token, snapshot} = Rooms.join(room_id, String.duplicate("é", 300))
+    assert snapshot.players[snapshot.viewer_id].name == String.duplicate("é", 20)
+  end
+
   test "closing one of two connections leaves the seat online", %{room_id: room_id} do
     {:ok, resume_token, %{viewer_id: seat_id}} = Rooms.join(room_id, "Alice")
     {first_id, _first_pid, _snapshot} = start_connection(room_id, resume_token)

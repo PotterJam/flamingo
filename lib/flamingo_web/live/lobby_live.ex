@@ -45,6 +45,7 @@ defmodule FlamingoWeb.LobbyLive do
     assigns =
       assign(assigns,
         host?: host?,
+        connected_count: Enum.count(assigns.players, fn {_, player} -> player.connected end),
         handover_ids:
           for(
             id <- assigns.player_order,
@@ -224,7 +225,7 @@ defmodule FlamingoWeb.LobbyLive do
                       variant="default"
                       type="submit"
                       form="settings-form"
-                      disabled={map_size(@players) < @mode.min_players()}
+                      disabled={@connected_count < @mode.min_players()}
                       id="start-game-button"
                     >
                       Start Game
