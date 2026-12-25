@@ -82,7 +82,7 @@ defmodule FlamingoWeb.VotingPreviewLive do
     snapshot = Scribble.view(socket.assigns.preview_game, "you", socket.assigns.preview_roster)
 
     socket
-    |> assign(Map.drop(snapshot, [:feed]))
+    |> assign(Map.drop(snapshot, [:feed, :mode]))
     |> assign(player_id: "you", show_word: snapshot.word_visible?)
     |> stream(:feed, snapshot.feed, reset: true)
   end

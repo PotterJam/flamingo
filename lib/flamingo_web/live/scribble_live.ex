@@ -473,6 +473,7 @@ defmodule FlamingoWeb.ScribbleLive do
                     }
                     phx-value-team={reveal.team}
                     phx-value-vote={vote}
+                    data-vote={vote}
                     disabled={@player_id == reveal.drawer_id}
                     aria-label={"Thumbs #{vote} for Team #{reveal.team}"}
                     aria-pressed={to_string(reveal.vote == vote)}
