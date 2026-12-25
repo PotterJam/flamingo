@@ -23,7 +23,7 @@ Install `uv` and ImageMagick, then run `./setup.sh` once for Blender 5.3.1 and t
 
 For the duck and flamingo, copy the grips printed by `grips.py` into the moves file by hand.
 
-Where a build takes `all`, pass part names such as `"Head,Bill"` to rebuild only those parts, or `none` to re-pose without sculpting. `run.sh` reports success even when a step fails, so read its log before exporting: `/tmp/go.log`, `/tmp/bear.log` for the bear or `/tmp/pgo.log` for the penguin.
+Where a build takes `all`, pass part names such as `"Head,Bill"` to rebuild only those parts, or `none` to re-pose without sculpting. When a step fails, `run.sh` exits with an error and the export scripts stop. Its log is `/tmp/go.log`, `/tmp/bear.log` for the bear or `/tmp/pgo.log` for the penguin.
 
 ## What the files do
 
