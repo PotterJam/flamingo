@@ -30,7 +30,15 @@ export const createSounds = (preloaded?: ReturnType<typeof preloadSounds>) => {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -8;
   limiter.ratio.value = 8;
-  out.connect(limiter).connect(ctx.destination);
+  const ceiling = ctx.createDynamicsCompressor();
+  ceiling.threshold.value = -2;
+  ceiling.knee.value = 0;
+  ceiling.ratio.value = 20;
+  ceiling.attack.value = 0;
+  ceiling.release.value = 0.1;
+  const trim = ctx.createGain();
+  trim.gain.value = 0.877;
+  out.connect(limiter).connect(ceiling).connect(trim).connect(ctx.destination);
   const clips: Partial<Record<Clip, AudioBuffer>> = {};
   const guitars = new Set<GainNode>();
 
