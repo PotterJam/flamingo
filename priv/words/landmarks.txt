@@ -10,7 +10,6 @@ Alton Towers
 Amalfi Coast
 Amazon Rainforest
 Amazon River
-American Museum of Natural History
 Amsterdam
 Amsterdam Canals
 Anfield Stadium
@@ -64,7 +63,6 @@ Bran Castle
 Brandenburg Gate
 Brecon Beacons
 Brighton Palace Pier
-Bristol Clifton Suspension Bridge
 British Museum
 Broadway
 Brooklyn Bridge
@@ -119,6 +117,7 @@ Churchill Downs
 Cinque Terre
 Circus Maximus
 Cliffs of Moher
+Clifton Suspension Bridge
 CN Tower
 Coachella Valley
 Cologne Cathedral
@@ -317,10 +316,12 @@ Mount St. Helens
 Mount Vesuvius
 Museum of Modern Art
 Na Pali Coast
+National Air and Space Museum
 National Gallery London
 National Mall
 National Space Centre
 Natural History Museum London
+Natural History Museum NYC
 Nazca Lines
 Neuschwanstein Castle
 New Forest
@@ -410,7 +411,6 @@ Silverstone Circuit
 Sistine Chapel
 Skellig Michael
 Sky Tower Auckland
-Smithsonian National Air and Space Museum
 Snowdonia National Park
 SoFi Stadium
 Somerset House

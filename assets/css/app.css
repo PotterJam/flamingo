@@ -3,6 +3,7 @@
 @import "./arena.css";
 @import "./arena-scores.css";
 @import "./horse.css";
+@import "./scribble.css";
 @import "./home.css";
 @source "../css";
 @source "../js";

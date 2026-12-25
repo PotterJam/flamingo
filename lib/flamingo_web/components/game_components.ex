@@ -219,8 +219,10 @@ defmodule FlamingoWeb.GameComponents do
   attr :word, :string, default: nil
   attr :show_word, :boolean, default: false
   attr :revealed_indices, :list, default: []
+  attr :turn_start_time, :any, default: nil
   attr :turn_end_time, :any, default: nil
   attr :show_timer, :boolean, default: false
+  slot :details
 
   def game_header(assigns) do
     {display, hint_chars, letter_count} =
@@ -247,56 +249,54 @@ defmodule FlamingoWeb.GameComponents do
       end
 
     assigns =
-      assign(assigns, display: display, hint_chars: hint_chars, letter_count: letter_count)
+      assign(assigns,
+        display: display,
+        hint_chars: hint_chars,
+        letter_count: letter_count,
+        length: String.length("#{display}") + div(String.length("#{letter_count}") + 2, 2),
+        longest: "#{display}" |> String.split(" ") |> Enum.map(&String.length/1) |> Enum.max()
+      )
 
     ~H"""
-    <div id="game-header" class="relative z-10 max-w-[calc(100%-10rem)] shrink-0 self-center">
-      <div class={[
-        "rounded-[2rem] border-2 border-border bg-pink-400 px-6 pt-1 pb-4 shadow-rounded sm:px-10",
-        if(!@display, do: "invisible")
-      ]}>
-        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-          <%= if @hint_chars do %>
-            <p
-              id="game-word-hint"
-              class={[
-                "min-w-0 max-w-full text-center font-hero leading-tight font-black tracking-[0.18em] text-white [overflow-wrap:anywhere]",
-                if(String.length(@display) > 30, do: "text-3xl", else: "text-5xl")
-              ]}
-            >
-              {Enum.join(@hint_chars)}
-            </p>
-          <% else %>
-            <p
-              id="game-word-answer"
-              class={[
-                "min-w-0 max-w-full text-center font-hero leading-tight font-black tracking-widest text-white [overflow-wrap:anywhere]",
-                if(@display && String.length(@display) > 30, do: "text-3xl", else: "text-5xl")
-              ]}
-            >
-              {if(@display, do: @display, else: Phoenix.HTML.raw("&nbsp;"))}
-            </p>
-          <% end %>
-          <%= if @hint_chars && @letter_count do %>
-            <p
-              id="game-word-lengths"
-              class="max-w-full shrink-0 text-center font-hero text-2xl leading-none font-bold text-white [overflow-wrap:anywhere]"
-            >
-              {@letter_count}
-            </p>
-          <% end %>
-        </div>
+    <header id="game-header" class="game-header">
+      <div
+        :if={@show_timer}
+        id="turn-timer"
+        phx-hook="TurnDrain"
+        phx-update="ignore"
+        data-start-time={@turn_start_time && DateTime.to_iso8601(@turn_start_time)}
+        data-end-time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
+        class="game-drain"
+        aria-hidden="true"
+      >
+        <span></span>
       </div>
-      <%= if @show_timer do %>
-        <.starburst_timer
-          position_class="absolute -top-4 -right-20 rotate-12"
-          size_class="h-24 w-24"
-          text_class="text-2xl"
-          timer_id="turn-timer"
-          end_time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
-        />
-      <% end %>
-    </div>
+      <div class="game-details">{render_slot(@details)}</div>
+      <h1>
+        <span
+          :if={@display}
+          class="game-word"
+          style={"--length: #{@length}; --longest: #{@longest}"}
+        >
+          <span :if={@hint_chars} id="game-word-hint" class="tracking-[0.12em]">
+            {Enum.join(@hint_chars)}
+          </span>
+          <span :if={!@hint_chars} id="game-word-answer">{@display}</span>
+          <small :if={@letter_count} id="game-word-lengths">{@letter_count}</small>
+        </span>
+      </h1>
+      <.starburst_timer
+        :if={@turn_end_time}
+        position_class="game-timer"
+        size_class="size-20"
+        text_class="text-2xl"
+        fill="#fef08a"
+        stroke="#252438"
+        stroke_width="7"
+        timer_id="turn-seconds"
+        end_time={DateTime.to_iso8601(@turn_end_time)}
+      />
+    </header>
     """
   end
 
@@ -308,94 +308,114 @@ defmodule FlamingoWeb.GameComponents do
   attr :viewer_id, :string, default: nil
   attr :drawer_id, :string, default: nil
   attr :correct_guesses, :any, default: MapSet.new()
-  attr :current_round, :integer, required: true
-  attr :round_count, :integer, required: true
+  attr :gains, :map, default: %{}
+  attr :team_gains, :map, default: %{}
+  attr :turn_scores, :boolean, default: false
+  slot :inner_block
 
   def player_list_panel(assigns) do
+    %{players: players, gains: gains, team_scores: team_scores} = assigns
+
     player_order =
-      Enum.sort_by(assigns.player_order, fn pid -> -Map.fetch!(assigns.players, pid).score end)
+      if assigns.turn_scores,
+        do: Enum.sort_by(assigns.player_order, &{-Map.get(gains, &1, 0), -players[&1].score}),
+        else: Enum.sort_by(assigns.player_order, &(-players[&1].score))
 
     assigns =
-      assign(
-        assigns,
-        :player_groups,
-        player_order
-        |> Enum.group_by(&Map.get(assigns.teams, &1))
-        |> Enum.sort_by(fn {team, _players} ->
-          {is_nil(team), -Map.get(assigns.team_scores, team, 0), team}
-        end)
+      assign(assigns,
+        top_gain: gains |> Map.values() |> Enum.max(fn -> 0 end) |> max(1),
+        player_groups:
+          player_order
+          |> Enum.group_by(&Map.get(assigns.teams, &1))
+          |> Enum.sort_by(fn {team, _players} ->
+            {is_nil(team), -Map.get(team_scores, team, 0), team}
+          end)
       )
 
     ~H"""
-    <div class="relative z-10 flex w-full flex-1 flex-col">
-      <.game_progress
-        id="round-progress"
-        label="Round"
-        current={@current_round}
-        total={@round_count}
-      />
-      <div
-        id="player-list-scroll"
-        class={[
-          "-mr-1 -mb-1 min-h-0 flex-grow overflow-y-auto overflow-x-hidden pr-1 pb-1",
-          @teams != %{} && "space-y-3"
-        ]}
-      >
-        <.box
-          :for={{team, player_order} <- @player_groups}
-          class={["shrink-0 overflow-hidden bg-white p-0", @teams == %{} && "min-h-full"]}
-        >
-          <% own? = team != nil and team == @teams[@viewer_id] %>
-          <h3
+    <aside class="game-players">
+      <h2 :if={@teams == %{}}>{if @turn_scores, do: "Turn scores", else: "Players"}</h2>
+      <div id="player-list-scroll" class="game-players-scroll">
+        <section :for={{team, player_order} <- @player_groups}>
+          <h2
             :if={@teams != %{}}
             id={"team-title-#{team || "spectators"}"}
-            data-own-team={to_string(own?)}
-            class={[
-              "flex items-center gap-2 border-b-2 border-border px-3 py-1 text-xs font-bold whitespace-nowrap",
-              if(own?, do: "bg-pink-300", else: "bg-pink-100")
-            ]}
+            data-own-team={to_string(team != nil and team == @teams[@viewer_id])}
+            class="game-team"
           >
-            {if team, do: "Team #{team}", else: "Spectators"}
-            <span :if={team} class="ml-auto tabular-nums">{@team_scores[team]} pts</span>
-          </h3>
-          <ul id={if @teams != %{}, do: "team-players-#{team || "spectators"}", else: "player-list"}>
-            <%= for pid <- player_order do %>
-              <% connected = Map.get(Map.get(@players, pid), :connected, true) %>
-              <li
-                id={"player-row-#{pid}"}
-                class={[
-                  "flex min-w-0 items-center gap-2 px-3 py-2 transition-opacity",
-                  (pid == @drawer_id or pid in @team_drawers) && "bg-pink-100 font-semibold",
-                  pid != @drawer_id && MapSet.member?(@correct_guesses, pid) && "bg-green-100",
-                  !connected && "opacity-40"
-                ]}
-              >
-                <.flamingo_avatar
-                  avatar={Map.get(Map.get(@players, pid), :avatar, %{})}
-                  class="h-10 w-10 shrink-0"
-                  label={"#{Map.get(@players, pid).name}'s avatar"}
-                />
-                <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-                  <%= cond do %>
-                    <% !connected -> %>
-                      <.icon name={:wifi_off} class="h-4 w-4 text-gray-500" />
-                    <% pid == @drawer_id or pid in @team_drawers -> %>
-                      <.icon name={:paintbrush} class="h-4 w-4" />
-                    <% MapSet.member?(@correct_guesses, pid) -> %>
-                      <.icon name={:check} class="h-4 w-4 text-green-600" />
-                    <% true -> %>
-                  <% end %>
-                </span>
-                <span class="min-w-0 flex-1 truncate">{Map.get(@players, pid).name}</span>
-                <span :if={@teams == %{}} class="shrink-0 text-sm font-semibold">
-                  {Map.get(@players, pid).score}
-                </span>
-              </li>
-            <% end %>
+            <span class="flex-1">{if team, do: "Team #{team}", else: "Spectators"}</span>
+            <span :if={@team_gains[team]} id={"team-score-gain-row-#{team}"}>
+              <.score_gain gain={@team_gains[team]} />
+            </span>
+            <span :if={team}>{@team_scores[team]} pts</span>
+          </h2>
+          <ul id={
+            cond do
+              @teams != %{} -> "team-players-#{team || "spectators"}"
+              @turn_scores -> "turn-reveal-score-gains"
+              true -> "player-list"
+            end
+          }>
+            <li
+              :for={pid <- player_order}
+              id={"player-row-#{pid}"}
+              class={[
+                "game-row",
+                !@turn_scores && (pid == @drawer_id or pid in @team_drawers) && "is-drawing",
+                !@turn_scores && MapSet.member?(@correct_guesses, pid) && "is-lit",
+                @turn_scores && @gains[pid] == @top_gain && "is-lit",
+                !Map.get(@players[pid], :connected, true) && "opacity-40"
+              ]}
+            >
+              <.photo player={@players[pid]} />
+              <span class="min-w-0 flex-1 truncate" title={@players[pid].name}>
+                {@players[pid].name}
+              </span>
+              <%= cond do %>
+                <% !Map.get(@players[pid], :connected, true) -> %>
+                  <.icon name={:wifi_off} class="size-4 shrink-0" />
+                <% @turn_scores -> %>
+                  <.score_gain :if={Map.get(@gains, pid, 0) != 0} gain={@gains[pid]} />
+                <% pid == @drawer_id or pid in @team_drawers -> %>
+                  <span role="img" aria-label="Drawing">
+                    <.icon name={:pencil} class="block size-5" />
+                  </span>
+                <% MapSet.member?(@correct_guesses, pid) -> %>
+                  <span class="sr-only">Guessed the word</span>
+                <% true -> %>
+              <% end %>
+              <strong :if={@teams == %{}}>{@players[pid].score}</strong>
+            </li>
           </ul>
-        </.box>
+        </section>
       </div>
-    </div>
+      {render_slot(@inner_block)}
+    </aside>
+    """
+  end
+
+  attr :gain, :integer, required: true
+
+  def score_gain(assigns) do
+    ~H"""
+    <span class={[
+      "shrink-0 font-black tabular-nums",
+      @gain > 0 && "text-emerald-700",
+      @gain < 0 && "text-red-700"
+    ]}>
+      {if(@gain > 0, do: "+#{@gain}", else: "#{@gain}")}
+    </span>
+    """
+  end
+
+  attr :player, :map, required: true
+  attr :class, :any, default: nil
+
+  def photo(assigns) do
+    ~H"""
+    <span class={["photo", @class]}>
+      <.flamingo_avatar avatar={Map.get(@player, :avatar, %{})} label={"#{@player.name}'s avatar"} />
+    </span>
     """
   end
 

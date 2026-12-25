@@ -1,7 +1,10 @@
 defmodule FlamingoWeb.TelephoneComponents do
   use FlamingoWeb, :html
 
-  @palette ~w(#000000 #FFFFFF #C1C1C1 #505050 #EF120B #740A08 #FF7700 #C23900 #FFE404 #E8A202 #08C202 #00461A #00FF91 #04785E #00B2FF #02569E #2220D3 #0E0865 #A302BA #550069 #DF69A7 #883454 #FFAC8A #CC7C4D #A0522D #63300D)
+  @palette ~w(
+    #FFFFFF #C1C1C1 #EF120B #FF7700 #FFE404 #08C202 #00FF91 #00B2FF #2220D3 #A302BA #DF69A7 #FFAC8A #A0522D
+    #000000 #505050 #740A08 #C23900 #E8A202 #00461A #04785E #02569E #0E0865 #550069 #883454 #CC7C4D #63300D
+  )
   @categories [
     {:derailment, "Biggest derailment", :shuffle},
     {:best_save, "Best save", :life_buoy},
@@ -39,7 +42,7 @@ defmodule FlamingoWeb.TelephoneComponents do
             id="prompt-submitted-waiting"
             class="mt-8 rounded-base border-2 border-green-700 bg-green-100 p-6 font-bold"
           >
-            <.icon name={:check_circle} class="mr-2 inline h-6 w-6" />Prompt locked in—waiting for everyone else.
+            <.icon name={:check_circle} class="mr-2 inline h-6 w-6" />Prompt locked in. Waiting for everyone else.
           </div>
         <% else %>
           <.word_choice_buttons
@@ -148,7 +151,7 @@ defmodule FlamingoWeb.TelephoneComponents do
             id="guess-submitted-waiting"
             class="mt-5 rounded-base border-2 border-green-700 bg-green-100 p-5 text-center font-bold"
           >
-            <.icon name={:check_circle} class="mr-2 inline h-6 w-6" />Guess delivered—waiting for everyone else.
+            <.icon name={:check_circle} class="mr-2 inline h-6 w-6" />Guess delivered. Waiting for everyone else.
           </div>
         <% else %>
           <.form
@@ -293,7 +296,7 @@ defmodule FlamingoWeb.TelephoneComponents do
         id="telephone-return-controls"
         class="border-2 border-border bg-white p-5 text-center shadow-shadow"
       >
-        <p class="mb-3 font-bold text-gray-600">Take it in—there’s no timer on this moment.</p>
+        <p class="mb-3 font-bold text-gray-600">Take it in. There’s no timer on this moment.</p>
         <.button
           :if={@viewer_id == @host_id}
           id="start-telephone-reveal"

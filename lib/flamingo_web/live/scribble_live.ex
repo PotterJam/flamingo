@@ -5,11 +5,8 @@ defmodule FlamingoWeb.ScribbleLive do
   alias FlamingoWeb.RoomRoute
 
   @palette ~w(
-    #000000 #FFFFFF #C1C1C1 #505050 #EF120B #740A08
-    #FF7700 #C23900 #FFE404 #E8A202 #08C202 #00461A
-    #00FF91 #04785E #00B2FF #02569E #2220D3 #0E0865
-    #A302BA #550069 #DF69A7 #883454 #FFAC8A #CC7C4D
-    #A0522D #63300D
+    #FFFFFF #C1C1C1 #EF120B #FF7700 #FFE404 #08C202 #00FF91 #00B2FF #2220D3 #A302BA #DF69A7 #FFAC8A #A0522D
+    #000000 #505050 #740A08 #C23900 #E8A202 #00461A #04785E #02569E #0E0865 #550069 #883454 #CC7C4D #63300D
   )
 
   def mount(%{"room_id" => room_id} = _params, _session, socket) do
@@ -48,6 +45,7 @@ defmodule FlamingoWeb.ScribbleLive do
        can_guess?: false,
        word_choices: nil,
        word_list_label: nil,
+       turn_start_time: nil,
        turn_end_time: nil,
        word: nil,
        show_word: false,
@@ -393,21 +391,6 @@ defmodule FlamingoWeb.ScribbleLive do
     """
   end
 
-  attr :gain, :integer, required: true
-
-  defp score_gain(assigns) do
-    ~H"""
-    <span class={[
-      "shrink-0 font-semibold",
-      if(@gain > 0, do: "text-green-700"),
-      if(@gain < 0, do: "text-red-600"),
-      if(@gain == 0, do: "text-gray-700")
-    ]}>
-      {if(@gain > 0, do: "+#{@gain}", else: "#{@gain}")}
-    </span>
-    """
-  end
-
   attr :team_reveals, :list, required: true
   attr :players, :map, required: true
   attr :player_id, :string, default: nil
@@ -418,80 +401,63 @@ defmodule FlamingoWeb.ScribbleLive do
     assigns = assign(assigns, :shared_word, match?([_], words) && hd(words))
 
     ~H"""
-    <div id="team-turn-results" class="h-full min-h-0 w-full">
-      <.box class="h-full overflow-hidden bg-white p-0">
-        <ol id="team-turn-drawings" class="flex h-full flex-col gap-3 overflow-y-auto p-3">
-          <li
-            :for={reveal <- @team_reveals}
-            id={"team-turn-card-#{reveal.team}"}
-            class="flex min-h-40 flex-1 basis-0 items-center gap-4"
+    <div id="team-turn-results" class="stage-panel">
+      <ol id="team-turn-drawings" class="team-drawings">
+        <li
+          :for={reveal <- @team_reveals}
+          id={"team-turn-card-#{reveal.team}"}
+        >
+          <div
+            id={"team-turn-drawing-#{reveal.team}-round-#{@current_round}"}
+            phx-hook="DrawingCanvas"
+            phx-update="ignore"
+            data-is-drawer="false"
+            data-final-drawing-events={Jason.encode!(reveal.ops)}
           >
-            <div class="aspect-[7/5] h-full max-w-1/2 shrink-0 bg-white">
-              <div
-                class="h-full"
-                id={"team-turn-drawing-#{reveal.team}-round-#{@current_round}"}
-                phx-hook="DrawingCanvas"
-                phx-update="ignore"
-                data-is-drawer="false"
-                data-final-drawing-events={Jason.encode!(reveal.ops)}
-              >
-                <canvas width="700" height="500" class="block h-full w-full bg-white object-contain">
-                </canvas>
-              </div>
-            </div>
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <span class="truncate text-lg font-black">Team {reveal.team}</span>
-              <span
-                :if={!@shared_word}
-                class="truncate font-hero text-xl leading-none font-black text-pink-400"
-              >
-                {reveal.word}
+            <canvas width="700" height="500"></canvas>
+          </div>
+          <div class="team-drawing-caption">
+            <% drawer = @players[reveal.drawer_id] %>
+            <.photo :if={drawer} player={drawer} />
+            <p class="min-w-0 flex-1">
+              <strong class="block truncate">Team {reveal.team}</strong>
+              <span class="block truncate">
+                {if @shared_word, do: drawer && drawer.name, else: reveal.word}
               </span>
-              <% drawer = @players[reveal.drawer_id] %>
-              <div :if={drawer} class="flex items-center gap-2">
-                <.flamingo_avatar
-                  avatar={Map.get(drawer, :avatar, %{})}
-                  class="h-8 w-8 shrink-0"
-                  label={"Drawn by #{drawer.name}"}
-                />
-                <span class="min-w-0 truncate font-semibold">{drawer.name}</span>
-                <div id={"team-turn-votes-#{reveal.team}"} class="flex shrink-0 items-center">
-                  <.button
-                    :for={{vote, icon} <- [{:down, :thumbs_down}, {:up, :thumbs_up}]}
-                    id={"team-turn-vote-#{reveal.team}-#{vote}"}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="drawing-vote flex h-8 w-8 items-center justify-center"
-                    phx-click={
-                      JS.push("vote_team_drawing")
-                      |> JS.transition("drawing-vote-pop",
-                        to: "#team-turn-vote-#{reveal.team}-#{vote} svg",
-                        time: 280,
-                        blocking: false
-                      )
-                    }
-                    phx-value-team={reveal.team}
-                    phx-value-vote={vote}
-                    data-vote={vote}
-                    disabled={@player_id == reveal.drawer_id}
-                    aria-label={"Thumbs #{vote} for Team #{reveal.team}"}
-                    aria-pressed={to_string(reveal.vote == vote)}
-                  >
-                    <.icon name={icon} class="h-5 w-5" />
-                  </.button>
-                </div>
-              </div>
-              <span class={[
-                "text-xl font-black",
-                if(reveal.gain > 0, do: "text-green-700", else: "text-gray-500")
-              ]}>
-                {if reveal.gain > 0, do: "+#{reveal.gain}", else: "Missed"}
-              </span>
+            </p>
+            <div :if={drawer} id={"team-turn-votes-#{reveal.team}"} class="flex shrink-0 items-center">
+              <.button
+                :for={{vote, icon} <- [{:down, :thumbs_down}, {:up, :thumbs_up}]}
+                id={"team-turn-vote-#{reveal.team}-#{vote}"}
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="drawing-vote flex h-8 w-8 items-center justify-center"
+                phx-click={
+                  JS.push("vote_team_drawing")
+                  |> JS.transition("drawing-vote-pop",
+                    to: "#team-turn-vote-#{reveal.team}-#{vote} svg",
+                    time: 280,
+                    blocking: false
+                  )
+                }
+                phx-value-team={reveal.team}
+                phx-value-vote={vote}
+                data-vote={vote}
+                disabled={@player_id == reveal.drawer_id}
+                aria-label={"Thumbs #{vote} for Team #{reveal.team}"}
+                aria-pressed={to_string(reveal.vote == vote)}
+              >
+                <.icon name={icon} class="h-5 w-5" />
+              </.button>
             </div>
-          </li>
-        </ol>
-      </.box>
+            <strong class="text-xl">
+              <.score_gain :if={reveal.gain > 0} gain={reveal.gain} />
+              <span :if={reveal.gain == 0}>Missed</span>
+            </strong>
+          </div>
+        </li>
+      </ol>
     </div>
     """
   end
@@ -517,15 +483,74 @@ defmodule FlamingoWeb.ScribbleLive do
     """
   end
 
-  defp constraint_label(:hidden_canvas), do: "Draw blind — your canvas is hidden"
-  defp constraint_label(:single_stroke), do: "One stroke — don't lift your pen"
+  attr :choices, :list, required: true
+
+  defp word_cards(assigns) do
+    longest =
+      assigns.choices
+      |> Enum.flat_map(&String.split/1)
+      |> Enum.map(&String.length/1)
+      |> Enum.max()
+
+    assigns = assign(assigns, :longest, longest)
+
+    ~H"""
+    <div id="scribble-word-choices" class="word-cards" style={"--longest: #{@longest}"}>
+      <button
+        :for={{choice, index} <- Enum.with_index(@choices)}
+        id={"scribble-word-choice-#{index}"}
+        type="button"
+        phx-click="select_word"
+        phx-value-choice={choice}
+      >
+        <span class="word-card">{choice}</span>
+      </button>
+    </div>
+    """
+  end
+
+  @feed_icons %{
+    turn: :pencil,
+    correct: :check,
+    like: :thumbs_up,
+    dislike: :thumbs_down
+  }
+
+  attr :id, :string, required: true
+  attr :entry, :map, required: true
+  attr :player, :map, default: nil
+  attr :own, :boolean, required: true
+
+  defp feed_entry(%{entry: %{kind: :guess}} = assigns) do
+    ~H"""
+    <div id={@id} class={["feed-guess", @own && "is-own"]}>
+      <.photo :if={@player} player={@player} class="photo-small" />
+      <p><strong>{@entry.author.name}</strong> {@entry.text}</p>
+    </div>
+    """
+  end
+
+  defp feed_entry(assigns) do
+    assigns = assign(assigns, :icon, @feed_icons[assigns.entry.kind])
+
+    ~H"""
+    <p id={@id} class="feed-note" data-kind={@entry.kind}>
+      <.icon :if={@icon} name={@icon} />
+      <span>{@entry.text}</span>
+    </p>
+    """
+  end
+
+  defp constraint_label(:hidden_canvas), do: "Draw blind: your canvas is hidden"
+  defp constraint_label(:single_stroke), do: "One stroke: don't lift your pen"
   defp constraint_label(:straight_lines), do: "Straight lines only"
-  defp constraint_label(:rotating_canvas), do: "Moving target — the canvas is rotating"
-  defp constraint_label(:mirror), do: "Mirror mode — horizontal movement is reversed"
+  defp constraint_label(:rotating_canvas), do: "Moving target: the canvas is rotating"
+  defp constraint_label(:mirror), do: "Mirror mode: horizontal movement is reversed"
   defp constraint_label(:big_brush), do: "Heavy hands make big brush strokes"
   defp constraint_label(:rainbow_strokes), do: "All the colours of the rainbow"
   defp constraint_label(:fading_ink), do: "Draw fast! Your ink will fade"
-  defp constraint_label(:kaleidoscope), do: "Kaleidoscope — every stroke is reflected eight ways"
+  defp constraint_label(:kaleidoscope), do: "Kaleidoscope: every stroke is reflected eight ways"
+
   defp constraint_label(_constraint), do: nil
 
   defp winning_player_id(players, player_order) do
@@ -571,316 +596,226 @@ defmodule FlamingoWeb.ScribbleLive do
   end
 
   def render(assigns) do
+    drawer? = assigns.player_id == assigns.drawer_id and assigns.participation == :active
+    reveal? = assigns.phase == :turn_reveal and assigns.game_variant != :coop
+    choosing? = assigns.phase == :word_choice and drawer? and assigns.word_choices != []
+
+    title =
+      cond do
+        choosing? -> "Choose a word"
+        assigns.phase == :word_choice -> "Get ready"
+        true -> assigns.word
+      end
+
+    assigns =
+      assign(assigns,
+        title: title,
+        choosing?: choosing?,
+        reveal?: reveal?,
+        guessed?: MapSet.member?(assigns.correct_guesses, assigns.player_id),
+        toolbar?: assigns.phase == :playing and drawer? and not assigns.team_finished?,
+        canvas_drawer?: drawer? and not assigns.team_finished?,
+        can_vote?:
+          (assigns.phase == :playing or reveal?) and
+            (assigns.can_guess? or
+               (assigns.game_variant == :coop and assigns.participation == :active and
+                  not drawer?)),
+        bar?:
+          assigns.participation == :spectator or
+            ((assigns.phase == :playing or reveal?) and
+               (assigns.team_finished? or not drawer? or reveal?))
+      )
+
     ~H"""
-    <Layouts.app flash={@flash} background="">
+    <Layouts.app
+      flash={@flash}
+      background=""
+      show_logo={@phase == :game_ended}
+      show_sound_controls={@phase == :game_ended}
+    >
       <%= if @phase in [:word_choice, :playing, :turn_reveal] do %>
         <.flamingo_background mode={@mode} />
-        <div class="flex min-h-screen w-full items-center justify-center p-6">
-          <div class="flex h-[675px] w-full max-w-[1200px] flex-col gap-10">
-            <div
-              :if={@participation == :spectator}
-              id="spectator-notice"
-              class="mx-auto -mb-3 flex items-center gap-2 rounded-full border-2 border-pink-300 bg-white px-4 py-2 text-sm font-bold text-pink-700 shadow-sm"
+        <div class="scribble-game">
+          <div class="game-board">
+            <.player_list_panel
+              players={@players}
+              player_order={@player_order}
+              teams={@teams}
+              team_scores={@team_scores}
+              team_gains={if @phase == :playing, do: @team_gains, else: %{}}
+              team_drawers={@team_drawers}
+              viewer_id={@player_id}
+              drawer_id={@drawer_id}
+              correct_guesses={@correct_guesses}
+              gains={@score_gains}
+              turn_scores={@reveal?}
             >
-              <.icon name={:eye} class="h-4 w-4" />
-              <%= cond do %>
-                <% @game_variant != :coop -> %>
-                  Spectating this turn
-                <% @teams[@player_id] -> %>
-                  Your team sits out this round
-                <% true -> %>
-                  Spectating until the next game
-              <% end %>
-            </div>
-            <.game_header
-              word={@word}
-              show_word={@show_word or MapSet.member?(@correct_guesses, @player_id)}
-              revealed_indices={@revealed_indices}
-              turn_end_time={@turn_end_time}
-              show_timer={@phase == :playing}
-            />
+              <Layouts.sound_volume class="game-sound" slider_class="w-24" />
+            </.player_list_panel>
 
-            <div class="flex min-h-0 w-full flex-1 flex-row gap-3 pb-1 pr-1">
-              <.player_list_panel
-                players={@players}
-                player_order={@player_order}
-                teams={@teams}
-                team_scores={@team_scores}
-                team_drawers={@team_drawers}
-                viewer_id={@player_id}
-                drawer_id={@drawer_id}
-                correct_guesses={@correct_guesses}
-                current_round={@current_round + 1}
-                round_count={@round_count}
-              />
+            <section class="game-stage">
+              <.game_header
+                word={@title}
+                show_word={@phase == :word_choice or @show_word or @guessed?}
+                revealed_indices={@revealed_indices}
+                turn_start_time={@turn_start_time}
+                turn_end_time={@turn_end_time}
+                show_timer={@phase == :playing}
+              >
+                <:details>
+                  <span id="round-progress">Round {@current_round + 1} of {@round_count}</span>
+                  <span :if={@word_list_label} id="word-list-label">
+                    {@word_list_label}
+                  </span>
+                </:details>
+              </.game_header>
+              <p
+                :if={@constraint && @phase in [:playing, :turn_reveal]}
+                id="constraint-banner"
+                class="constraint-banner"
+              >
+                {constraint_label(@constraint)}
+              </p>
 
               <%!-- A stable wrapper lets LiveView swap the phase panel in place; without
                    it the chat box is moved in the DOM, which resets its scroll position --%>
-              <div id="scribble-stage" class="flex w-[704px] shrink-0">
+              <div id="scribble-stage" class="game-phase">
                 <%= cond do %>
-                  <% @phase == :word_choice -> %>
-                    <.box class="flex w-full items-center justify-center bg-white">
-                      <%= if @player_id == @drawer_id and @participation == :active and @word_choices != [] do %>
-                        <div class="relative flex flex-col items-center gap-8">
-                          <.starburst_timer
-                            position_class="absolute -top-36 -right-16"
-                            timer_id="word-choice-timer"
-                            end_time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
-                          />
-                          <h2 class="text-3xl font-black">Choose a word</h2>
-                          <.word_choice_buttons
-                            choices={@word_choices}
-                            id="scribble-word-choices"
-                            id_prefix="scribble-word-choice"
-                            event="select_word"
-                          />
-                        </div>
-                      <% else %>
-                        <div class="relative flex flex-col items-center gap-3">
-                          <.starburst_timer
-                            position_class="absolute -bottom-32 -right-20"
-                            size_class="h-28 w-28"
-                            text_class="text-2xl"
-                            timer_id="word-choice-timer"
-                            end_time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
-                          />
-                          <p id="word-picker" class="text-3xl font-black">
-                            <span class="font-hero text-[2.5rem] leading-none text-pink-400">{Map.get(@players, @word_picker_id || @drawer_id).name}</span>{" "}is picking a word
-                          </p>
-                        </div>
-                      <% end %>
-                    </.box>
-                  <% true -> %>
-                    <div class="relative flex w-full flex-col gap-4">
-                      <div
-                        :if={@constraint}
-                        id="constraint-banner"
-                        class="absolute inset-x-8 -top-5 z-20 flex items-center justify-center"
-                      >
-                        <span class="border-2 border-border bg-yellow-200 px-4 py-1 font-hero text-lg font-black shadow-shadow">
-                          {constraint_label(@constraint)}
-                        </span>
-                      </div>
-                      <%= if @game_variant == :coop and @phase == :turn_reveal do %>
-                        <.team_turn_results
-                          team_reveals={@team_reveals}
-                          players={@players}
-                          player_id={@player_id}
-                          current_round={@current_round}
-                        />
-                      <% end %>
-                      <%= if (@phase == :turn_reveal and @game_variant != :coop) or (@team_finished? and @phase == :playing) do %>
-                        <div
-                          id="turn-reveal-overlay"
-                          class={[
-                            "absolute inset-x-0 top-0 z-10 m-[2px] flex h-[500px] items-center justify-center text-center",
-                            if(
-                              @constraint == :hidden_canvas and @player_id == @drawer_id and
-                                @participation == :active,
-                              do: "bg-white/20",
-                              else: "bg-white/75 backdrop-blur-[2px]"
-                            )
-                          ]}
-                        >
-                          <div class="flex w-full flex-col items-center gap-4 px-6">
-                            <div>
-                              <p class="text-xl font-black">
-                                {if @team_finished? and @phase == :playing,
-                                  do: "Waiting for all teams to finish",
-                                  else: "The word was"}
-                              </p>
-                              <p class="font-hero text-5xl leading-none font-black text-pink-400">
-                                {@word}
-                              </p>
-                            </div>
-                            <ul
-                              id="turn-reveal-score-gains"
-                              class="grid w-fit grid-flow-col grid-rows-5 auto-cols-[18rem] gap-x-4 gap-y-1"
-                            >
-                              <%= for {pid, gain} <- Enum.sort_by(@score_gains, fn {_pid, g} -> -g end) do %>
-                                <li
-                                  id={"score-gain-row-#{pid}"}
-                                  class="flex min-w-0 items-center gap-2 px-3 py-1"
-                                >
-                                  <.flamingo_avatar
-                                    avatar={Map.get(Map.get(@players, pid), :avatar, %{})}
-                                    class="h-8 w-8 shrink-0"
-                                    label={"#{Map.get(@players, pid).name}'s avatar"}
-                                  />
-                                  <span class="min-w-0 flex-1 truncate">
-                                    {Map.get(@players, pid).name}
-                                  </span>
-                                  <.score_gain gain={gain} />
-                                </li>
-                              <% end %>
-                              <li
-                                :for={
-                                  {team, gain} <- Enum.sort_by(@team_gains, fn {t, g} -> {-g, t} end)
-                                }
-                                id={"team-score-gain-row-#{team}"}
-                                class="flex min-w-0 items-center gap-2 px-3 py-1"
-                              >
-                                <.team_avatars
-                                  team={%{members: Enum.filter(@player_order, &(@teams[&1] == team))}}
-                                  players={@players}
-                                />
-                                <span class="min-w-0 flex-1 truncate">Team {team}</span>
-                                <.score_gain gain={gain} />
-                              </li>
-                            </ul>
-                            <.starburst_timer
-                              position_class=""
-                              size_class="h-20 w-20"
-                              text_class="text-xl"
-                              timer_id="turn-reveal-timer"
-                              end_time={@turn_end_time && DateTime.to_iso8601(@turn_end_time)}
-                            />
-                          </div>
-                        </div>
-                      <% end %>
-
-                      <.drawing_canvas
-                        :if={@game_variant != :coop or @phase != :turn_reveal}
-                        id="drawing-canvas"
-                        is_drawer={
-                          @player_id == @drawer_id and @participation == :active and
-                            not @team_finished?
-                        }
-                        constraint={@constraint}
-                        spin_started_at={@spin_started_at}
-                        phase={@phase}
-                        show_toolbar={
-                          @phase == :playing and @player_id == @drawer_id and
-                            @participation == :active and not @team_finished?
-                        }
-                        palette={palette()}
-                      />
-
-                      <div
-                        :if={@spin_holder == @player_id}
-                        id="spin-charge"
-                        class="flex items-center justify-between gap-3 rounded-base border-2 border-border bg-yellow-100 px-4 py-2"
-                      >
-                        <div>
-                          <p class="text-sm font-bold">A little last-place mischief</p>
-                          <p class="text-xs">One spin this round. Use before guessing correctly.</p>
-                        </div>
-                        <.button
-                          id="use-spin"
-                          phx-click="use_spin"
-                          disabled={!@spin_available?}
-                          size="sm"
-                        >
-                          <.icon name={:refresh_cw} class="size-4" /> Spin canvas
-                        </.button>
-                      </div>
-
-                      <%= if (@phase == :playing or (@phase == :turn_reveal and @game_variant != :coop)) and (@can_guess? or (@game_variant == :coop and @participation == :active and @player_id != @drawer_id)) do %>
-                        <div
-                          id="guess-row"
-                          class={[
-                            "relative z-10 flex w-full items-center gap-2",
-                            @phase == :turn_reveal && "justify-center"
-                          ]}
-                        >
-                          <span :if={@phase == :turn_reveal} class="font-hero text-xl font-bold">
-                            Cast your vote
-                          </span>
-                          <div id="drawing-votes" class="flex shrink-0">
-                            <.button
-                              :for={{vote, icon} <- [{:down, :thumbs_down}, {:up, :thumbs_up}]}
-                              id={"vote-drawing-#{vote}"}
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              class="drawing-vote flex h-10 w-10 items-center justify-center"
-                              data-vote={vote}
-                              phx-click={
-                                JS.set_attribute({"aria-pressed", "false"},
-                                  to: "#drawing-votes button"
-                                )
-                                |> JS.set_attribute({"aria-pressed", "true"})
-                                |> JS.push("vote_drawing")
-                                |> JS.transition("drawing-vote-pop",
-                                  to: "#vote-drawing-#{vote} svg",
-                                  time: 280,
-                                  blocking: false
-                                )
-                              }
-                              phx-value-vote={vote}
-                              aria-label={"Thumbs #{vote}"}
-                              aria-pressed={to_string(@drawing_vote == vote)}
-                            >
-                              <.icon name={icon} class="h-5 w-5" />
-                            </.button>
-                          </div>
-                          <%= if @phase == :playing and not @team_finished? do %>
-                            <%= if MapSet.member?(@correct_guesses, @player_id) do %>
-                              <.box class="min-w-0 flex-1 bg-green-100 p-3 text-center font-bold text-green-800">
-                                You guessed it!
-                              </.box>
-                            <% else %>
-                              <.word_submission_form
-                                form={@guess_form}
-                                field={@guess_form[:guess]}
-                                id="guess-form"
-                                input_id="guess-input"
-                                button_id="guess-button"
-                                submit="guess"
-                                placeholder="Type your guess..."
-                                button_label="Guess"
-                                class="min-w-0 flex-1"
-                                hook="FlamingoWeb.ScribbleLive.GuessForm"
-                                mounted={JS.focus()}
-                              >
-                                <:prefix>
-                                  <span
-                                    id="guess-letter-count"
-                                    class="absolute left-0 top-full mt-1 font-hero text-sm leading-none font-medium text-black"
-                                  >
-                                  </span>
-                                </:prefix>
-                              </.word_submission_form>
-                            <% end %>
-                          <% end %>
-                        </div>
-                      <% end %>
+                  <% @choosing? -> %>
+                    <div class="stage-space">
+                      <.word_cards choices={@word_choices} />
                     </div>
+                  <% @phase == :word_choice -> %>
+                    <% picker = @players[@word_picker_id || @drawer_id] %>
+                    <div class="stage-space">
+                      <div class="word-wait">
+                        <div class="polaroid">
+                          <div class="snapshot">
+                            <.flamingo_avatar avatar={Map.get(picker, :avatar, %{})} label="" />
+                          </div>
+                          <p id="word-picker">{picker.name} is picking a word</p>
+                        </div>
+                      </div>
+                    </div>
+                  <% @game_variant == :coop and @phase == :turn_reveal -> %>
+                    <div class="stage-space">
+                      <.team_turn_results
+                        team_reveals={@team_reveals}
+                        players={@players}
+                        player_id={@player_id}
+                        current_round={@current_round}
+                      />
+                    </div>
+                  <% true -> %>
+                    <.drawing_canvas
+                      id="drawing-canvas"
+                      is_drawer={@canvas_drawer?}
+                      constraint={@constraint}
+                      spin_started_at={@spin_started_at}
+                      phase={@phase}
+                      show_toolbar={@toolbar?}
+                      palette={palette()}
+                    />
                 <% end %>
-              </div>
 
-              <.box class="relative z-10 flex min-h-0 w-full flex-1 flex-col bg-white p-0">
-                <p
-                  :if={@word_list_label}
-                  id="word-list-label"
-                  class="absolute -top-8 right-1 whitespace-nowrap text-xl leading-none font-black text-black"
-                >
-                  {@word_list_label}
-                </p>
-                <%!-- column-reverse anchors the scroll position to the bottom, so the
-                     browser keeps the newest message in view without any JS --%>
-                <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
-                  <div id="game-feed" phx-update="stream" class="mb-auto flex flex-col">
-                    <p
-                      :for={{dom_id, entry} <- @streams.feed}
-                      id={dom_id}
-                      class={[
-                        "p-1 text-xs",
-                        entry.kind == :system && "font-semibold text-pink-600",
-                        entry.kind == :correct && "font-semibold text-green-600",
-                        entry.kind == :like && "font-semibold text-emerald-600",
-                        entry.kind == :dislike && "font-semibold text-red-600",
-                        entry.kind == :close && "font-semibold text-amber-600",
-                        entry.kind == :guess && "text-foreground",
-                        entry.kind == :info && "text-gray-500"
-                      ]}
+                <div :if={@bar?} id="stage-bar" class="stage-bar">
+                  <span :if={@can_vote? && @phase == :turn_reveal}>Cast your vote</span>
+                  <div :if={@can_vote?} id="drawing-votes" class="flex shrink-0">
+                    <.button
+                      :for={{vote, icon} <- [{:down, :thumbs_down}, {:up, :thumbs_up}]}
+                      id={"vote-drawing-#{vote}"}
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      class="drawing-vote size-10"
+                      data-vote={vote}
+                      phx-click={
+                        JS.set_attribute({"aria-pressed", "false"}, to: "#drawing-votes button")
+                        |> JS.set_attribute({"aria-pressed", "true"})
+                        |> JS.push("vote_drawing")
+                        |> JS.transition("drawing-vote-pop",
+                          to: "#vote-drawing-#{vote} svg",
+                          time: 280,
+                          blocking: false
+                        )
+                      }
+                      phx-value-vote={vote}
+                      aria-label={"Thumbs #{vote}"}
+                      aria-pressed={to_string(@drawing_vote == vote)}
                     >
-                      {entry.text}
-                    </p>
+                      <.icon name={icon} class="size-5" />
+                    </.button>
                   </div>
+                  <%= cond do %>
+                    <% @participation == :spectator -> %>
+                      <p id="spectator-notice" class="flex items-center gap-2">
+                        <.icon name={:eye} class="size-5" />
+                        <%= cond do %>
+                          <% @game_variant != :coop -> %>
+                            Spectating this turn
+                          <% @teams[@player_id] -> %>
+                            Your team sits out this round
+                          <% true -> %>
+                            Spectating until the next game
+                        <% end %>
+                      </p>
+                    <% @phase == :turn_reveal and !@can_vote? -> %>
+                      <p>Players are voting on your drawing</p>
+                    <% @phase == :turn_reveal -> %>
+                    <% @team_finished? -> %>
+                      <p>Waiting for all teams to finish</p>
+                    <% @guessed? -> %>
+                      <p class="guessed">You guessed it!</p>
+                    <% true -> %>
+                      <.word_submission_form
+                        form={@guess_form}
+                        field={@guess_form[:guess]}
+                        id="guess-form"
+                        input_id="guess-input"
+                        button_id="guess-button"
+                        submit="guess"
+                        placeholder="Type your guess…"
+                        button_label="Guess"
+                        class="min-w-0 flex-1"
+                        hook="FlamingoWeb.ScribbleLive.GuessForm"
+                        mounted={JS.focus()}
+                      >
+                        <:prefix>
+                          <span id="guess-letter-count"></span>
+                        </:prefix>
+                      </.word_submission_form>
+                      <.button
+                        :if={@spin_holder == @player_id}
+                        id="use-spin"
+                        phx-click="use_spin"
+                        disabled={!@spin_available?}
+                        variant="neutral"
+                        class="gap-2"
+                        title="Spin the canvas once this round, before you guess correctly"
+                      >
+                        <.icon name={:refresh_cw} class="size-5" /> Spin
+                      </.button>
+                  <% end %>
                 </div>
-              </.box>
-            </div>
+              </div>
+            </section>
+
+            <aside class="game-chat">
+              <h2>Guesses</h2>
+              <%!-- column-reverse anchors the scroll position to the bottom, so the
+                   browser keeps the newest message in view without any JS --%>
+              <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
+                <div id="game-feed" phx-update="stream" class="game-feed">
+                  <.feed_entry
+                    :for={{dom_id, entry} <- @streams.feed}
+                    id={dom_id}
+                    entry={entry}
+                    player={if entry.kind == :guess, do: @players[entry.author.id]}
+                    own={entry.kind == :guess and entry.author.id == @player_id}
+                  />
+                </div>
+              </div>
+            </aside>
           </div>
         </div>
       <% end %>
@@ -1112,6 +1047,7 @@ defmodule FlamingoWeb.ScribbleLive do
                 if id == snapshot.word_list, do: label
               end)
           ),
+        turn_start_time: snapshot.turn_start_time,
         turn_end_time: snapshot.turn_end_time,
         word: snapshot.word,
         show_word: snapshot.word_visible?,
@@ -1125,9 +1061,13 @@ defmodule FlamingoWeb.ScribbleLive do
     socket = stream(socket, :feed, new_feed)
 
     socket =
-      if snapshot.turn_end_time && snapshot.phase in [:word_choice, :playing, :turn_reveal] &&
+      if snapshot.turn_end_time &&
+           snapshot.phase in [:word_choice, :playing, :turn_reveal] &&
            (initial? || old_phase != snapshot.phase || old_turn_end_time != snapshot.turn_end_time) do
-        push_event(socket, "set_timer", %{end_time: DateTime.to_iso8601(snapshot.turn_end_time)})
+        push_event(socket, "set_timer", %{
+          start_time: DateTime.to_iso8601(snapshot.turn_start_time),
+          end_time: DateTime.to_iso8601(snapshot.turn_end_time)
+        })
       else
         socket
       end

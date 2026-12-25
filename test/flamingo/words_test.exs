@@ -3,6 +3,12 @@ defmodule Flamingo.WordsTest do
 
   alias Flamingo.Words
 
+  test "built-in prompts fit within 30 characters" do
+    for {_label, id} <- Words.word_list_options(), id != :custom do
+      assert [] == Enum.filter(all_words(id), &(String.length(&1) > 30))
+    end
+  end
+
   test "mask preserves punctuation and reveals by grapheme index" do
     word = "e\u0301's-猫2!"
 

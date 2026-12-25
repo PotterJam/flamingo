@@ -48,7 +48,7 @@ An American in Paris
 An Education
 An Officer and a Gentleman
 Anatomy of a Fall
-Anchorman: The Legend of Ron Burgundy
+Anchorman
 Animal House
 Annie
 Annie Hall
@@ -62,7 +62,7 @@ Arthur
 As Good as It Gets
 Atomic Blonde
 Attack the Block
-Austin Powers: International Man of Mystery
+Austin Powers
 Avatar
 Awakenings
 Babe
@@ -83,12 +83,13 @@ Before Sunrise
 Being John Malkovich
 Ben-Hur
 Bend It Like Beckham
+Benjamin Button
 Beverly Hills Cop
 Big
 Big Fish
 Big Hero 6
 Billy Elliot
-Birdman or (The Unexpected Virtue of Ignorance)
+Birdman
 Black Hawk Down
 Black Panther
 Black Swan
@@ -124,11 +125,10 @@ Brooklyn
 Bruce Almighty
 Bull Durham
 Bullitt
-Butch Cassidy and the Sundance Kid
 Caddyshack
 Call Me by Your Name
 Capote
-Captain America: The First Avenger
+Captain America
 Captain Fantastic
 Captain Phillips
 Carol
@@ -150,7 +150,7 @@ Citizen Kane
 City Lights
 City of God
 Clerks
-Close Encounters of the Third Kind
+Close Encounters
 Clueless
 Coach Carter
 Coco
@@ -191,12 +191,12 @@ District 9
 Django Unchained
 Do the Right Thing
 Doctor Zhivago
-Dodgeball: A True Underdog Story
+Dodgeball
 Dog Day Afternoon
 Donnie Brasco
 Donnie Darko
 Downfall
-Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb
+Dr. Strangelove
 Dreamgirls
 Drive
 Driving Miss Daisy
@@ -216,9 +216,8 @@ Encanto
 Enchanted
 Enemy at the Gates
 Erin Brockovich
-Eternal Sunshine of the Spotless Mind
+Eternal Sunshine
 Everest
-Everything Everywhere All at Once
 Ex Machina
 Eyes Wide Shut
 Face/Off
@@ -285,7 +284,7 @@ Halloween
 Hannah and Her Sisters
 Happy Gilmore
 Harold and Maude
-Harry Potter and the Sorcerer's Stone
+Harry Potter
 Heat
 Heathers
 Hell or High Water
@@ -307,7 +306,6 @@ How to Lose a Guy in 10 Days
 How to Train Your Dragon
 Hugo
 I Am Legend
-I Know What You Did Last Summer
 I, Robot
 I, Tonya
 Ice Age
@@ -315,7 +313,6 @@ In Bruges
 In the Heat of the Night
 Inception
 Independence Day
-Indiana Jones and the Raiders of the Lost Ark
 Inside Llewyn Davis
 Inside Man
 Inside Out
@@ -364,7 +361,7 @@ Lilo & Stitch
 Little Miss Sunshine
 Little Shop of Horrors
 Little Women
-Lock, Stock and Two Smoking Barrels
+Lock Stock
 Logan
 Lone Survivor
 Lost in Translation
@@ -381,7 +378,7 @@ Manhattan
 Marie Antoinette
 Marriage Story
 Mary Poppins
-Master and Commander: The Far Side of the World
+Master and Commander
 Matilda
 Mean Girls
 Meet Me in St. Louis
@@ -407,7 +404,7 @@ Moneyball
 Monster
 Monster's Ball
 Monsters, Inc.
-Monty Python and the Holy Grail
+Monty Python & the Holy Grail
 Moonlight
 Moonstruck
 Moulin Rouge!
@@ -441,7 +438,6 @@ On the Waterfront
 Once
 Once Upon a Time in America
 Once Upon a Time in Hollywood
-One Flew Over the Cuckoo's Nest
 Oppenheimer
 Ordinary People
 Paddington
@@ -454,7 +450,7 @@ Patton
 Peter Pan
 Philadelphia
 Pinocchio
-Pirates of the Caribbean: The Curse of the Black Pearl
+Pirates of the Caribbean
 Pitch Perfect
 Planet of the Apes
 Platoon
@@ -467,12 +463,14 @@ Predator
 Pretty in Pink
 Pretty Woman
 Primal Fear
+Priscilla, Queen of the Desert
 Prisoners
 Promising Young Woman
 Psycho
 Pulp Fiction
 Punch-Drunk Love
 Raging Bull
+Raiders of the Lost Ark
 Rain Man
 Raising Arizona
 Ratatouille
@@ -529,7 +527,7 @@ Skyfall
 Sleepless in Seattle
 Slumdog Millionaire
 Smile
-Snow White and the Seven Dwarfs
+Snow White
 Some Like It Hot
 Something's Gotta Give
 Soul
@@ -564,11 +562,9 @@ The 40-Year-Old Virgin
 The 400 Blows
 The Abyss
 The Addams Family
-The Adventures of Priscilla, Queen of the Desert
 The African Queen
 The Apartment
 The Artist
-The Assassination of Jesse James by the Coward Robert Ford
 The Babadook
 The Bad News Bears
 The Banshees of Inisherin
@@ -589,14 +585,13 @@ The Bucket List
 The Cable Guy
 The Cannonball Run
 The Cell
-The Chronicles of Narnia: The Lion, the Witch and the Wardrobe
+The Chronicles of Narnia
 The Color Purple
 The Commitments
 The Conjuring
 The Conversation
 The Craft
 The Crying Game
-The Curious Case of Benjamin Button
 The Da Vinci Code
 The Dark Knight
 The Deer Hunter
@@ -656,12 +651,11 @@ The Little Mermaid
 The Lives of Others
 The Lobster
 The Longest Day
-The Lord of the Rings: The Fellowship of the Ring
+The Lord of the Rings
 The Lost Boys
 The Machinist
 The Maltese Falcon
 The Man Who Knew Too Much
-The Man Who Shot Liberty Valance
 The Manchurian Candidate
 The Martian
 The Mask
@@ -669,7 +663,7 @@ The Matrix
 The Menu
 The Miracle Worker
 The Muppet Movie
-The Naked Gun: From the Files of Police Squad!
+The Naked Gun
 The NeverEnding Story
 The Nice Guys
 The Nightmare Before Christmas
@@ -708,7 +702,6 @@ The Sandlot
 The Santa Clause
 The Searchers
 The Secret Garden
-The Secret Life of Walter Mitty
 The Shawshank Redemption
 The Shining
 The Silence of the Lambs
@@ -726,7 +719,6 @@ The Third Man
 The Thomas Crown Affair
 The Town
 The Transporter
-The Treasure of the Sierra Madre
 The Truman Show
 The Untouchables
 The Usual Suspects
@@ -746,7 +738,7 @@ Thelma & Louise
 There Will Be Blood
 There's Something About Mary
 This Is Spinal Tap
-Three Billboards Outside Ebbing, Missouri
+Three Billboards
 Three Men and a Baby
 Titanic
 To Catch a Thief
@@ -786,7 +778,7 @@ White Christmas
 Who Framed Roger Rabbit
 Wild at Heart
 Wild Wild West
-Willy Wonka & the Chocolate Factory
+Willy Wonka
 Witness
 Working Girl
 Wreck-It Ralph

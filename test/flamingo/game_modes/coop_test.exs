@@ -84,7 +84,7 @@ defmodule Flamingo.GameModes.CoopTest do
     assert {:error, :invalid_guess} = Coop.command(state, "4", {:guess, "  "}, context)
     state = command(state, "4", {:guess, "cow"}, context)
     state = command(state, "4", {:guess, "dot"}, context)
-    assert "Player 4: cow" in texts(state, "2", context)
+    assert "cow" in texts(state, "2", context)
     assert "dot was close!" in texts(state, "4", context)
     refute Enum.any?(texts(state, "2", context), &(&1 =~ "dot"))
 

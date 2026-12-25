@@ -31,6 +31,7 @@ defmodule Flamingo.Feed do
     case format_event(event, viewer) do
       nil -> nil
       {kind, text} -> %{id: id, kind: kind, text: text}
+      {kind, text, author} -> %{id: id, kind: kind, text: text, author: author}
     end
   end
 
@@ -38,9 +39,10 @@ defmodule Flamingo.Feed do
   defp format_event({:player_left, _player_id, name}, _viewer), do: {:info, "#{name} left"}
 
   defp format_event({:new_turn, _player_id, name}, _viewer),
-    do: {:system, "It's #{name}'s turn to draw"}
+    do: {:turn, "It's #{name}'s turn to draw"}
 
-  defp format_event({:guess, _player_id, name, text}, _viewer), do: {:guess, "#{name}: #{text}"}
+  defp format_event({:guess, player_id, name, text}, _viewer),
+    do: {:guess, text, %{id: player_id, name: name}}
 
   defp format_event({:close_guess, player_id, guess}, viewer) when player_id == viewer,
     do: {:close, "#{guess} was close!"}
