@@ -64,12 +64,13 @@ const steps = (walk: string, jump: string): Step[] => [
   {
     target: WIZARD,
     // Follows the aiming chosen in the menu (`spellslingers_aim_mode`, classic unless set otherwise).
-    text:
-      localStorage.getItem("spellslingers_aim_mode") === "hold"
+    get text() {
+      return localStorage.getItem("spellslingers_aim_mode") === "hold"
         ? "Hold the mouse button or Space to charge, then let go to throw. Right-click or Esc cancels. Esc on its own opens the menu."
         : localStorage.getItem("spellslingers_aim_mode") === "drag"
           ? "Press and drag back like a slingshot: the further you pull, the harder, and the dots show exactly where it flies. Let go to throw. Right-click or Esc cancels. Esc on its own opens the menu."
-          : "Swing the crosshair with the mouse, fine-tune with the up and down arrows. Hold Space or the mouse button to fire: let go early for a softer shot, or it fires itself when the bar is full. Watch the wind meter. Esc on its own opens the menu.",
+          : "Swing the crosshair with the mouse, fine-tune with the up and down arrows. Hold Space or the mouse button to fire: let go early for a softer shot, or it fires itself when the bar is full. Watch the wind meter. Esc on its own opens the menu.";
+    },
     place: besideWizard,
     done: () => false,
   },
@@ -87,8 +88,12 @@ const start = (hook: TourHook) => {
   let raf = 0;
 
   const seen: Seen = { aimed: 0, keys: new Set(), spells: false };
-  const onMove = () => (seen.aimed += 1);
-  const onKey = (event: KeyboardEvent) => seen.keys.add(event.key.toLowerCase());
+  const onMove = () => {
+    if (!coach.hidden) seen.aimed += 1;
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (!coach.hidden) seen.keys.add(event.key.toLowerCase());
+  };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("keydown", onKey);
 
@@ -114,6 +119,8 @@ const start = (hook: TourHook) => {
       </div>`;
   };
 
+  window.addEventListener("arena:aim-mode", draw);
+
   // Pointing at the wizard brings the camera back round to it when it is out of view,
   // and the camera keeps following it from there; a cast in flight still takes the camera.
   let lookedAt = 0;
@@ -126,7 +133,7 @@ const start = (hook: TourHook) => {
   };
 
   const place = () => {
-    seen.spells ||= spellsOpen();
+    seen.spells ||= !coach.hidden && spellsOpen();
     if (!coach.hidden && list[step].done(seen)) {
       // A beat to see the hint go, then the next one.
       seen.aimed = 0;
@@ -170,6 +177,7 @@ const start = (hook: TourHook) => {
     cancelAnimationFrame(raf);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("keydown", onKey);
+    window.removeEventListener("arena:aim-mode", draw);
     hole.remove();
     coach.remove();
     hook.stop = undefined;
