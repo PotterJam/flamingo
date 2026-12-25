@@ -18,7 +18,7 @@ def ink(image, weight):
     rim = np.asarray(mask.filter(ImageFilter.GaussianBlur(weight))) > 30
     adjacent = np.asarray(ids.filter(ImageFilter.MaxFilter(7)))
     seam = (adjacent > pixels[:, :, 2]) & (adjacent != 4)
-    return pack(pixels, np.where(inside, seam, rim), 9, scene.frame_current)
+    return pack(pixels, np.where(inside, seam, rim), 11, scene.frame_current)
 
 
 scene = bpy.context.scene
