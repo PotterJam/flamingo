@@ -1064,7 +1064,8 @@ defmodule FlamingoWeb.SpellslingersComponents do
         [{text, nil}]
 
       _ ->
-        pattern = names |> Enum.map(&Regex.escape/1) |> Enum.join("|") |> Regex.compile!()
+        alternatives = Enum.map_join(names, "|", &Regex.escape/1)
+        pattern = Regex.compile!("(?<!\\w)(?:#{alternatives})(?!\\w)", "u")
 
         pattern
         |> Regex.split(text, include_captures: true, trim: true)

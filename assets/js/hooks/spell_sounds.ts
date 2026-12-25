@@ -239,7 +239,8 @@ export function createSpellSounds(volume: () => number, voiceOf: (spell: string)
     // One flight ending: a blast, a landing, or a fizzle where it fell out of the world.
     land(segment: Segment) {
       const { spell, hit, radius } = segment;
-      if ((spell === "fuserune" || spell === "hexhare") && hit && radius === 0) {
+      const blasts = (voiceOf(spell)?.radius ?? 0) > 0;
+      if (blasts && hit && radius === 0) {
         tone({ wave: "triangle", from: 500, to: 260, dur: 0.1, gain: 0.25 });
         hiss({ filter: "bandpass", from: 1200, q: 2, dur: 0.08, gain: 0.3 });
       } else if ((spell === "holyorb" || spell === "anvil") && hit && radius > 0) {
@@ -252,7 +253,7 @@ export function createSpellSounds(volume: () => number, voiceOf: (spell: string)
       } else if (!hit) {
         hiss({ filter: "bandpass", from: 1600, to: 350, q: 1.5, dur: 0.45, gain: 0.6 });
         tone({ from: 700, to: 220, dur: 0.18, gain: 0.16 });
-      } else if ((voiceOf(spell)?.radius ?? 0) > 0) {
+      } else if (blasts) {
         explosion(schoolOf(spell), radius, meteor(spell));
       } else if (spell === "slab") {
         tone({ from: 200, to: 90, dur: 0.15, gain: 0.35 });
