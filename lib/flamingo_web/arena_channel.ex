@@ -35,8 +35,9 @@ defmodule FlamingoWeb.ArenaChannel do
         },
         socket
       )
-      when is_integer(seq) and x in -1..1 and y in -1..1 and is_number(aim) and
-             is_boolean(fire) and is_boolean(throw) and is_boolean(toss) and is_boolean(dash) and
+      when seq in 0..0xFFFFFFFF and x in -1..1 and y in -1..1 and is_number(aim) and
+             abs(aim) <= 7 and is_boolean(fire) and is_boolean(throw) and is_boolean(toss) and
+             is_boolean(dash) and
              is_boolean(reload) and is_number(view) do
     Rooms.input(socket.assigns.room_id, %{
       seq: seq,
