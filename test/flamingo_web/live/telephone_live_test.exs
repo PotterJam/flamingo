@@ -221,7 +221,6 @@ defmodule FlamingoWeb.TelephoneLiveTest do
     assert has_element?(host, "#telephone-guess-phase")
     assert has_element?(host, "#telephone-guess-drawing")
     assert has_element?(host, "#telephone-guess-drawing:not([data-final-drawing-events='[]'])")
-    assert has_element?(host, "#telephone-guess-drawing svg polyline")
     assert has_element?(host, "#telephone-guess-form")
 
     host

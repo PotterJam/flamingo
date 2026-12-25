@@ -141,7 +141,6 @@ defmodule FlamingoWeb.TelephoneComponents do
         >
           <div class="relative mx-auto aspect-[7/5] w-full max-w-[700px] bg-white">
             <canvas width="700" height="500" class="absolute inset-0 h-full w-full"></canvas>
-            <.drawing_fallback ops={drawing_ops(@assignment)} />
           </div>
         </div>
         <%= if @submitted do %>
@@ -271,7 +270,6 @@ defmodule FlamingoWeb.TelephoneComponents do
             >
               <div class="relative aspect-[7/5] w-full border-2 border-border bg-white">
                 <canvas width="700" height="500" class="absolute inset-0 h-full w-full"></canvas>
-                <.drawing_fallback ops={@final_entry.value || []} />
               </div>
             </div>
           <% else %>
@@ -415,7 +413,6 @@ defmodule FlamingoWeb.TelephoneComponents do
               >
                 <div class="relative aspect-[7/5] w-full bg-white">
                   <canvas width="700" height="500" class="absolute inset-0 h-full w-full"></canvas>
-                  <.drawing_fallback ops={entry.value || []} />
                 </div>
               </div>
             <% else %>
@@ -697,90 +694,11 @@ defmodule FlamingoWeb.TelephoneComponents do
     """
   end
 
-  attr :ops, :list, required: true
-
-  def drawing_fallback(assigns) do
-    assigns = assign(assigns, :marks, svg_marks(assigns.ops))
-
-    ~H"""
-    <svg
-      :if={@marks != []}
-      class="pointer-events-none absolute inset-0 z-10 h-full w-full"
-      viewBox="0 0 700 500"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <%= for mark <- @marks do %>
-        <polyline
-          :if={mark.type == :stroke}
-          points={mark.points}
-          fill="none"
-          stroke={mark.color}
-          stroke-width={mark.width}
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-        <circle
-          :if={mark.type == :dot}
-          cx={mark.x}
-          cy={mark.y}
-          r={mark.width / 2}
-          fill={mark.color}
-        />
-      <% end %>
-    </svg>
-    """
-  end
-
   defp source_text(nil), do: "No prompt was provided"
   defp source_text(%{source: source}), do: present_text(source && source.value)
   defp source_text(_), do: "No prompt was provided"
   defp drawing_json(%{source: %{value: value}}), do: Jason.encode!(value || [])
   defp drawing_json(_), do: "[]"
-  defp drawing_ops(%{source: %{value: value}}) when is_list(value), do: value
-  defp drawing_ops(_), do: []
-
-  defp svg_marks(ops) do
-    Enum.reduce(ops, [], fn
-      ["c"], _marks ->
-        []
-
-      ["p", color, width, coordinates], marks
-      when is_binary(color) and is_number(width) and is_list(coordinates) ->
-        case svg_points(coordinates) do
-          [{x, y}] ->
-            marks ++ [%{type: :dot, x: x, y: y, color: color, width: width}]
-
-          points when points != [] ->
-            encoded = Enum.map_join(points, " ", fn {x, y} -> "#{x},#{y}" end)
-            marks ++ [%{type: :stroke, points: encoded, color: color, width: width}]
-
-          [] ->
-            marks
-        end
-
-      _op, marks ->
-        marks
-    end)
-  end
-
-  defp svg_points([x, y | deltas]) when is_number(x) and is_number(y) do
-    {points, _last} =
-      deltas
-      |> Enum.chunk_every(2)
-      |> Enum.map_reduce({x, y}, fn
-        [dx, dy], {previous_x, previous_y} when is_number(dx) and is_number(dy) ->
-          point = {previous_x + dx, previous_y + dy}
-          {point, point}
-
-        _invalid, previous ->
-          {previous, previous}
-      end)
-
-    [{x, y} | points]
-  end
-
-  defp svg_points(_coordinates), do: []
 
   defp present_text(value) when is_binary(value),
     do: if(String.trim(value) == "", do: "A mysterious blank link", else: value)
