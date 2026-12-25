@@ -83,13 +83,13 @@ test("a wall opens at the top on the first hit and falls flat on the second", ()
   expect(Math.max(...levels(flight.data))).toBeLessThan(piece.h);
 });
 
-const demolish = (piece: Piece) => {
+const demolish = (piece: Piece, ...standing: Piece[]) => {
   const uploads: number[][] = [];
   const gl = {
     bindBuffer() {}, deleteBuffer() {}, deleteVertexArray() {},
     bufferData: (_: number, data: Float32Array) => uploads.push(Array.from(data)),
   };
-  const cover = { props: { tiles: [{ id: 0, piece, stage: 0 }] }, broken: new Map<number, number>(), revision: 0 };
+  const cover = { props: { tiles: [{ id: 0, piece, stage: 0 }] }, pieces: [piece, ...standing], broken: new Map<number, number>(), revision: 0 };
   const build = (name: string, w: number, h: number, damage: number) => {
     const m = model();
     if (name === "glass") partition(m, name, w, h);
@@ -101,12 +101,12 @@ const demolish = (piece: Piece) => {
 
   return {
     wreckage,
-    show(time: number, stage: number, direction?: number) {
+    show(time: number, stage: number, direction?: number, blasts?: Parameters<typeof advance>[1]) {
       cover.props.tiles[0].stage = stage;
       cover.broken = new Map(direction === undefined ? [] : [[0, direction]]);
       cover.revision++;
       uploads.length = 0;
-      advance(time);
+      advance(time, blasts);
       return uploads;
     },
   };
@@ -121,6 +121,28 @@ test("a corrected shot direction moves the debris without launching it again", (
     expect(predicted.show(1 + age, 0, 180)).toEqual(confirmed.show(1 + age, 0, 180));
     expect(predicted.wreckage.length).toBe(1);
   }
+});
+
+test("a blast hurls debris away from it, further than a shot but never through a wall", () => {
+  const blast = { x: -20, y: 30, pieces: [0], born: 1000, light: [] };
+  const wall: Piece = { ...pane, x: 70, w: 400, material: "concrete", hits: null };
+  const landed = (prop: ReturnType<typeof demolish>, blasts: typeof blast[]) => {
+    prop.show(1, 0, 0, blasts);
+    const [data] = prop.show(5, 0, 0, blasts);
+    return data.filter((_, i) => i % stride === 1).map(y => pane.x - y);
+  };
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  const shot = landed(demolish(pane), []);
+  const blown = landed(demolish(pane), [blast]);
+  const walled = landed(demolish(pane, wall), [blast]);
+  expect(mean(blown)).toBeGreaterThan(mean(shot) * 1.5);
+  expect(Math.max(...blown)).toBeGreaterThan(wall.x);
+  expect(Math.max(...walled)).toBeLessThan(wall.x + wall.h / 2);
+
+  const later = demolish(pane);
+  later.show(2, 0, undefined, [blast]);
+  expect(landed(later, [blast])).toEqual(shot);
 });
 
 test("a prop that skips a stage drops both parts at once, and a new round clears them", () => {

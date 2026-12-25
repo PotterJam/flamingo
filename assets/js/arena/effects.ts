@@ -1,5 +1,5 @@
 import type { Position } from "./rules";
-import type { Shot } from "./protocol";
+import type { Frame, Shot } from "./protocol";
 import { PULSE_MS } from "./pulse";
 
 const SPECK_MS = 210;
@@ -18,7 +18,7 @@ export const createEffects = () => {
   let impact: (Position & { id: string; angle: number; born: number }) | null = null;
   let nextFlash = 0;
   let flights: Flight[] = [];
-  let blasts: (Position & { born: number; light: Position[] })[] = [];
+  let blasts: (Position & { pieces: number[]; born: number; light: Position[] })[] = [];
   let splats: Splat[] = [];
   let pulses: (Position & { born: number })[] = [];
 
@@ -140,7 +140,8 @@ export const createEffects = () => {
     if (shot.lethal && shot.hit !== you) kill(at, angle);
   };
 
-  const explode = ({ x, y }: Position, born: number, light: Position[]) => blasts.push({ x, y, born, light });
+  const explode = ({ x, y, pieces }: Frame["blasts"][number], born: number, light: Position[]) =>
+    blasts.push({ x, y, pieces, born, light });
 
   const pulse = ({ x, y }: Position, born: number) => pulses.push({ x, y, born });
 

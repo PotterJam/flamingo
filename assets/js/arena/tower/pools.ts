@@ -40,6 +40,48 @@ void main(){
   result=vec4(power*reach*falloff*falloff*(.48+.52*incidence),bloom);
 }`;
 
+const shade = `precision highp float;
+uniform sampler2D heights;
+uniform vec4 lamp;
+uniform vec2 size;
+in vec2 point;
+out vec4 result;
+void main(){
+  vec2 delta=lamp.xy-point;
+  float distance=length(delta);
+  float z=texture(heights,point/size).g*64.;
+  float reach=1.;
+  for(int i=1;i<64;i++){
+    float t=float(i)/64.;
+    float top=texture(heights,(point+t*delta)/size).g*64.;
+    float blocker=smoothstep(2.,5.,distance*(1.-t));
+    reach=min(reach,1.-.84*blocker*smoothstep(0.,6.,top-mix(z,lamp.z,t)));
+  }
+  result=vec4(reach);
+}`;
+
+export const createBlastShadows = ({ gl, target, bind }: Device, world: World) => {
+  const map = target(Math.ceil(world.width / 2), Math.ceil(world.height / 2));
+  const program = linkProgram(gl, vertex, shade);
+  const lamp = gl.getUniformLocation(program, "lamp");
+  gl.useProgram(program);
+  gl.uniform2f(gl.getUniformLocation(program, "size"), world.width, world.height);
+  gl.uniform1i(gl.getUniformLocation(program, "heights"), 7);
+  bind(10, map.image);
+
+  return (lamps: Float32Array) => {
+    if (!lamps.length) return;
+    map.use();
+    gl.useProgram(program);
+    for (let i = 0; i < lamps.length; i += 4) {
+      gl.colorMask(i === 0, i === 4, i === 8, i === 12);
+      gl.uniform4fv(lamp, lamps, i, 4);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.colorMask(true, true, true, true);
+  };
+};
+
 export const createPools = ({ gl, target, bind }: Device, world: World) => {
   const map = target(Math.ceil(world.width / 2), Math.ceil(world.height / 2));
   const program = linkProgram(gl, vertex, fragment);

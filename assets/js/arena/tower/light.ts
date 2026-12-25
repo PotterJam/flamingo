@@ -41,10 +41,10 @@ uniform float cityTime;
 in vec3 p,n,paint;
 in vec2 reflection;
 flat in float material;
-uniform sampler2D spill, heights, pools;
+uniform sampler2D spill, heights, pools, shadows;
 uniform vec2 slope;
 uniform vec4 lamps[${maxLights}], colors[${maxLights}];
-uniform int count;
+uniform int count, blasts;
 out vec4 result;
 
 float hash(vec2 p){
@@ -126,7 +126,8 @@ void main(){
     vec4 light=colors[i];
     float diffuse=max(.12,dot(n,normalize(to)));
     float reach=1.;
-    for(int j=1;j<=6;j++){
+    if(i<blasts)reach=texture(shadows,uv)[i];
+    else for(int j=1;j<=6;j++){
       float t=float(j)/7.;
       float z=texture(heights,uv+t*to.xy/size).g*64.;
       float blocker=smoothstep(30.,43.,length(to.xy)*(1.-t));

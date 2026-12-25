@@ -272,7 +272,9 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
   };
   const flashes = new Map<Effects["blasts"][number], WebGLTexture>();
   let explosion: WebGLTexture | undefined;
-  const blasts = (time: number, { blasts }: Effects) => {
+  const blasts = (time: number, effects: Effects) => {
+    if (tower) return tower.blasts(time, effects, masked);
+    const { blasts } = effects;
     for (const [at, image] of flashes) {
       if (at.light.length && blasts.includes(at)) continue;
       gl.deleteTexture(image);
@@ -379,7 +381,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     camera = next;
     const capacity = Math.max(tiles.length, effects.splats.length) * 10;
     if (batch.length < capacity) batch = new Float32Array(capacity * 2);
-    if (!explosion && blast.complete && blast.naturalWidth) {
+    if (!tower && !explosion && blast.complete && blast.naturalWidth) {
       const sheet = layer(blast.naturalWidth, blast.naturalHeight);
       sheet.drawImage(blast, 0, 0);
       explosion = upload(sheet.canvas);
@@ -452,6 +454,7 @@ const prepare = (gl: WebGL2RenderingContext, world: World, { room, cover, blast 
     silhouette(impact);
     if (wall) stamp(wall, width / 2, height / 2, width, height);
     props("partitions");
+    if (!impact) tower?.glow(time, effects, !!seen, stage);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(film);

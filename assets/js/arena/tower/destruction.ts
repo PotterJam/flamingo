@@ -1,5 +1,7 @@
+import type { Effects } from "../effects";
 import type { Piece } from "../protocol";
 import type { Scene } from "../scene";
+import type { Position } from "../rules";
 import { fracture } from "./fracture";
 import { stride, type Model } from "./mesh";
 import { pack, tumble } from "./tumble";
@@ -32,22 +34,26 @@ export const destruction = (
     }
   }
 
-  const scatter = (tile: Tile, from: number, stage: number, born: number, direction?: number) => {
+  const scatter = (tile: Tile, from: number, stage: number, born: number, direction?: number, blast?: Position) => {
     const { id, piece } = tile;
     const { x, y, c, s, w, h } = piece;
     const debris = split(piece, from, direction === undefined ? stage : undefined);
-    const flight = tumble(debris, piece, id * 4 + stage, direction);
+    const radius = (w + h) / 2 + (blast ? 300 : 120);
+    const nearby = (other: Piece) => Math.hypot(other.x - x, other.y - y) < radius + (other.w + other.h) / 2;
+    const standing = blast ? cover.pieces.filter((other, i) => i !== id && !cover.broken.has(i) && nearby(other)) : [];
+    const flight = tumble(debris, piece, id * 4 + stage, direction, blast, standing);
     const { vao, buffer } = allocate();
     const shape = { vao, count: flight.data.length / stride, parts: [] };
-    return { id, tile, x, y, c, s, radius: (w + h) / 2 + 120, shape, buffer, stage, direction, born, flight };
+    return { id, tile, x, y, c, s, radius, shape, buffer, stage, direction, born, flight };
   };
 
   type Burst = Omit<ReturnType<typeof scatter>, "flight"> & { flight?: ReturnType<typeof tumble> };
   const wreckage: Burst[] = [];
   let previous: Map<number, number> | undefined;
   let revision = -1;
+  let advanced = -Infinity;
 
-  const reconcile = (time: number) => {
+  const reconcile = (time: number, blasts: Effects["blasts"]) => {
     const launched = new Map<number, number>();
     for (let i = wreckage.length - 1; i >= 0; i--) {
       const { id, tile, stage, direction, born, shape, buffer } = wreckage[i];
@@ -67,14 +73,17 @@ export const destruction = (
       if (!stage) continue;
       const from = wreckage.findLast(burst => burst.id === id)?.stage ?? 0;
       const born = launched.get(id) ?? (previous ? time : -Infinity);
-      if (stage > from) wreckage.push(scatter(tile, from, stage, born, direction));
+      if (stage > from) wreckage.push(scatter(tile, from, stage, born, direction, blasts.find(blast => blast.pieces.includes(id))));
     }
     previous = cover.broken;
     revision = cover.revision;
   };
 
-  const advance = (time: number) => {
-    if (previous !== cover.broken || revision !== cover.revision) reconcile(time);
+  const advance = (time: number, blasts: Effects["blasts"] = []) => {
+    if (previous !== cover.broken || revision !== cover.revision) {
+      reconcile(time, blasts.filter(({ born }) => born / 1000 > advanced));
+    }
+    advanced = time;
     for (const burst of wreckage) {
       if (!burst.flight) continue;
       const moving = burst.flight.pose(time - burst.born);
