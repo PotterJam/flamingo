@@ -2,7 +2,17 @@ defmodule Flamingo.GameModes.SpellslingersTest do
   use ExUnit.Case, async: true
 
   alias Flamingo.GameModes.Spellslingers
-  alias Flamingo.GameModes.Spellslingers.{Crates, Maps, Physics, Spells, Terrain, Timeline, Units}
+
+  alias Flamingo.GameModes.Spellslingers.{
+    Catalog,
+    Crates,
+    Maps,
+    Physics,
+    Spells,
+    Terrain,
+    Timeline,
+    Units
+  }
 
   defp roster(order, offline \\ []) do
     %{
@@ -496,6 +506,25 @@ defmodule Flamingo.GameModes.SpellslingersTest do
 
     {:ok, %{state: next}} = Spellslingers.timeout(boom, :arena_runes, context(r))
     assert next.current_id == second
+  end
+
+  test "a workshop egg goes off with its own damage, not the standard one's" do
+    {state, r} = started()
+    [first, second] = state.turn_order
+    egg = %{Catalog.spell("blastrune") | id: "idea_egg", damage: 10, knock: 0}
+
+    state =
+      calm(%{state | sudden_after: 99, community: [egg]}) |> flat(%{first => 100, second => 103})
+
+    {:ok, %{state: cast}} =
+      Spellslingers.command(state, first, {:cast, "idea_egg", 0, 0}, context(r, first))
+
+    assert [rune] = Spellslingers.view(cast, second, r).runes
+    refute Map.has_key?(rune, :spell)
+
+    {:ok, %{state: running}} = Spellslingers.timeout(cast, :arena_resolve, context(r))
+    {:ok, %{state: boom}} = Spellslingers.timeout(running, :arena_retreat, context(r))
+    assert boom.units[second].hp > 130
   end
 
   test "an egg laid in flight falls to the ground below, or into the sea" do

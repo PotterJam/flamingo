@@ -465,7 +465,7 @@ defmodule Flamingo.GameModes.Spellslingers do
       terrain: Terrain.encode_terrain(state.terrain),
       units: state.units |> Map.values() |> Enum.sort_by(& &1.id),
       crates: state.crates,
-      runes: state.runes,
+      runes: Enum.map(state.runes, &Map.delete(&1, :spell)),
       my_spells: arsenal(state),
       ammo: Map.get(state.ammo, viewer, %{}),
       quick_used: state.quick_used,

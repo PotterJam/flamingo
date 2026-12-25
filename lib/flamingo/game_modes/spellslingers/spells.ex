@@ -265,7 +265,7 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
   # The egg drops from under the caster, bounces and rolls down whatever slope it lands
   # on, falling off ledges, and waits wherever it stops for the end of their turn.
   # `spin` is how far it has rolled, so clients show it lying the way it stopped.
-  def effect(:blastrune, fx, actor, _spell, _angle, _power) do
+  def effect(:blastrune, fx, actor, spell, _angle, _power) do
     wizard = fx.state.units[actor]
     start = {wizard.x + 0.5, wizard.y - 0.5}
     {where, {x, y}, path} = Physics.roll_egg(fx.state, start, {0.0, 0.0})
@@ -273,7 +273,8 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
     who = Units.player_name(fx.state, actor)
 
     if where == :rest do
-      rune = %{owner: actor, x: x, y: y, spin: (x - elem(start, 0)) / Physics.egg_radius()}
+      spin = (x - elem(start, 0)) / Physics.egg_radius()
+      rune = %{owner: actor, x: x, y: y, spin: spin, spell: spell}
       rolled = if abs(y - elem(start, 1)) > 4, do: "drops an egg", else: "lays an egg"
       lay(fx, rune, "#{who} #{rolled}. It fizzes. Run!")
     else
@@ -378,13 +379,12 @@ defmodule Flamingo.GameModes.Spellslingers.Spells do
 
   def detonate_runes(state, owner) do
     {mine, others} = Enum.split_with(state.runes, &(&1.owner == owner))
-    spell = Catalog.spell("blastrune")
 
     state
     |> Map.put(:runes, others)
     |> Units.log("BOOM!")
     |> run(owner, "blastrune", nil, fn fx ->
-      Enum.reduce(mine, %{fx | shake: true}, fn rune, fx ->
+      Enum.reduce(mine, %{fx | shake: true}, fn %{spell: spell} = rune, fx ->
         fx =
           add_segment(fx, [{rune.x, rune.y}, {rune.x, rune.y}], 0, spell.id, spell.radius, true)
 
