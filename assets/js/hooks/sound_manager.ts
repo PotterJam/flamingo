@@ -7,6 +7,7 @@ interface SoundManagerHook {
   countdownTimer: number | null;
   countdownTurnEndTime: string | null;
   stopAllAudio?: () => void;
+  onVolumeChange: () => void;
   handleEvent: <T>(event: string, callback: (payload: T) => void) => void;
 }
 
@@ -192,7 +193,7 @@ const SoundManager = {
       }
     };
 
-    window.addEventListener("flamingo:volumechange", () => {
+    this.onVolumeChange = () => {
       if (soundIsMuted()) {
         stopAllAudio();
         wasMuted = true;
@@ -217,7 +218,8 @@ const SoundManager = {
       if (countdown && !countdown.paused) {
         countdown.volume = volumeLevel(COUNTDOWN_VOLUME);
       }
-    });
+    };
+    window.addEventListener("flamingo:volumechange", this.onVolumeChange);
 
     this.handleEvent("play_sound", ({ sound }: { sound: SoundKey }) => {
       if (soundIsMuted()) return;
@@ -267,6 +269,7 @@ const SoundManager = {
   },
 
   destroyed(this: SoundManagerHook) {
+    window.removeEventListener("flamingo:volumechange", this.onVolumeChange);
     if (this.stopAllAudio) {
       this.stopAllAudio();
     }
