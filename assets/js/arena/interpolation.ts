@@ -27,8 +27,9 @@ export const interpolate = (world: World) => {
     }
     origin = Math.min(origin, performance.now() - frame.tick * tickMs);
     frames.push(frame);
-    const oldest = renderTick() - KEEP_SHOT_TICKS;
-    while (frames.length > 2 && frames[0].tick <= oldest) frames.shift();
+    const now = renderTick();
+    const expired = ({ tick }: Frame) => tick <= now - (tick > presented ? world.tick_rate : KEEP_SHOT_TICKS);
+    while (frames.length > 2 && expired(frames[0])) frames.shift();
   };
 
   const pickups = (at: number, a: Frame, b?: Frame, t = 0) => {

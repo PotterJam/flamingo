@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createFog } from "./fog";
 import { createEffects } from "./effects";
 import { interpolate } from "./interpolation";
@@ -315,6 +315,26 @@ test("a pickup stays visible until the remote player reaches the collection tick
   expect(remote.snapshot(11).pickups).toEqual([]);
   remote.push({ ...frame, round: 2, tick: 12 });
   expect(remote.snapshot(11.5).pickups).toEqual(frame.pickups);
+});
+
+test("a blast survives a stalled screen, while a hidden tab keeps only the last second", () => {
+  const clock = spyOn(performance, "now");
+  const received = (ticks: number, blastAt: number) => {
+    const remote = interpolate(world);
+    for (let tick = 0; tick <= ticks; tick++) {
+      clock.mockReturnValue(tick * 1000 / world.tick_rate);
+      remote.push({
+        tick, round: 1, phase: "playing", countdown: null, players: [], winner: null, wins: {}, shots: [], broken: [], damage: {},
+        pickups: [], collected: [], pings: [], grenades: [], blasts: tick === blastAt ? [{ x: 0, y: 0, hits: [], pieces: [] }] : [],
+      });
+      if (tick < 20) remote.shots();
+    }
+    return remote.shots().due;
+  };
+
+  expect(received(20 + world.tick_rate * 0.7, 21).flatMap((frame) => frame.blasts).length).toBe(1);
+  expect(received(20 + world.tick_rate * 60, 21).length).toBeLessThanOrEqual(world.tick_rate);
+  clock.mockRestore();
 });
 
 test("a remote break and lethal spray arrive once with the tracer, even when rendering skips a tick", () => {
