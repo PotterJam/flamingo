@@ -331,6 +331,13 @@ const DrawingCanvas = {
       if (data.server_now !== undefined) this.clockOffset = data.server_now - Date.now();
       this.eventStack = [...data.events];
       this.redoStack = [];
+      if (this.constraint === "single_stroke") {
+        const last = this.eventStack.at(-1);
+        this.strokeUsed = this.isPainting = last !== undefined;
+        this.lastCoord = null;
+        if (last && "end_x" in last) this.lastCoord = { x: last.end_x, y: last.end_y };
+        if (last && "x" in last) this.lastCoord = { x: last.x, y: last.y };
+      }
       this.redraw();
       this.syncSpin();
     });
