@@ -38,7 +38,7 @@ def add(name, verts, polys, part):
     return ob
 
 
-for p in pickle.load(open('/tmp/new3d/parts.pkl', 'rb')):
+for p in pickle.load(open('/tmp/bunny3d/parts.pkl', 'rb')):
     v = p['verts']
     if p['mirror']:
         add(p['name'] + '.L', v, p['polys'], p)
@@ -48,4 +48,4 @@ print('OBJECTS', len(bpy.data.objects), 'FACES', sum(len(o.data.polygons) for o 
 if not os.environ.get('NORIG'):
     import rig; rig.build(scene)
 bpy.ops.outliner.orphans_purge(do_recursive=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.environ.get('OUT', '/tmp/new3d/model.blend'), compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.environ.get('OUT', '/tmp/bunny3d/model.blend'), compress=True)

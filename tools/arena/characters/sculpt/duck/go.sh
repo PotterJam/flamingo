@@ -5,6 +5,6 @@ B=~/blender/blender-5.3.1-linux-x64/blender
 only=("$1"); [ "$1" = all ] && only=()
 [ "$1" = none ] || ~/pv/bin/python sculpt.py "${only[@]}" || exit 1
 [ "$1" = none ] && [ -n "$KEEP" ] || $B -b --python-exit-code 1 -P assemble.py 2>&1 | grep -E "OBJECTS|Error|File|line|RIG"
-rm -rf /tmp/new3d/look; mkdir -p /tmp/new3d/look
-$B -b /tmp/new3d/model.blend --python-exit-code 1 -P look.py 2>&1 | grep -E "Error:|File \"|line [0-9]"
-magick montage $(echo $SHOTS | tr ',' '\n' | cut -d: -f1 | sed 's#.*#/tmp/new3d/look/&.png#') -tile ${COLS:-3}x -geometry +3+3 -quality 90 /tmp/new3d/look.jpg
+rm -rf /tmp/duck3d/look; mkdir -p /tmp/duck3d/look
+$B -b /tmp/duck3d/model.blend --python-exit-code 1 -P look.py 2>&1 | grep -E "Error:|File \"|line [0-9]"
+magick montage $(echo $SHOTS | tr ',' '\n' | cut -d: -f1 | sed 's#.*#/tmp/duck3d/look/&.png#') -tile ${COLS:-3}x -geometry +3+3 -quality 90 /tmp/duck3d/look.jpg

@@ -25,7 +25,7 @@ def shot(name, frame, az, el, dist, tz, clay=False):
     cam.location = Vector((0, 0, float(tz))) + d * float(dist)
     cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler() if float(el) < 89 else (0, 0, 0)
     sh.color_type = 'SINGLE' if clay else 'MATERIAL'; sh.single_color = (.62, .6, .58)
-    s.render.filepath = f"{os.environ.get('DIR', '/tmp/new3d/look')}/{name}.png"; bpy.ops.render.render(write_still=True)
+    s.render.filepath = f"{os.environ.get('DIR', '/tmp/duck3d/look')}/{name}.png"; bpy.ops.render.render(write_still=True)
 
 
 for line in os.environ['SHOTS'].split(','):

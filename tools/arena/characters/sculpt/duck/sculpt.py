@@ -16,7 +16,7 @@ def build(i):
 if __name__ == '__main__':
     only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
     ids = [i for i, d in enumerate(parts.PARTS) if not only or any(d['name'].startswith(o) for o in only)]
-    path = '/tmp/new3d/parts.pkl'; os.makedirs('/tmp/new3d', exist_ok=True)
+    path = '/tmp/duck3d/parts.pkl'; os.makedirs('/tmp/duck3d', exist_ok=True)
     kept = {d['name']: d for d in pickle.load(open(path, 'rb'))} if only and os.path.exists(path) else {}
     with Pool(4) as pool:
         for d, t in pool.imap_unordered(build, sorted(ids, key=lambda i: -(parts.PARTS[i].get('faces') or 0)), 1):
