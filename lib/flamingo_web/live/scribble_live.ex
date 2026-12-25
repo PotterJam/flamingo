@@ -1,7 +1,7 @@
 defmodule FlamingoWeb.ScribbleLive do
   use FlamingoWeb, :live_view
 
-  alias Flamingo.{DrawingShare, Rooms, Words}
+  alias Flamingo.{DrawingShare, GameHistory, Rooms, Words}
   alias FlamingoWeb.RoomRoute
 
   @palette ~w(
@@ -186,11 +186,12 @@ defmodule FlamingoWeb.ScribbleLive do
   attr :selected_player_id, :string, default: nil
 
   defp player_standings(assigns) do
+    scores = Map.new(assigns.final_players, fn {id, player} -> {id, player.score} end)
+
     assigns =
-      assign(
-        assigns,
-        :ranked_players,
-        Enum.sort_by(assigns.final_player_order, &(-Map.fetch!(assigns.final_players, &1).score))
+      assign(assigns,
+        ranked_players: Enum.sort_by(assigns.final_player_order, &(-Map.fetch!(scores, &1))),
+        placements: GameHistory.placements(scores)
       )
 
     ~H"""
@@ -198,7 +199,11 @@ defmodule FlamingoWeb.ScribbleLive do
       <.podium>
         <%= for {pid, idx} <- @ranked_players |> Enum.take(3) |> Enum.with_index() do %>
           <% player = Map.fetch!(@final_players, pid) %>
-          <li id={"final-score-row-#{pid}"} value={idx + 1} class={podium_slot_class(idx)}>
+          <li
+            id={"final-score-row-#{pid}"}
+            value={@placements[pid]}
+            class={podium_slot_class(idx)}
+          >
             <button
               type="button"
               class="podium-player relative flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-500"
@@ -207,7 +212,7 @@ defmodule FlamingoWeb.ScribbleLive do
               data-player-id={pid}
               data-selected={to_string(pid == @selected_player_id)}
               aria-pressed={to_string(pid == @selected_player_id)}
-              aria-label={"Rank #{idx + 1}: #{player.name}, #{player.score} points"}
+              aria-label={"Rank #{@placements[pid]}: #{player.name}, #{player.score} points"}
             >
               <span class={podium_label_class(idx)}>
                 <.flamingo_avatar
@@ -223,13 +228,13 @@ defmodule FlamingoWeb.ScribbleLive do
                   id={pid}
                 />
               </span>
-              <.podium_step rank={idx} />
+              <.podium_step rank={idx} label={@placements[pid]} />
             </button>
           </li>
         <% end %>
       </.podium>
       <ol id="final-remaining-players" start="4">
-        <%= for {pid, idx} <- @ranked_players |> Enum.drop(3) |> Enum.with_index(3) do %>
+        <%= for pid <- Enum.drop(@ranked_players, 3) do %>
           <li
             id={"final-score-row-#{pid}"}
             class={[
@@ -248,7 +253,7 @@ defmodule FlamingoWeb.ScribbleLive do
               aria-pressed={to_string(pid == @selected_player_id)}
             >
               <span class="text-lg">
-                {idx + 1}
+                {@placements[pid]}
               </span>
               <.flamingo_avatar
                 avatar={Map.get(Map.get(@final_players, pid), :avatar, %{})}
@@ -277,12 +282,18 @@ defmodule FlamingoWeb.ScribbleLive do
   attr :selected_player_id, :string, default: nil
 
   defp team_standings(assigns) do
-    ranked_teams =
+    team_scores =
       assigns.teams
       |> Map.values()
       |> Enum.uniq()
-      |> Enum.sort_by(&{-Map.get(assigns.team_scores, &1, 0), &1})
-      |> Enum.map(fn team ->
+      |> Map.new(&{&1, Map.get(assigns.team_scores, &1, 0)})
+
+    placements = GameHistory.placements(team_scores)
+
+    ranked_teams =
+      team_scores
+      |> Enum.sort_by(fn {team, score} -> {-score, team} end)
+      |> Enum.map(fn {team, score} ->
         members = Enum.filter(assigns.final_player_order, &(assigns.teams[&1] == team))
 
         votes = %{
@@ -293,7 +304,8 @@ defmodule FlamingoWeb.ScribbleLive do
         %{
           id: team,
           members: members,
-          score: Map.get(assigns.team_scores, team, 0),
+          score: score,
+          placement: placements[team],
           votes: votes,
           selected?: assigns.selected_player_id in members
         }
@@ -307,7 +319,7 @@ defmodule FlamingoWeb.ScribbleLive do
         <li
           :for={{team, idx} <- @ranked_teams |> Enum.take(3) |> Enum.with_index()}
           id={"final-team-row-#{team.id}"}
-          value={idx + 1}
+          value={team.placement}
           class={podium_slot_class(idx)}
         >
           <button
@@ -318,7 +330,7 @@ defmodule FlamingoWeb.ScribbleLive do
             data-team-id={team.id}
             data-selected={to_string(team.selected?)}
             aria-pressed={to_string(team.selected?)}
-            aria-label={"Rank #{idx + 1}: Team #{team.id}, #{team.score} points"}
+            aria-label={"Rank #{team.placement}: Team #{team.id}, #{team.score} points"}
           >
             <span class={podium_label_class(idx)}>
               <.team_avatars team={team} players={@final_players} />
@@ -330,13 +342,13 @@ defmodule FlamingoWeb.ScribbleLive do
                 id={"team-#{team.id}"}
               />
             </span>
-            <.podium_step rank={idx} />
+            <.podium_step rank={idx} label={team.placement} />
           </button>
         </li>
       </.podium>
       <ol id="final-remaining-teams" start="4">
         <li
-          :for={{team, idx} <- @ranked_teams |> Enum.drop(3) |> Enum.with_index(3)}
+          :for={team <- Enum.drop(@ranked_teams, 3)}
           id={"final-team-row-#{team.id}"}
           class={[
             "flex min-w-0 items-center transition-colors",
@@ -353,7 +365,7 @@ defmodule FlamingoWeb.ScribbleLive do
             data-selected={to_string(team.selected?)}
             aria-pressed={to_string(team.selected?)}
           >
-            <span class="text-lg">{idx + 1}</span>
+            <span class="text-lg">{team.placement}</span>
             <.team_avatars team={team} players={@final_players} />
             <span class="min-w-0 flex-1 truncate font-bold">Team {team.id}</span>
             <.drawing_votes votes={team.votes} id={"final-votes-team-#{team.id}"} />
