@@ -71,6 +71,7 @@ defmodule Flamingo.GameModes.Spellslingers.Sandbox do
       :participation,
       :crates,
       :map_id,
+      :look,
       :quick_used,
       :runes,
       :retreat,

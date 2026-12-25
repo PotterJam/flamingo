@@ -882,9 +882,14 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.SpellsLive do
 
   defp move(socket, command) do
     case Sandbox.move(socket.assigns.arena, command) do
-      {:ok, arena} -> {:noreply, socket |> assign(:arena, arena) |> push_arena()}
-      {:error, :blocked} -> {:noreply, push_event(socket, "arena_blocked", %{})}
-      {:error, _} -> {:noreply, socket}
+      {:ok, arena} ->
+        {:noreply, socket |> assign(:arena, arena) |> push_arena()}
+
+      {:error, :blocked} ->
+        {:noreply, push_event(socket, "arena_blocked", %{jump: match?({:jump, _, _}, command)})}
+
+      {:error, _} ->
+        {:noreply, socket}
     end
   end
 

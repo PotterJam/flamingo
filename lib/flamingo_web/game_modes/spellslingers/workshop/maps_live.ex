@@ -517,7 +517,8 @@ defmodule FlamingoWeb.GameModes.Spellslingers.Workshop.MapsLive do
       {:ok,
        socket
        |> assign(:opened, idea)
-       |> assign_form(Map.put(socket.assigns.form.params, "id", MapIdeas.arena_id(idea))),
+       |> assign_form(Map.put(socket.assigns.form.params, "id", MapIdeas.arena_id(idea)))
+       |> push_look(),
        "Sent #{idea.name} for review. A developer will play it and may make it an arena for everyone."}
     end
   end
