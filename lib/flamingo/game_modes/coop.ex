@@ -218,7 +218,7 @@ defmodule Flamingo.GameModes.Coop do
     game = state.games[team]
 
     cond do
-      not ((state.phase in [:word_choice, :playing] and game) &&
+      not (state.phase in [:word_choice, :playing] and game != nil and
                (id == game.drawer_id or team_ids(state, team, context.roster) == [game.drawer_id])) ->
         ok(state)
 

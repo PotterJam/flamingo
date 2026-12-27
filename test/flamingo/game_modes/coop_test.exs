@@ -247,22 +247,30 @@ defmodule Flamingo.GameModes.CoopTest do
     assert Coop.view(state, "6", context.roster).participation == :spectator
     assert Coop.view(state, "6", context.roster).word == nil
     assert Coop.view(state, "6", context.roster).current_drawing == []
-    roster = context.roster
 
-    removed = %{
-      context
-      | roster: %{
-          roster
-          | players: Map.delete(roster.players, "1"),
-            player_order: List.delete(roster.player_order, "1")
-        }
-    }
+    without = fn context, id ->
+      %{
+        context
+        | roster: %{
+            context.roster
+            | players: Map.delete(context.roster.players, id),
+              player_order: List.delete(context.roster.player_order, id)
+          }
+      }
+    end
 
+    context = without.(context, "6")
+    {:ok, %{state: state}} = Coop.remove_member(state, "6", newcomer, context)
+    assert Coop.view(state, "1", context.roster).phase == :word_choice
+    removed = without.(context, "1")
     {:ok, %{state: state}} = Coop.remove_member(state, "1", %{id: "1", name: "Player 1"}, removed)
     assert Coop.view(state, "3", removed.roster).phase == :playing
     assert Coop.view(state, "3", removed.roster).word == "cat"
     assert Coop.view(state, "2", removed.roster).participation == :spectator
     assert "Player 1 left" in texts(state, "4", removed)
+    removed = without.(removed, "2")
+    {:ok, %{state: state}} = Coop.remove_member(state, "2", %{id: "2", name: "Player 2"}, removed)
+    assert Coop.view(state, "3", removed.roster).phase == :playing
     {:ok, %{state: state}} = Coop.command(state, "5", {:guess, "cat"}, removed)
     assert Coop.view(state, "4", removed.roster).team_scores == %{1 => 0, 2 => 400}
     assert Coop.view(state, "4", removed.roster).phase == :turn_reveal
