@@ -96,6 +96,7 @@ defmodule FlamingoWeb.ScribbleLive do
   attr :selected_drawing_index, :integer, required: true
   attr :teams, :map, default: %{}
   slot :inner_block, required: true
+  slot :chart
 
   defp final_results(assigns) do
     selected_drawings =
@@ -106,35 +107,35 @@ defmodule FlamingoWeb.ScribbleLive do
     assigns =
       assign(assigns,
         selected_drawings: selected_drawings,
+        entrant_count:
+          if(assigns.teams == %{},
+            do: map_size(assigns.final_players),
+            else: assigns.teams |> Map.values() |> Enum.uniq() |> length()
+          ),
         drawing: drawing,
         share_url: drawing && drawing_share_url(drawing, assigns.final_players),
         artist: drawing && assigns.final_players[drawing.drawer_id]
       )
 
     ~H"""
-    <div class="flex min-h-dvh w-full items-center justify-center p-4 sm:p-8">
-      <.card class="grid w-full max-w-6xl overflow-hidden bg-white p-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div
-          id="final-leaderboard"
-          class="flex min-h-0 min-w-0 flex-col border-b-2 border-border lg:border-r-2 lg:border-b-0"
-        >
-          <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-4">
-            <h2 class="px-4 pt-4 text-3xl font-bold">Results</h2>
+    <div class="scribble-game">
+      <div class="game-results">
+        <div id="final-leaderboard" style={"--rows: #{max(@entrant_count - 3, 0)}"}>
+          <div class="final-standings">
+            <h2>Results</h2>
             {render_slot(@inner_block)}
           </div>
-          <div class="mt-auto border-t-2 border-border">
+          <div :if={@chart != []} class="final-chart">{render_slot(@chart)}</div>
+          <div class="final-foot">
             <.button
               :if={@player_id == @host_id}
               id="return-to-lobby"
               phx-click="return_to_lobby"
               variant="ghost"
-              class="flex w-full items-center justify-start gap-2 rounded-none border-0! px-3! py-2!"
             >
-              <.icon name={:arrow_left} class="h-5 w-5" /> Back to lobby
+              <.icon name={:arrow_left} class="size-5" /> Back to lobby
             </.button>
-            <p :if={@player_id != @host_id} class="px-3 py-2 text-sm text-gray-600">
-              Waiting for the host to return to the lobby.
-            </p>
+            <p :if={@player_id != @host_id}>Waiting for the host to return to the lobby.</p>
           </div>
         </div>
 
@@ -161,20 +162,15 @@ defmodule FlamingoWeb.ScribbleLive do
           <:subtitle :if={@teams != %{} && @artist}>
             <p
               id="final-drawing-artist"
-              class="mt-1 flex items-center justify-center gap-2 text-sm font-semibold text-gray-600"
+              class="flex items-center justify-center gap-2 font-semibold"
             >
-              <.flamingo_avatar
-                avatar={Map.get(@artist, :avatar, %{})}
-                class="h-7 w-7 shrink-0"
-                label={"#{@artist.name}'s avatar"}
-              />
-              <span class="min-w-0 truncate">
-                Drawn by <span class="font-bold text-black">{@artist.name}</span>
-              </span>
+              <.photo player={@artist} class="photo-small" />
+              <span class="min-w-0 truncate">Drawn by <strong>{@artist.name}</strong></span>
             </p>
           </:subtitle>
         </.drawing_showcase>
-      </.card>
+      </div>
+      <Layouts.sound_volume class="game-sound" slider_class="w-24" />
     </div>
     """
   end
@@ -194,7 +190,7 @@ defmodule FlamingoWeb.ScribbleLive do
 
     ~H"""
     <div id="final-score-rows" class="w-full">
-      <.podium>
+      <.podium class="min-w-0">
         <%= for {pid, idx} <- @ranked_players |> Enum.take(3) |> Enum.with_index() do %>
           <% player = Map.fetch!(@final_players, pid) %>
           <li
@@ -215,7 +211,7 @@ defmodule FlamingoWeb.ScribbleLive do
               <span class={podium_label_class(idx)}>
                 <.flamingo_avatar
                   avatar={Map.get(player, :avatar, %{})}
-                  class="h-10 w-10 shrink-0"
+                  class="shrink-0"
                   label={"#{player.name}'s avatar"}
                 />
                 <.podium_details
@@ -233,38 +229,23 @@ defmodule FlamingoWeb.ScribbleLive do
       </.podium>
       <ol id="final-remaining-players" start="4">
         <%= for pid <- Enum.drop(@ranked_players, 3) do %>
-          <li
-            id={"final-score-row-#{pid}"}
-            class={[
-              "flex min-w-0 items-center transition-colors",
-              pid == @selected_player_id && "bg-pink-100",
-              pid != @selected_player_id && "hover:bg-pink-50"
-            ]}
-          >
+          <li id={"final-score-row-#{pid}"}>
             <button
               type="button"
-              class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
+              class="final-row"
               phx-click="select_player"
               phx-value-player-id={pid}
               data-player-id={pid}
               data-selected={to_string(pid == @selected_player_id)}
               aria-pressed={to_string(pid == @selected_player_id)}
             >
-              <span class="text-lg">
-                {@placements[pid]}
-              </span>
-              <.flamingo_avatar
-                avatar={Map.get(Map.get(@final_players, pid), :avatar, %{})}
-                class="h-10 w-10 shrink-0"
-                label={"#{Map.get(@final_players, pid).name}'s avatar"}
-              />
-              <span class="min-w-0 flex-1 truncate font-bold">
-                {Map.get(@final_players, pid).name}
+              <b>{@placements[pid]}</b>
+              <.photo player={@final_players[pid]} />
+              <span class="min-w-0 flex-1 truncate">
+                {@final_players[pid].name}
               </span>
               <.drawing_votes votes={Map.fetch!(@final_players, pid)} id={"final-votes-#{pid}"} />
-              <span class="shrink-0 text-pink-500 font-semibold">
-                {Map.get(@final_players, pid).score}
-              </span>
+              <strong>{@final_players[pid].score}</strong>
             </button>
           </li>
         <% end %>
@@ -313,7 +294,7 @@ defmodule FlamingoWeb.ScribbleLive do
 
     ~H"""
     <div id="final-team-rows" class="w-full">
-      <.podium>
+      <.podium class="min-w-0">
         <li
           :for={{team, idx} <- @ranked_teams |> Enum.take(3) |> Enum.with_index()}
           id={"final-team-row-#{team.id}"}
@@ -348,26 +329,21 @@ defmodule FlamingoWeb.ScribbleLive do
         <li
           :for={team <- Enum.drop(@ranked_teams, 3)}
           id={"final-team-row-#{team.id}"}
-          class={[
-            "flex min-w-0 items-center transition-colors",
-            team.selected? && "bg-pink-100",
-            !team.selected? && "hover:bg-pink-50"
-          ]}
         >
           <button
             type="button"
-            class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-2 text-left"
+            class="final-row"
             phx-click="select_player"
             phx-value-player-id={hd(team.members)}
             data-team-id={team.id}
             data-selected={to_string(team.selected?)}
             aria-pressed={to_string(team.selected?)}
           >
-            <span class="text-lg">{team.placement}</span>
+            <b>{team.placement}</b>
             <.team_avatars team={team} players={@final_players} />
-            <span class="min-w-0 flex-1 truncate font-bold">Team {team.id}</span>
+            <span class="min-w-0 flex-1 truncate">Team {team.id}</span>
             <.drawing_votes votes={team.votes} id={"final-votes-team-#{team.id}"} />
-            <span class="shrink-0 font-semibold text-pink-500">{team.score}</span>
+            <strong>{team.score}</strong>
           </button>
         </li>
       </ol>
@@ -470,14 +446,15 @@ defmodule FlamingoWeb.ScribbleLive do
 
   defp podium_details(assigns) do
     ~H"""
-    <span class={[
-      "flex w-40 min-w-0 items-center text-sm sm:w-46 sm:text-base",
-      @rank == 1 && "justify-end text-right"
-    ]}>
-      <span class="podium-player-details relative flex min-w-0 items-center gap-1 sm:gap-2">
-        <span class="min-w-0 truncate font-bold" title={@name}>{@name}</span>
-        <.drawing_votes votes={@votes} id={"final-votes-#{@id}"} />
-        <span class="shrink-0 font-semibold text-pink-500">{@score}</span>
+    <span class={["final-details", @rank == 1 && "justify-end"]}>
+      <span class={[
+        "podium-player-details relative flex min-w-0 flex-col",
+        @rank == 1 && "items-end"
+      ]}>
+        <strong class="max-w-full truncate" title={@name}>{@name}</strong>
+        <span class="flex items-center gap-2">
+          {@score}<.drawing_votes votes={@votes} id={"final-votes-#{@id}"} />
+        </span>
       </span>
     </span>
     """
@@ -630,8 +607,8 @@ defmodule FlamingoWeb.ScribbleLive do
     <Layouts.app
       flash={@flash}
       background=""
-      show_logo={@phase == :game_ended}
-      show_sound_controls={@phase == :game_ended}
+      show_logo={false}
+      show_sound_controls={false}
     >
       <%= if @phase in [:word_choice, :playing, :turn_reveal] do %>
         <.flamingo_background mode={@mode} />
@@ -851,13 +828,14 @@ defmodule FlamingoWeb.ScribbleLive do
               selected_player_id={selected_player_id}
             />
           <% end %>
-          <.score_chart
-            :if={@score_history != []}
-            score_history={@score_history}
-            final_players={@final_players}
-            final_player_order={@final_player_order}
-            teams={if(@game_variant == :coop, do: @teams, else: %{})}
-          />
+          <:chart :if={@score_history != []}>
+            <.score_chart
+              score_history={@score_history}
+              final_players={@final_players}
+              final_player_order={@final_player_order}
+              teams={if(@game_variant == :coop, do: @teams, else: %{})}
+            />
+          </:chart>
         </.final_results>
       <% end %>
 
