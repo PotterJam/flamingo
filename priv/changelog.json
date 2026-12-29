@@ -1,5 +1,33 @@
 [
   {
+    "date": "2026-12-27",
+    "entries": [
+      {"type": "feature", "text": "Redesigned menus, lobbies and drawing-game screens give scores and drawings more room, with larger drawing previews in results."},
+      {"type": "fix", "text": "Teams no longer crashes when a late joiner or the last member of a team leaves."}
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "entries": [
+      {"type": "feature", "text": "Lobby guests can see the host's settings and how to play, and mode votes show who picked what."},
+      {"type": "fix", "text": "Hosting now passes to an online player immediately when the host disconnects."},
+      {"type": "fix", "text": "Scribble accepts guesses without accents, such as Les Miserables for Les Misérables."},
+      {"type": "fix", "text": "Scribble keeps departed players' correct guesses, ranks tied scores equally and ends games when only one player remains."},
+      {"type": "fix", "text": "Reloading One Stroke now continues the existing line instead of allowing a second stroke."},
+      {"type": "fix", "text": "Telephone drawing replays now show fill colours correctly without a static drawing covering the animation."},
+      {"type": "fix", "text": "Spellslingers custom eggs use their own damage, and decisive quick spells now finish the duel."},
+      {"type": "fix", "text": "The map workshop no longer overwrites another map, duplicates resubmitted drafts or loses recent edits when you press Play."},
+      {"type": "fix", "text": "Horse keeps traps in sync after rejoining and positions fallen runners and sounds correctly on larger levels."}
+    ]
+  },
+  {
+    "date": "2026-12-24",
+    "entries": [
+      {"type": "feature", "text": "Arena now has a 3D Twilight Tower, redrawn animals, Space to dash and late-round minimap pings."},
+      {"type": "feature", "text": "The Christmas event has ended, including seasonal game options, avatar accessories and Santa's Grotto."}
+    ]
+  },
+  {
     "date": "2026-12-20",
     "entries": [
       {"type": "feature", "text": "Arena adds throwable shotguns, 16-player matches in Santa's Grotto, round-start countdowns and 12-round pistols."}
