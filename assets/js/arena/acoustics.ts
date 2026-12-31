@@ -62,6 +62,7 @@ export const cues = {
   "take-grenade": take, "take-medkit": take, "take-shotgun": take, "take-pistol": take, "take-bat": take,
   toss: { gain: 0.35, range: 360 },
   smack: { gain: 0.8, range: 780 },
+  bat: { gain: 0.8, range: 780 },
   bounce: { gain: 0.36, range: 780 },
   pistol: { gain: 0.6, range: 1800 },
   shotgun: { gain: 0.85, range: 2400 },

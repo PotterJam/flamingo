@@ -221,8 +221,7 @@ const ArenaGame = {
         const now = performance.now();
         for (const { target, heading, along } of people) {
           blows!.add(target, body.strike, body, heading, along, next.seq, world, now);
-          sounds.nearby(destruction.displayed, body, target, "smack");
-          if (body.strike === "bat") sounds.nearby(destruction.displayed, body, target, "knock");
+          sounds.nearby(destruction.displayed, body, target, body.strike === "bat" ? "bat" : "smack");
         }
         if (people.length || pieces.length) camera.hit(body.heading, now);
         if (pieces.length) updateCover(destruction.predict(next.seq, [{ impacts: pieces, aim: body.heading }]));
