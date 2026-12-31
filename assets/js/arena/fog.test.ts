@@ -118,6 +118,8 @@ test("a toss predicts fists immediately and a stun cancels pending movement", ()
   expect(prediction.position()).toMatchObject({ weapon: "fists", strike: "jab", swing: 0 });
   prediction.reconcile({ ...cat, weapon: "shotgun", ammo: 0 }, "playing");
   expect(prediction.position()).toMatchObject({ weapon: "fists", strike: "jab", swing: 0 });
+  prediction.reconcile({ ...cat, seq: 1, weapon: "shotgun", ammo: 4 }, "playing");
+  expect(prediction.gun()).toMatchObject({ weapon: "shotgun", ammo: 4 });
   prediction.reconcile({ ...cat, seq: 1, stun: 1 }, "playing");
   expect(prediction.drawn(0.5)?.x).toBe(cat.x);
   expect(prediction.gun()?.ammo).toBe(cat.ammo);
@@ -297,7 +299,7 @@ test("a local throw predicts the rebound before acknowledgement and yields to th
     shots: [], broken: [], damage: {}, pickups: [], collected: [], pings: [], grenades: [], blasts: [],
   };
   view.push(frame);
-  const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, dash: false, reload: false, view_tick: 10 };
+  const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, dash: false, reload: false, weapon: "shotgun", view_tick: 10 } as const;
   view.toss(me, input, "shotgun", 0);
   expect(view.snapshot(10).pickups).toMatchObject([{ x: 55, ammo: 0 }]);
   expect(view.snapshot(10.5).pickups[0].x).toBeGreaterThan(55);

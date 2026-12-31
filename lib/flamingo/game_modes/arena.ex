@@ -21,6 +21,7 @@ defmodule Flamingo.GameModes.Arena do
   @hold_ms 5000
   @exit_ms 500
   @wins_needed 3
+  @unarmed_inputs 2
   @sparring %{start: {27, 62}, partner: {29, 62}, respawn_ticks: 60}
 
   def new,
@@ -246,6 +247,11 @@ defmodule Flamingo.GameModes.Arena do
                ),
              else: player
 
+        {batch, late} =
+          if player.stun == 0 and (player.weapon == :fists or Enum.any?(batch, & &1[:toss])),
+            do: Enum.split(batch, @unarmed_inputs),
+            else: {batch, []}
+
         {ready, waiting} =
           if player.alive and player.stun == 0 and not Map.has_key?(bots, id) and
                Shots.nearly_ready?(player) do
@@ -254,6 +260,7 @@ defmodule Flamingo.GameModes.Arena do
             {batch, []}
           end
 
+        waiting = waiting ++ late
         pending = if waiting == [], do: pending, else: Map.put(pending, id, Enum.reverse(waiting))
 
         {player, actions, path} =
@@ -604,6 +611,11 @@ defmodule Flamingo.GameModes.Arena do
          {%{alive: true, stun: 0} = before, {fired, grenades, tosses}},
          walls
        ) do
+    input =
+      if Map.get(input, :weapon, before.weapon) == before.weapon,
+        do: input,
+        else: Map.merge(input, %{fire: false, toss: false})
+
     player = %{Pace.move(before, input, walls) | aim: input.aim, seq: input.seq}
 
     input =

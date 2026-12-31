@@ -32,6 +32,7 @@ defmodule FlamingoWeb.ArenaChannel do
           "toss" => toss,
           "dash" => dash,
           "reload" => reload,
+          "weapon" => weapon,
           "view_tick" => view
         },
         socket
@@ -39,7 +40,8 @@ defmodule FlamingoWeb.ArenaChannel do
       when seq in 0..0xFFFFFFFF and x in -1..1 and y in -1..1 and is_number(aim) and
              abs(aim) <= 7 and is_boolean(fire) and is_boolean(throw) and is_boolean(toss) and
              is_boolean(dash) and
-             is_boolean(reload) and is_number(view) do
+             is_boolean(reload) and weapon in ["pistol", "shotgun", "fists"] and
+             is_number(view) do
     Rooms.input(socket.assigns.room_id, %{
       seq: seq,
       move: {x, y},
@@ -49,6 +51,7 @@ defmodule FlamingoWeb.ArenaChannel do
       toss: toss,
       dash: dash,
       reload: reload,
+      weapon: String.to_existing_atom(weapon),
       view_tick: view
     })
 

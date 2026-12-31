@@ -161,7 +161,7 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert %{a: %{animal: "penguin"}, b: %{animal: "penguin"}} = state.players
   end
 
-  test "a combo delivered in one late burst lands in order and through the glass it breaks" do
+  test "a combo delivered in one late burst lands over several ticks, in order and through the glass it breaks" do
     state = sparring()
     %{x: x, y: y} = state.players.b
     {pane, id} = Enum.find(state.level.walls, fn {piece, _} -> piece.material == "glass" end)
@@ -176,8 +176,16 @@ defmodule Flamingo.GameModes.ArenaTest do
             Arena.input(state, :b, input)
         end
 
-      {:continue, state} = Arena.tick(state)
-      for shot <- state.shots, do: {shot.seq, shot.strike, shot.lethal}
+      {:continue, first} = Arena.tick(state)
+      assert first.shots == []
+
+      {shots, _} =
+        Enum.flat_map_reduce(1..9, first, fn _, state ->
+          {:continue, next} = Arena.tick(state)
+          {next.shots, next}
+        end)
+
+      for shot <- shots, do: {shot.seq, shot.strike, shot.lethal}
     end
 
     assert burst.([]) == [{4, :jab, false}, {11, :cross, false}, {20, :kick, true}]
@@ -358,6 +366,42 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
+  test "a burst of inputs throws and punches no faster than two inputs a tick" do
+    state = game({10, 3}, {11, 3})
+    state = put_in(state.level.walls, [])
+    state = put_in(state.players.b.x, state.players.a.x + 40)
+    state = update_in(state.players.b, &%{&1 | y: state.players.a.y})
+    input = %{move: {0, 0}, aim: 0, fire: true, reload: false, view_tick: 0}
+
+    burst =
+      Enum.reduce(1..22, state, fn seq, state ->
+        Arena.input(state, :a, Map.merge(input, %{seq: seq, toss: seq == 1, aim: :math.pi()}))
+      end)
+
+    seqs =
+      Enum.scan(1..11, burst, fn _, state -> elem(Arena.tick(state), 1) end)
+      |> Enum.map(& &1.players.a.seq)
+
+    assert seqs == Enum.to_list(2..22//2)
+  end
+
+  test "a click made with another weapon in hand neither fires nor throws the one just taken" do
+    state = game({10, 3}, {14, 3})
+    state = update_in(state.players.a, &%{&1 | weapon: :shotgun, ammo: 4})
+    click = %{seq: 1, move: {0, 0}, aim: 0, reload: false, view_tick: 0}
+
+    for {held, action, ammo, weapon} <- [
+          {:fists, %{fire: true}, 4, :shotgun},
+          {:pistol, %{fire: false, toss: true}, 4, :shotgun},
+          {:shotgun, %{fire: true}, 3, :shotgun},
+          {:shotgun, %{fire: false, toss: true}, 0, :fists}
+        ] do
+      input = click |> Map.merge(action) |> Map.put(:weapon, held)
+      {:continue, next} = state |> Arena.input(:a, input) |> Arena.tick()
+      assert %{ammo: ^ammo, weapon: ^weapon} = next.players.a
+    end
+  end
+
   test "being stunned or taking a gun mid-punch ends the punch so the player can move" do
     state = game({10, 3}, {13, 3})
     state = put_in(state.level.walls, [])
@@ -490,9 +534,10 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert outside.players.a.weapon == :fists
 
     for state <- [away, outside] do
-      {:continue, returned} =
+      {:continue, turning} =
         state |> Arena.input(:a, %{back | seq: 4, move: {1, 0}}) |> Arena.tick()
 
+      {:continue, returned} = Arena.tick(turning)
       assert returned.players.a.weapon == :shotgun
     end
   end
@@ -899,10 +944,66 @@ defmodule Flamingo.GameModes.ArenaTest do
         assert Map.take(item, [:x, :y]) in level.layout.pickups
         assert Geometry.distance(item, player) >= 300
 
-        refute Rules.in_view?(player, item, level.layout) and
+        refute Geometry.distance(item, player) <= 700 and
                  Rules.sees?(player, item, level.walls)
       end
     end
+  end
+
+  test "a spot close to a player stays empty even behind a wall" do
+    level = Level.fresh()
+    fighter = start(%{}).players.a
+
+    pairs =
+      for spot <- level.layout.pickups,
+          at <- level.layout.spawns,
+          Geometry.distance(spot, at) < 300,
+          not Rules.sees?(at, spot, level.walls),
+          do: {spot, %{a: Map.merge(fighter, at)}}
+
+    assert pairs != []
+
+    for {spot, players} <- pairs do
+      assert stocked(Pickups.fresh([spot], players), players, level, 1..300).active == []
+    end
+  end
+
+  test "weapons on their way are cancelled when deaths leave enough out" do
+    level = Level.fresh()
+    fighter = start(%{}).players.a
+
+    players =
+      for {at, id} <- Enum.with_index(Enum.take(level.layout.spawns, 6)),
+          into: %{},
+          do: {id, Map.merge(fighter, at)}
+
+    pool = stocked(Pickups.fresh(level.layout.pickups, players), players, level, 1..1)
+    assert length(pool.active) == 5
+    short = stocked(%{pool | active: Enum.take(pool.active, 3)}, players, level, 2..2)
+    pair = Map.new(players, fn {id, p} -> {id, %{p | alive: id < 2}} end)
+    assert length(stocked(short, players, level, 3..200).active) == 5
+    assert length(stocked(short, pair, level, 3..200).active) == 3
+  end
+
+  test "every round stocks weapons without telling clients when they leave" do
+    state = start(%{map: "twilight_tower"})
+    opening = %{state | phase: :playing, loading: [], resume_at: nil}
+    {:continue, reset} = Arena.tick(%{state | phase: :round_over, resume_at: state.tick})
+    later = %{reset | phase: :playing, resume_at: nil}
+
+    for round <- [opening, later] do
+      {:continue, next} = Arena.tick(round)
+      pickups = Arena.frame(next).pickups
+      assert length(pickups) == 3
+      for item <- pickups, do: assert(Enum.sort(Map.keys(item)) == [:kind, :x, :y])
+    end
+
+    kinds = fn state ->
+      for _ <- 1..60, item <- Arena.frame(elem(Arena.tick(state), 1)).pickups, do: item.kind
+    end
+
+    refute :shotgun in kinds.(opening)
+    assert :shotgun in kinds.(put_in(opening.pings.clock, 450))
   end
 
   test "a taken weapon is replaced after a few seconds, and an ignored one leaves once unseen" do

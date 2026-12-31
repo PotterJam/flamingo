@@ -32,6 +32,7 @@ defmodule FlamingoWeb.ArenaChannelTest do
       "toss" => false,
       "dash" => false,
       "reload" => false,
+      "weapon" => "pistol",
       "view_tick" => 0
     }
 

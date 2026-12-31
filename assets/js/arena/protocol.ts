@@ -117,5 +117,6 @@ export type Input = {
   toss: boolean;
   dash: boolean;
   reload: boolean;
+  weapon: Gun["weapon"];
   view_tick: number;
 };

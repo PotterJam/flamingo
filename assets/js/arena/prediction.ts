@@ -12,8 +12,8 @@ export const predict = (world: World, before: (seq: number) => World) => {
   let previous: Position | null = null;
   let gun: Gun | null = null;
 
-  const apply = (sample: Omit<Input, "seq">) => {
-    const input = { ...sample, seq: ++seq };
+  const apply = (sample: Omit<Input, "seq" | "weapon">) => {
+    const input = { ...sample, seq: ++seq, weapon: gun!.weapon };
     previous = position;
     position = advance(position!, input, world);
     if (dashing(position, world)) Object.assign(input, { fire: false, throw: false, toss: false });
@@ -49,7 +49,8 @@ export const predict = (world: World, before: (seq: number) => World) => {
       queued: server.queued,
       weapon: server.weapon,
     };
-    for (const input of replay) {
+    for (const sent of replay) {
+      const input = sent.weapon === gun.weapon ? sent : { ...sent, fire: false, toss: false };
       corrected = advance(corrected, input, before(input.seq));
       gun = trigger(gun, input, world).gun;
       corrected = hold(corrected, gun);

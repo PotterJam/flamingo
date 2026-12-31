@@ -5,6 +5,7 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   @replacement 3..6
   @lifetime 20 * Rules.tick_rate()
   @clearance 300
+  @sight 700
   @drop_reach 16
   @guns %{pistol: Rules.pistol().magazine, shotgun: Rules.shotgun().magazine}
 
@@ -77,20 +78,24 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
   defp restock(pool, living, tick) do
     out = for item <- pool.active, not Map.has_key?(item, :ammo), do: class(item)
-    waiting = for {_, class} <- pool.due, do: class
-    supply = Enum.frequencies(out ++ waiting)
 
-    missing =
-      for class <- [:weapon, :medkit],
-          _ <- 1..(wanted(class, living) - Map.get(supply, class, 0))//1,
-          do: {after_seconds(tick, @replacement), class}
+    due =
+      Enum.flat_map([:medkit, :weapon], fn class ->
+        short = max(wanted(class, living) - Enum.count(out, &(&1 == class)), 0)
+        waiting = for {_, ^class} = due <- pool.due, do: due
 
-    %{pool | due: pool.due ++ missing}
+        missing =
+          for _ <- 1..(short - length(waiting))//1,
+              do: {after_seconds(tick, @replacement), class}
+
+        Enum.take(waiting ++ missing, short)
+      end)
+
+    %{pool | due: due}
   end
 
   defp stock(pool, living, level, stage, tick) do
     {due, later} = Enum.split_with(pool.due, fn {at, _} -> at <= tick end)
-    due = Enum.reject(due, fn {_, class} -> wanted(class, living) == 0 end)
 
     if due == [] do
       %{pool | due: later}
@@ -127,7 +132,8 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
   defp watched?(spot, living, level) do
     Enum.any?(living, fn player ->
-      Rules.in_view?(player, spot, level.layout) and Rules.sees?(player, spot, level.walls)
+      (Geometry.distance(player, spot) <= @sight or Rules.in_view?(player, spot, level.layout)) and
+        Rules.sees?(player, spot, level.walls)
     end)
   end
 
