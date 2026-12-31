@@ -27,7 +27,7 @@ export type World = Level & {
   hit_radius: number;
   speed: number;
   tick_rate: number;
-  pistol: Weapon & { reload: number; knockback: number };
+  pistol: Weapon & { knockback: number };
   shotgun: Weapon;
   fists: { magazine: number; cooldown: number; moves: Record<Strike, Move>; nearest: number; slide: number };
   toss: { step: number; flight: number; radius: number; hit_radius: number; rebound: number; clearance: number };
@@ -61,7 +61,7 @@ export type Player = {
   health: number;
 } & Gun;
 export type Firearm = "pistol" | "shotgun";
-export type Gun = { weapon: Firearm | "fists"; ammo: number; cooldown: number; reloading: number };
+export type Gun = { weapon: Firearm | "fists"; ammo: number; cooldown: number };
 export type Shot = {
   shooter: string;
   strike?: Strike;
@@ -78,7 +78,7 @@ export type Shot = {
 };
 export type Pickup = { x: number; y: number } & (
   | { kind: "grenade" | "medkit" }
-  | { kind: "shotgun"; ammo?: number; flight?: number; owner?: string; seq?: number }
+  | { kind: Firearm; ammo?: number; flight?: number; owner?: string; seq?: number }
 );
 export type Grenade = {
   shooter: string;

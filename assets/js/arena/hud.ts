@@ -63,8 +63,7 @@ const drawHint = (ctx: CanvasRenderingContext2D, style: Style, key: string, labe
 
 const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, icon: HTMLImageElement | HTMLCanvasElement, style: Style) => {
   const { magazine } = world[own.weapon];
-  const loading = own.reloading > 0;
-  const accent = loading || own.ammo <= 2 ? style.warning : style.amber;
+  const accent = own.ammo <= 2 ? style.warning : style.amber;
 
   ctx.save();
   ctx.translate(MARGIN + 5, -MARGIN);
@@ -83,9 +82,8 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
 
   ctx.translate(83, 0);
   ctx.scale(8 / magazine, 1);
-  const filled = loading ? Math.floor((1 - own.reloading / world.pistol.reload) * magazine) : own.ammo;
   for (let i = 0; i < magazine; i++) {
-    ctx.fillStyle = i < filled ? accent : style.empty;
+    ctx.fillStyle = i < own.ammo ? accent : style.empty;
     ctx.fill(bullet);
     ctx.translate(10, 0);
   }
@@ -209,10 +207,8 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
             ctx.translate(0, -17);
           }
 
-          if (hud.weapon === "shotgun") {
+          if (hud.weapon !== "fists") {
             drawHint(ctx, style, "Q", "THROW GUN", hud.ammo ? style.ivory : style.warning);
-          } else if (hud.weapon === "pistol" && !hud.reloading && hud.ammo < world.pistol.magazine) {
-            drawHint(ctx, style, "R", "RELOAD");
           }
         }
         ctx.restore();

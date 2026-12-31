@@ -4,7 +4,7 @@ import type { Position } from "./rules";
 import type { Textures } from "./textures";
 import type { Contact } from "./stride";
 
-const clipsToLoad = [...(Object.keys(cues) as (keyof typeof cues)[]), "reload", "slam", "hit", "kill", "death"] as const;
+const clipsToLoad = [...(Object.keys(cues) as (keyof typeof cues)[]), "slam", "hit", "kill", "death"] as const;
 type Clip = (typeof clipsToLoad)[number];
 
 const volume = () => (Number.isFinite(window.__soundVolume) ? window.__soundVolume : 100) / 100;
@@ -129,7 +129,6 @@ export const createSounds = (preloaded?: ReturnType<typeof preloadSounds>) => {
       const mix = footstep(world, listener, source, contact, viewer);
       if (mix) play(mix.clip, mix);
     },
-    reload: () => play("reload", { gain: 0.8 }),
     dry,
     slam: (delay = 0) => play("slam", { delay }),
     hit: () => play("hit", { gain: 0.85 }),

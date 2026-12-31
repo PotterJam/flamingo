@@ -202,8 +202,8 @@ const ArenaGame = {
         fire: !!shotAim,
         view_tick: others.renderTick(),
       });
-      if (next.toss && held.weapon === "shotgun") {
-        others.toss(prediction.position()!, next, held.ammo);
+      if (next.toss && held.weapon !== "fists") {
+        others.toss(prediction.position()!, next, held.weapon, held.ammo);
         sounds.toss();
       }
       if (next.throw && server.grenades && server.seq >= thrown) {
@@ -235,10 +235,8 @@ const ArenaGame = {
         }
         if (rays.some((ray) => ray.impacts.length)) updateCover(destruction.predict(next.seq, rays));
         if (rays.some((ray) => ray.hit)) sounds.hit();
-        if (prediction.gun()!.reloading > 0) sounds.reload();
       }
       if (next.dash && prediction.position()!.dash === world.dash.ticks + world.dash.recharge) sounds.toss();
-      if (event === "reloading") sounds.reload();
       if (event === "dry") sounds.dry();
       net.send(next);
     };

@@ -1,5 +1,8 @@
 import type { Frame, Gun, Input, Player, World } from "./protocol";
 import { advance, dashing, trigger, type Body, type Position } from "./rules";
+import { drop } from "./strikes";
+
+const hold = (body: Body, { weapon }: Gun): Body => (body.weapon === weapon ? body : drop({ ...body, weapon }));
 
 export const predict = (world: World, before: (seq: number) => World) => {
   let pending: Input[] = [];
@@ -17,9 +20,10 @@ export const predict = (world: World, before: (seq: number) => World) => {
 
     const pulled = trigger(gun!, input, world);
     if (gun!.weapon !== "fists") input.fire = pulled.event === "fired";
-    if (input.toss && gun!.weapon === "shotgun") input.throw = false;
+    if (input.toss && gun!.weapon !== "fists") input.throw = false;
     pending.push(input);
     gun = pulled.gun;
+    position = hold(position, gun);
     return { input, event: pulled.event };
   };
 
@@ -33,7 +37,9 @@ export const predict = (world: World, before: (seq: number) => World) => {
     pending = pending.filter((input) => input.seq > server.seq);
 
     const replay = phase === "playing" && !server.stun ? pending : [];
-    const corrected = replay.reduce((at, input) => advance(at, input, before(input.seq)), {
+    const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world[server.weapon].cooldown - server.seq);
+    gun = { weapon: server.weapon, ammo: server.ammo, cooldown };
+    let corrected: Body = {
       x: server.x,
       y: server.y,
       dash: server.dash,
@@ -42,7 +48,12 @@ export const predict = (world: World, before: (seq: number) => World) => {
       swing: server.swing,
       queued: server.queued,
       weapon: server.weapon,
-    });
+    };
+    for (const input of replay) {
+      corrected = advance(corrected, input, before(input.seq));
+      gun = trigger(gun, input, world).gun;
+      corrected = hold(corrected, gun);
+    }
     previous =
       phase === "playing" && !server.stun && previous && position
         ? {
@@ -51,13 +62,6 @@ export const predict = (world: World, before: (seq: number) => World) => {
           }
         : corrected;
     position = corrected;
-    const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world[server.weapon].cooldown - server.seq);
-    gun = replay.reduce((at, input) => trigger(at, input, world).gun, {
-      weapon: server.weapon,
-      ammo: server.ammo,
-      cooldown,
-      reloading: server.reloading,
-    });
   };
 
   const drawn = (t: number) => {

@@ -1,13 +1,13 @@
 defmodule Flamingo.GameModes.Arena.Tosses do
-  alias Flamingo.GameModes.Arena.{Geometry, Rewind, Rules}
+  alias Flamingo.GameModes.Arena.{Geometry, Rewind, Rules, Strikes}
 
-  @stun Rules.tick_rate()
+  @stun div(Rules.tick_rate(), 2)
 
   def remaining(player), do: player.stun / @stun
 
   def launch(id, player, view_tick) do
     %{
-      kind: :shotgun,
+      kind: player.weapon,
       owner: id,
       seq: player.seq,
       ammo: player.ammo,
@@ -76,6 +76,8 @@ defmodule Flamingo.GameModes.Arena.Tosses do
     end)
   end
 
-  defp knock_down(player),
-    do: %{player | stun: @stun, dash: min(player.dash, Rules.dash().recharge)}
+  defp knock_down(player) do
+    %{player | stun: @stun, dash: min(player.dash, Rules.dash().recharge)}
+    |> Map.merge(Strikes.rested())
+  end
 end

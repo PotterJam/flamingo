@@ -27,7 +27,7 @@ defmodule Flamingo.GameModes.Arena do
     do: %{
       phase: :lobby,
       loading: [],
-      settings: %{fog: true, bots_fire: false},
+      settings: %{fog: true, bots_fire: false, bullets: Rules.pistol().magazine},
       round: 1,
       wins: %{},
       winner: nil,
@@ -38,7 +38,7 @@ defmodule Flamingo.GameModes.Arena do
       inputs: %{},
       tick: 0,
       level: Level.fresh(),
-      pickups: Pickups.fresh([]),
+      pickups: Pickups.fresh([], %{}),
       pings: Pings.fresh(),
       history: [],
       tosses: [],
@@ -96,9 +96,12 @@ defmodule Flamingo.GameModes.Arena do
             loading: Enum.filter(order, &context.roster.players[&1].connected),
             resume_at: @load_wait_seconds * Rules.tick_rate(),
             level: level,
-            pickups: Pickups.fresh(level.layout.pickups),
             bots: Map.new(hunters),
-            settings: Map.merge(state.settings, Map.take(settings, [:fog, :bots_fire, :practice]))
+            settings:
+              Map.merge(
+                state.settings,
+                Map.take(settings, [:fog, :bots_fire, :bullets, :practice])
+              )
         }
 
         state =
@@ -111,6 +114,7 @@ defmodule Flamingo.GameModes.Arena do
             add_player(state, id, "Bot " <> number, bot_animal(state))
           end)
 
+        state = %{state | pickups: Pickups.fresh(level.layout.pickups, state.players)}
         ok(practice(state), [{:start_ticking, Rules.tick_rate()}])
     end
   end
@@ -235,7 +239,11 @@ defmodule Flamingo.GameModes.Arena do
         player =
           if state.settings[:practice] == :shotgun && player.alive && player.stun == 0 &&
                Enum.any?(batch, & &1.reload),
-             do: %{player | weapon: :shotgun, ammo: Rules.shotgun().magazine, reloading: 0},
+             do:
+               Map.merge(
+                 %{player | weapon: :shotgun, ammo: Rules.shotgun().magazine},
+                 Strikes.rested()
+               ),
              else: player
 
         {ready, waiting} =
@@ -298,7 +306,14 @@ defmodule Flamingo.GameModes.Arena do
         {blast, {players, [pieces | impacts]}}
       end)
 
-    {pickups, players} = Pickups.step(state.pickups, players, tick, paths)
+    pings =
+      if state.settings[:practice] == :fists,
+        do: state.pings,
+        else: Pings.step(state.pings, players, state.level)
+
+    {pickups, players} =
+      Pickups.step(state.pickups, players, level, Pings.stage(pings, players), tick, paths)
+
     history = Rewind.record(state.history, tick, players)
 
     {tosses, players, pickups} =
@@ -308,11 +323,7 @@ defmodule Flamingo.GameModes.Arena do
       state
       | players: players,
         pickups: pickups,
-        pings:
-          if(state.settings[:practice] == :fists,
-            do: state.pings,
-            else: Pings.step(state.pings, players, state.level)
-          ),
+        pings: pings,
         bots: bots,
         inputs: pending,
         tick: tick,
@@ -343,7 +354,7 @@ defmodule Flamingo.GameModes.Arena do
           do: ceil((state.resume_at - state.tick) / Rules.tick_rate())
         ),
       winner: state.winner && state.winner.id,
-      pickups: state.pickups.active ++ state.tosses,
+      pickups: Enum.map(state.pickups.active, &Map.delete(&1, :expires)) ++ state.tosses,
       collected: state.pickups.collected,
       pings: if(state.phase == :playing, do: state.pings.sent, else: []),
       grenades: state.grenades,
@@ -369,8 +380,7 @@ defmodule Flamingo.GameModes.Arena do
             grenades: p.grenades,
             weapon: p.weapon,
             ammo: p.ammo,
-            cooldown: p.cooldown,
-            reloading: p.reloading
+            cooldown: p.cooldown
           }
         end),
       shots: state.shots
@@ -453,7 +463,8 @@ defmodule Flamingo.GameModes.Arena do
     |> Enum.with_index(state.round)
     |> Map.new(fn {id, i} ->
       player = state.players[id]
-      {id, fresh(Spawns.at(state.level.layout, i), player.seq, player.name, player.animal)}
+      point = Spawns.at(state.level.layout, i)
+      {id, fresh(point, player.seq, player.name, player.animal, state.settings.bullets)}
     end)
   end
 
@@ -461,14 +472,16 @@ defmodule Flamingo.GameModes.Arena do
     do: %{state | phase: :countdown, resume_at: state.tick + 3 * Rules.tick_rate()}
 
   defp next_round(state) do
+    players = spawn_players(state)
+
     %{
       state
       | round: state.round + 1,
         winner: nil,
-        players: spawn_players(state),
+        players: players,
         bots: Map.new(state.bots, fn {id, _} -> {id, Bots.hunter()} end),
         inputs: %{},
-        pickups: Pickups.fresh(state.level.layout.pickups),
+        pickups: Pickups.fresh(state.level.layout.pickups, players),
         pings: Pings.fresh(),
         level: Level.fresh(state.level.layout.id),
         history: [],
@@ -501,24 +514,21 @@ defmodule Flamingo.GameModes.Arena do
       Map.new(starts, fn {id, cell} ->
         {id,
          state.players[id]
-         |> unarmed()
+         |> Map.merge(Shots.unarmed())
          |> Map.merge(Level.centre(cell))
          |> Map.merge(%{aim: aims[id], animal: state.players[host].animal})}
       end)
 
-    %{state | players: Map.merge(state.players, players), pickups: Pickups.fresh([])}
+    %{state | players: Map.merge(state.players, players), pickups: Pickups.fresh([], %{})}
   end
 
   defp practice(state), do: state
 
   defp respawn(state, {id, player}) do
     point = Map.take(player, [:x, :y, :aim])
-    risen = fresh(point, player.seq, player.name, player.animal)
-    put_in(state.players[id], unarmed(risen))
+    risen = fresh(point, player.seq, player.name, player.animal, 0)
+    put_in(state.players[id], Map.merge(risen, Shots.unarmed()))
   end
-
-  defp unarmed(player),
-    do: %{player | weapon: :fists, ammo: 0, grenades: 0}
 
   defp bot_animal(state) do
     animals = Flamingo.Avatar.animals()
@@ -533,14 +543,15 @@ defmodule Flamingo.GameModes.Arena do
 
     %{
       state
-      | players: Map.put(state.players, id, fresh(point, 0, name, animal)),
+      | players:
+          Map.put(state.players, id, fresh(point, 0, name, animal, state.settings.bullets)),
         player_order: state.player_order ++ [id]
     }
   end
 
-  defp fresh(point, seq, name, animal) do
+  defp fresh(point, seq, name, animal, bullets) do
     point
-    |> Map.merge(Shots.loaded())
+    |> Map.merge(Shots.loaded(bullets))
     |> Map.merge(Pace.rested())
     |> Map.merge(Strikes.rested())
     |> Map.merge(%{
@@ -549,7 +560,7 @@ defmodule Flamingo.GameModes.Arena do
       stun: 0,
       dash: 0,
       heading: 0,
-      grenades: 1,
+      grenades: 0,
       health: Rules.max_health(),
       alive: true,
       death: nil,
@@ -600,9 +611,9 @@ defmodule Flamingo.GameModes.Arena do
         do: Map.merge(input, %{fire: false, throw: false, toss: false}),
         else: input
 
-    if input[:toss] && player.weapon == :shotgun do
+    if input[:toss] && player.weapon != :fists do
       gun = Tosses.launch(id, player, input.view_tick)
-      {Map.merge(player, Shots.loaded()), {fired, grenades, [gun | tosses]}}
+      {Map.merge(player, Shots.unarmed()), {fired, grenades, [gun | tosses]}}
     else
       {player, fired} =
         Shots.trigger(

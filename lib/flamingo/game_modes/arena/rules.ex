@@ -25,7 +25,6 @@ defmodule Flamingo.GameModes.Arena.Rules do
   @pistol %{
     magazine: 12,
     cooldown: 5,
-    reload: 36,
     damage: 34,
     knockback: 10,
     range: @far,

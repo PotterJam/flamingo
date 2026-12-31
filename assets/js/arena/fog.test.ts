@@ -26,7 +26,7 @@ const world: World = {
   toss: { step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24 },
   grenade: { speed: 1960, momentum: 1, flight: 10, air: 0.9, bounce: 0.84, body: 0.3, slide: 0.8, fuse: 34, rest: 10 },
   dash: { ticks: 6, recharge: 36, boost: 3 },
-  pistol: { magazine: 12, cooldown: 5, reload: 36, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
+  pistol: { magazine: 12, cooldown: 5, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, variation: 0, spread: [-0.3, 0, 0.3] },
   fists: {
     magazine: 0,
@@ -57,7 +57,6 @@ const cat = {
   swing: 0,
   queued: false,
   cooldown: 0,
-  reloading: 0,
 };
 
 test("a spread can hit a player beside cover while the centre stops at the wall", () => {
@@ -89,6 +88,7 @@ test("prediction matches the server angles and keeps one flash per trigger pull"
 
 test("a refreshed player keeps a five-tick cadence with three ticks of input lag", () => {
   const prediction = predict(world, () => world);
+  const idle = { x: 0, y: 0, aim: 0, fire: false, throw: false, toss: false, dash: false, reload: false, view_tick: 0 };
   const fired = [];
   for (let tick = 1; tick <= 56; tick++) {
     const ack = Math.max(0, tick - 3);
@@ -102,16 +102,22 @@ test("a refreshed player keeps a five-tick cadence with three ticks of input lag
     if (input.fire) fired.push(input.seq);
   }
   expect(fired).toEqual([501, 506, 511, 516, 521, 526, 531, 536, 541, 546, 551, 556]);
-  expect(prediction.gun()).toMatchObject({ ammo: 0, reloading: 36 });
+  expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 0 });
+  for (let i = 0; i < 4; i++) expect(prediction.apply(idle).event).toBeNull();
+  expect(prediction.apply({ ...idle, fire: true }).event).toBe("dry");
+  expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 0 });
 });
 
-test("a toss predicts the pistol immediately and a stun cancels pending movement", () => {
+test("a toss predicts fists immediately and a stun cancels pending movement", () => {
   const prediction = predict(world, () => world);
   prediction.reconcile({ ...cat, weapon: "shotgun", ammo: 0, cooldown: 20 }, "playing");
   const action = { x: 1, y: 0, aim: 0, fire: true, throw: false, toss: true, dash: false, reload: false, view_tick: 0 };
   expect(prediction.apply(action).input).toMatchObject({ toss: true, fire: false });
-  expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 12 });
-  expect(prediction.apply({ ...action, toss: false }).event).toBe("fired");
+  expect(prediction.gun()).toMatchObject({ weapon: "fists", ammo: 0 });
+  expect(prediction.apply({ ...action, toss: false })).toMatchObject({ input: { fire: true }, event: null });
+  expect(prediction.position()).toMatchObject({ weapon: "fists", strike: "jab", swing: 0 });
+  prediction.reconcile({ ...cat, weapon: "shotgun", ammo: 0 }, "playing");
+  expect(prediction.position()).toMatchObject({ weapon: "fists", strike: "jab", swing: 0 });
   prediction.reconcile({ ...cat, seq: 1, stun: 1 }, "playing");
   expect(prediction.drawn(0.5)?.x).toBe(cat.x);
   expect(prediction.gun()?.ammo).toBe(cat.ammo);
@@ -292,7 +298,7 @@ test("a local throw predicts the rebound before acknowledgement and yields to th
   };
   view.push(frame);
   const input = { x: 0, y: 0, aim: 0, seq: 1, fire: false, throw: false, toss: true, dash: false, reload: false, view_tick: 10 };
-  view.toss(me, input, 0);
+  view.toss(me, input, "shotgun", 0);
   expect(view.snapshot(10).pickups).toMatchObject([{ x: 55, ammo: 0 }]);
   expect(view.snapshot(10.5).pickups[0].x).toBeGreaterThan(55);
 

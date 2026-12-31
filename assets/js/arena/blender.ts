@@ -31,17 +31,17 @@ export const prepareModels = (art: Textures) => {
     return sheets.get(name);
   };
 
-  return ({ animal, weapon }: Pick<Player, "animal" | "weapon">) => {
+  return ({ animal }: Pick<Player, "animal">) => {
     if (!paints[animal]) return;
     const sheet = load(animal);
-    const ready = weapon !== "fists" || load(`${animal}-melee`);
-    if (!sheet || !ready) return;
+    const melee = load(`${animal}-melee`);
+    if (!sheet || !melee) return;
 
     let model = models.get(animal);
     if (!model) {
       const start = choreography(animal).melee?.start ?? Infinity;
       model = prepare(animal, (frame) =>
-        frame < start ? cutCel(sheet, frame, SIZE, SIZE) : cutCel(load(`${animal}-melee`)!, frame - start, SIZE, SIZE));
+        frame < start ? cutCel(sheet, frame, SIZE, SIZE) : cutCel(melee, frame - start, SIZE, SIZE));
       models.set(animal, model);
     }
     return model;

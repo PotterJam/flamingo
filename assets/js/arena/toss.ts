@@ -1,7 +1,7 @@
-import type { Input, Pickup, Player, World } from "./protocol";
+import type { Firearm, Input, Pickup, Player, World } from "./protocol";
 import { distance, settle, type Position } from "./rules";
 
-export const predictToss = (world: World, from: Position, input: Input, ammo: number, players: Player[]) => {
+export const predictToss = (world: World, from: Position, input: Input, kind: Firearm, ammo: number, players: Player[]) => {
   const { step, flight, radius, rebound, clearance } = world.toss;
   const contact = world.hit_radius + world.toss.hit_radius;
   let dx = Math.cos(input.aim);
@@ -53,14 +53,14 @@ export const predictToss = (world: World, from: Position, input: Input, ammo: nu
 
   const draw = (tick: number): Pickup => {
     const age = Math.max(0, tick - input.view_tick);
-    if (age >= end) return { kind: "shotgun", ammo, flight: 0, ...path[end] };
+    if (age >= end) return { kind, ammo, flight: 0, ...path[end] };
     const i = Math.floor(age);
     const a = path[i];
     const b = path[i + 1];
     const t = i === 0 ? age + (1 - age) * contact / step : age - i;
 
     return {
-      kind: "shotgun", ammo, flight: Math.max(flight, end) - age,
+      kind, ammo, flight: Math.max(flight, end) - age,
       x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t,
     };
   };

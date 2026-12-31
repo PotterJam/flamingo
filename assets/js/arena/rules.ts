@@ -92,32 +92,17 @@ export const sight = (from: Position, dx: number, dy: number, world: Pick<World,
   return nearest;
 };
 
-export type Trigger = "fired" | "reloading" | "dry" | null;
+export type Trigger = "fired" | "dry" | null;
 
 export const trigger = (held: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
-  const pistol = world.pistol;
-  const gun: Gun =
-    world.practice && input.reload
-      ? { ...held, weapon: "shotgun", ammo: world.shotgun.magazine, reloading: 0 }
-      : held;
-  if (input.toss && gun.weapon === "shotgun") {
-    return { gun: { weapon: "pistol", ammo: pistol.magazine, cooldown: 0, reloading: 0 }, event: null };
-  }
-  const cooldown = Math.max(gun.cooldown - 1, 0);
-  const done = gun.reloading === 1;
-  const ammo = done ? pistol.magazine : gun.ammo;
-  const reloading = Math.max(gun.reloading - 1, 0);
-  const { weapon } = gun;
-  const next = { weapon, ammo, cooldown, reloading };
-  if (reloading > 0) return { gun: next, event: input.fire ? "dry" : null };
-  if (input.fire && cooldown === 0 && ammo > 0) {
-    const left = ammo - 1;
-    const reload = weapon === "pistol" && left === 0 ? pistol.reload : 0;
-    return { gun: { weapon, ammo: left, cooldown: world[weapon].cooldown, reloading: reload }, event: "fired" };
-  }
-  if (input.reload && weapon === "pistol" && ammo < pistol.magazine)
-    return { gun: { ...next, reloading: pistol.reload }, event: "reloading" };
-  return { gun: next, event: null };
+  const { weapon, ammo, cooldown: wait }: Gun =
+    world.practice && input.reload ? { ...held, weapon: "shotgun", ammo: world.shotgun.magazine } : held;
+  if (weapon === "fists" || input.toss) return { gun: { weapon: "fists", ammo: 0, cooldown: 0 }, event: null };
+
+  const cooldown = Math.max(wait - 1, 0);
+  if (!input.fire || cooldown > 0) return { gun: { weapon, ammo, cooldown }, event: null };
+  if (ammo === 0) return { gun: { weapon, ammo, cooldown }, event: "dry" };
+  return { gun: { weapon, ammo: ammo - 1, cooldown: world[weapon].cooldown }, event: "fired" };
 };
 
 export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Firearm, seq: number) => {

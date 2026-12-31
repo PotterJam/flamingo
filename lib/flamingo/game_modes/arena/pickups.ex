@@ -1,21 +1,37 @@
 defmodule Flamingo.GameModes.Arena.Pickups do
-  alias Flamingo.GameModes.Arena.{Geometry, Rules}
+  alias Flamingo.GameModes.Arena.{Geometry, Rules, Strikes}
 
-  @limit 2
   @cooldown 15..25
   @replacement 3..6
-  @items [:grenade, :medkit, :shotgun]
+  @lifetime 20 * Rules.tick_rate()
+  @clearance 300
   @drop_reach 16
+  @guns %{pistol: Rules.pistol().magazine, shotgun: Rules.shotgun().magazine}
 
-  def fresh(spots) do
-    ready = Map.new(spots, &{&1, 0})
-    due = List.duplicate(0, min(@limit, map_size(ready)))
-    stock(%{active: [], ready: ready, due: due, collected: []}, 0)
+  @mix %{
+    opening: [pistol: 8, grenade: 2],
+    middle: [pistol: 5, grenade: 3, shotgun: 2],
+    late: [pistol: 7, grenade: 5, shotgun: 8]
+  }
+
+  def fresh(spots, players) do
+    %{
+      active: [],
+      ready: Map.new(spots, &{&1, 0}),
+      due: List.duplicate({0, :weapon}, wanted(:weapon, living(players))),
+      collected: []
+    }
   end
 
-  def step(pool, players, tick, paths \\ %{}) do
+  def step(pool, players, level, stage, tick, paths \\ %{}) do
     active = pool.active
-    pool = stock(%{pool | collected: []}, tick)
+    living = living(players)
+
+    pool =
+      %{pool | collected: []}
+      |> expire(living, level, tick)
+      |> restock(living, tick)
+      |> stock(living, level, stage, tick)
 
     Enum.reduce(pool.active, {pool, players}, fn item, {pool, players} ->
       paths = if item in active, do: paths, else: %{}
@@ -27,26 +43,92 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
         {_, id, player} ->
           collected = %{player: id, kind: item.kind, x: item.x, y: item.y}
-
-          pool = %{
-            pool
-            | active: List.delete(pool.active, item),
-              collected: [collected | pool.collected]
-          }
-
-          {replace(pool, item, tick), Map.put(players, id, player)}
+          pool = %{remove(pool, item, tick) | collected: [collected | pool.collected]}
+          {pool, Map.put(players, id, player)}
       end
     end)
   end
 
-  defp replace(pool, %{ammo: _}, _tick), do: pool
+  defp living(players), do: for({_, %{alive: true} = player} <- players, do: player)
 
-  defp replace(pool, item, tick) do
-    %{
-      pool
-      | ready: Map.put(pool.ready, Map.delete(item, :kind), after_seconds(tick, @cooldown)),
-        due: Enum.sort([after_seconds(tick, @replacement) | pool.due])
-    }
+  defp wanted(:weapon, living) when length(living) <= 2, do: 3
+  defp wanted(:weapon, living) when length(living) <= 5, do: 4
+  defp wanted(:weapon, _living), do: 5
+
+  defp wanted(:medkit, living),
+    do: if(Enum.any?(living, &(&1.health < Rules.max_health())), do: 1, else: 0)
+
+  defp class(%{kind: :medkit}), do: :medkit
+  defp class(_item), do: :weapon
+
+  defp remove(pool, item, tick) do
+    pool = %{pool | active: List.delete(pool.active, item)}
+
+    if Map.has_key?(item, :ammo),
+      do: pool,
+      else: put_in(pool.ready[Map.take(item, [:x, :y])], after_seconds(tick, @cooldown))
+  end
+
+  defp expire(pool, living, level, tick) do
+    pool.active
+    |> Enum.filter(&(&1[:expires] <= tick and not watched?(&1, living, level)))
+    |> Enum.reduce(pool, &remove(&2, &1, tick))
+  end
+
+  defp restock(pool, living, tick) do
+    out = for item <- pool.active, not Map.has_key?(item, :ammo), do: class(item)
+    waiting = for {_, class} <- pool.due, do: class
+    supply = Enum.frequencies(out ++ waiting)
+
+    missing =
+      for class <- [:weapon, :medkit],
+          _ <- 1..(wanted(class, living) - Map.get(supply, class, 0))//1,
+          do: {after_seconds(tick, @replacement), class}
+
+    %{pool | due: pool.due ++ missing}
+  end
+
+  defp stock(pool, living, level, stage, tick) do
+    {due, later} = Enum.split_with(pool.due, fn {at, _} -> at <= tick end)
+    due = Enum.reject(due, fn {_, class} -> wanted(class, living) == 0 end)
+
+    if due == [] do
+      %{pool | due: later}
+    else
+      spots =
+        for({spot, at} <- pool.ready, at <= tick, hidden?(spot, living, level), do: spot)
+        |> Enum.take_random(length(due))
+
+      items =
+        for {spot, {_, class}} <- Enum.zip(spots, due),
+            do: Map.merge(spot, %{kind: kind(class, stage), expires: tick + @lifetime})
+
+      %{
+        pool
+        | active: items ++ pool.active,
+          ready: Map.drop(pool.ready, spots),
+          due: Enum.drop(due, length(spots)) ++ later
+      }
+    end
+  end
+
+  defp kind(:medkit, _stage), do: :medkit
+
+  defp kind(:weapon, stage) do
+    @mix[stage]
+    |> Enum.flat_map(fn {kind, share} -> List.duplicate(kind, share) end)
+    |> Enum.random()
+  end
+
+  defp hidden?(spot, living, level) do
+    Enum.all?(living, &(Geometry.distance(&1, spot) >= @clearance)) and
+      not watched?(spot, living, level)
+  end
+
+  defp watched?(spot, living, level) do
+    Enum.any?(living, fn player ->
+      Rules.in_view?(player, spot, level.layout) and Rules.sees?(player, spot, level.walls)
+    end)
   end
 
   defp release(%{owner: id} = drop, paths, players, pool) do
@@ -72,23 +154,6 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
   defp release(item, paths, _players, pool), do: {item, paths, pool}
 
-  defp stock(%{due: []} = pool, _tick), do: pool
-  defp stock(%{due: [next | _]} = pool, tick) when next > tick, do: pool
-
-  defp stock(pool, tick) do
-    {due, later} = Enum.split_with(pool.due, &(&1 <= tick))
-    eligible = for {spot, at} <- pool.ready, at <= tick, do: spot
-    spots = Enum.take_random(eligible, length(due))
-    items = for spot <- spots, do: Map.put(spot, :kind, Enum.random(@items))
-
-    %{
-      pool
-      | active: items ++ pool.active,
-        ready: Map.drop(pool.ready, spots),
-        due: Enum.drop(due, length(spots)) ++ later
-    }
-  end
-
   defp collector(item, players, paths) do
     reach = if Map.has_key?(item, :ammo), do: @drop_reach, else: Rules.radius() + 12
 
@@ -108,12 +173,14 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   def collect(%{kind: :grenade}, %{grenades: 0} = player), do: %{player | grenades: 1}
   def collect(%{kind: :grenade}, _player), do: nil
 
-  def collect(%{kind: :shotgun, ammo: 0}, _player), do: nil
-  def collect(%{kind: :shotgun}, %{weapon: :shotgun}), do: nil
+  def collect(%{ammo: 0}, _player), do: nil
 
-  def collect(%{kind: :shotgun} = item, player) do
-    ammo = Map.get(item, :ammo, Rules.shotgun().magazine)
-    %{player | weapon: :shotgun, ammo: ammo, reloading: 0}
+  def collect(%{kind: kind} = item, player) when is_map_key(@guns, kind) do
+    if player.ammo == 0 do
+      player
+      |> Map.merge(%{weapon: kind, ammo: Map.get(item, :ammo, @guns[kind]), cooldown: 0})
+      |> Map.merge(Strikes.rested())
+    end
   end
 
   def collect(%{kind: :medkit}, player) do

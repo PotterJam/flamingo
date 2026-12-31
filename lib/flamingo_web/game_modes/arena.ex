@@ -62,6 +62,15 @@ defmodule FlamingoWeb.GameModes.Arena do
         id="arena-bots-select"
       />
     </div>
+    <div class="mb-4">
+      <.input
+        field={@form[:bullets]}
+        type="select"
+        label="Starting bullets"
+        options={[Rules.pistol().magazine, 3]}
+        id="arena-bullets-select"
+      />
+    </div>
     <div class="mb-4 space-y-1">
       <.input
         field={@form[:fog]}
@@ -87,6 +96,7 @@ defmodule FlamingoWeb.GameModes.Arena do
 
     [
       {"Bots", settings.bots},
+      {"Starting bullets", settings.bullets},
       {"Fog of war", if(settings.fog, do: "On", else: "Off")},
       {"Bots shoot", if(settings.bots_fire, do: "On", else: "Off")}
     ]
@@ -103,6 +113,7 @@ defmodule FlamingoWeb.GameModes.Arena do
      %{
        map: params["map"],
        bots: bots,
+       bullets: if(params["bullets"] == "3", do: 3, else: Rules.pistol().magazine),
        fog: params["fog"] != "false",
        bots_fire: params["bots_fire"] == "true"
      }}

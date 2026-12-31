@@ -37,9 +37,10 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: S
   ctx.save();
   ctx.translate(item.x, item.y);
   const clock = time + item.x * 0.07;
-  if (item.kind !== "shotgun" || (!item.flight && item.ammo !== 0)) glow(ctx, clock);
+  const gun = item.kind === "pistol" || item.kind === "shotgun";
+  if (!gun || (!item.flight && item.ammo !== 0)) glow(ctx, clock);
 
-  if (item.kind === "shotgun") {
+  if (gun) {
     if (item.flight) {
       ctx.fillStyle = "#23153888";
       ctx.beginPath();
@@ -53,9 +54,10 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: S
       ctx.rotate(-0.24);
     }
 
-    const sprite = scene.shotgun()?.lit(ctx, scene.room.lighting.at(item.x, item.y));
+    const sprite = scene[item.kind]()?.lit(ctx, scene.room.lighting.at(item.x, item.y));
     ctx.imageSmoothingQuality = "high";
-    if (sprite) ctx.drawImage(sprite, -20, -11, 40, 22);
+    if (sprite && item.kind === "shotgun") ctx.drawImage(sprite, -20, -11, 40, 22);
+    else if (sprite) ctx.drawImage(sprite, -14, -8, 28, 15.5);
   } else if (item.kind === "medkit") {
     ctx.rotate(-0.16);
     ctx.drawImage(scene.medkit, -14, -9, 28, 18);

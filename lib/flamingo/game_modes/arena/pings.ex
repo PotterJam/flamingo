@@ -6,6 +6,8 @@ defmodule Flamingo.GameModes.Arena.Pings do
   @opening 30 * Rules.tick_rate()
   @ramp 60 * Rules.tick_rate()
 
+  @warmup 15 * Rules.tick_rate()
+
   @interval {8 * Rules.tick_rate(), 1.5 * Rules.tick_rate()}
   @irregularity {0.6, 0.1}
   @spread {420, 60}
@@ -27,6 +29,13 @@ defmodule Flamingo.GameModes.Arena.Pings do
     }
 
     if pings.since, do: send_due(pings, living, level), else: pings
+  end
+
+  def stage(%{since: since}, _players) when since != nil, do: :late
+
+  def stage(%{clock: clock, total: total}, players) do
+    living = Enum.count(players, fn {_, p} -> p.alive end)
+    if clock >= @warmup or living < total, do: :middle, else: :opening
   end
 
   defp late?(clock, living, total),

@@ -59,7 +59,7 @@ export const cues = {
   porcelain: { gain: 0.5, range: 840 },
   glass: { gain: 0.95, range: 1200 },
 
-  "take-grenade": take, "take-medkit": take, "take-shotgun": take,
+  "take-grenade": take, "take-medkit": take, "take-shotgun": take, "take-pistol": take,
   toss: { gain: 0.35, range: 360 },
   smack: { gain: 0.8, range: 780 },
   bounce: { gain: 0.36, range: 780 },

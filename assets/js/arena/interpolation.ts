@@ -1,4 +1,4 @@
-import type { Frame, Input, World } from "./protocol";
+import type { Firearm, Frame, Input, World } from "./protocol";
 import type { Position } from "./rules";
 import { predictToss } from "./toss";
 
@@ -33,18 +33,18 @@ export const interpolate = (world: World) => {
   };
 
   const pickups = (at: number, a: Frame, b?: Frame, t = 0) => {
-    if (!local && !a.pickups.some((p) => p.kind === "shotgun" && p.flight)) return a.pickups;
+    if (!local && !a.pickups.some((p) => "flight" in p && p.flight)) return a.pickups;
 
     const items = a.pickups.map((item) => {
-      if (item.kind !== "shotgun" || !item.flight || !b) return item;
-      const to = b.pickups.find((p) => p.kind === "shotgun" && p.owner === item.owner && p.seq === item.seq);
+      if (!("flight" in item) || !item.flight || !b) return item;
+      const to = b.pickups.find((p) => "owner" in p && p.owner === item.owner && p.seq === item.seq);
       if (!to) return item;
       return { ...item, x: lerp(item.x, to.x, t), y: lerp(item.y, to.y, t), flight: item.flight - t };
     });
 
     if (!local) return items;
     const { seq } = local;
-    const index = items.findIndex((p) => p.kind === "shotgun" && p.owner === world.you && p.seq === seq && p.flight);
+    const index = items.findIndex((p) => "flight" in p && p.owner === world.you && p.seq === seq && p.flight);
     if (index >= 0) items[index] = local.draw(at);
     else if (a.phase === "playing" && a.players.some((p) => p.id === world.you && p.seq < seq)) items.push(local.draw(at));
     else local = undefined;
@@ -75,8 +75,8 @@ export const interpolate = (world: World) => {
     return { players, pickups: pickups(at, a, b, t), phase: a.phase };
   };
 
-  const toss = (from: Position, input: Input, ammo: number) => {
-    local = predictToss(world, from, input, ammo, snapshot(input.view_tick).players);
+  const toss = (from: Position, input: Input, kind: Firearm, ammo: number) => {
+    local = predictToss(world, from, input, kind, ammo, snapshot(input.view_tick).players);
   };
 
   const shots = (at = renderTick()) => {

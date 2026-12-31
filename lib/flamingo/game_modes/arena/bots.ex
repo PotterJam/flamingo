@@ -3,6 +3,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
   import Flamingo.GameModes.Arena.Geometry, only: [distance: 2]
 
   @pistol_interval 10
+  @punch_range 70
 
   def hunter,
     do: %{target: nil, ready: 0, scan: 0, next_shot: 0, danger: nil, route: nil, lead: nil}
@@ -118,7 +119,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
 
   defp action(state, me, {x, y} = move, nil, _, _) do
     aim = if move == {0, 0}, do: me.aim, else: :math.atan2(y, x)
-    %{input(state, me, move, aim) | reload: me.ammo <= 3}
+    input(state, me, move, aim)
   end
 
   defp action(state, me, move, target, ready, plan) do
@@ -133,17 +134,18 @@ defmodule Flamingo.GameModes.Arena.Bots do
         me.aim
       end
 
-    fire = state.settings.bots_fire and plan == :open and me.reloading == 0
+    fire = state.settings.bots_fire and plan == :open
 
     toss =
       fire and me.grenades > 0 and range >= 300 and range <= 410 and
         Rules.clear?(me, target, state.level.walls, :movement)
 
-    empty = me.weapon == :shotgun and me.ammo == 0
+    empty = me.weapon != :fists and me.ammo == 0
+    close = me.weapon != :fists or range <= @punch_range
 
     %{
       input(state, me, move, aim)
-      | fire: fire and not toss and not empty,
+      | fire: fire and close and not toss and not empty,
         throw: toss,
         toss: fire and empty and not toss
     }
