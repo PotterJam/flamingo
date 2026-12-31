@@ -9,8 +9,8 @@ defmodule FlamingoWeb.UserSessionControllerTest do
   end
 
   # Starts a sign-in and returns the conn holding its session, plus its state.
-  defp start_google_sign_in(conn) do
-    conn = get(conn, ~p"/auth/google")
+  defp start_google_sign_in(conn, path \\ ~p"/auth/google") do
+    conn = get(conn, path)
     %URI{query: query} = URI.parse(redirected_to(conn))
     {conn, URI.decode_query(query)["state"]}
   end
@@ -91,6 +91,45 @@ defmodule FlamingoWeb.UserSessionControllerTest do
       assert signed_in.id == user.id
       assert signed_in.email != user.email
       assert signed_in.avatar == user.avatar
+    end
+
+    test "returns to where the latest sign-in started, even after a cancelled try", %{conn: conn} do
+      lobby = "/saved-lobby/friday-doodles"
+      {conn, state} = start_google_sign_in(conn, ~p"/auth/google?#{%{return_to: lobby}}")
+
+      cancelled =
+        get(conn, ~p"/auth/google/callback", %{state: state, error: "access_denied"})
+
+      login_path = redirected_to(cancelled)
+      assert login_path == ~p"/users/log-in?#{%{return_to: lobby}}"
+
+      [retry_path] =
+        cancelled
+        |> get(login_path)
+        |> html_response(200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#google-sign-in")
+        |> LazyHTML.attribute("href")
+
+      {retried, state} = start_google_sign_in(cancelled, retry_path)
+      assert redirected_to(google_callback(retried, state, google_claims())) == lobby
+
+      {from_menu, state} = start_google_sign_in(conn)
+      assert redirected_to(google_callback(from_menu, state, google_claims())) == ~p"/"
+    end
+
+    test "ignores return paths that are unsafe or malformed", %{conn: conn} do
+      for return_to <- [
+            "https://evil.test",
+            "//evil.test",
+            "/\\evil.test",
+            "/\t/evil.test",
+            "/a\nb",
+            "/" <> String.duplicate("a", 5_000)
+          ] do
+        {conn, state} = start_google_sign_in(conn, ~p"/auth/google?#{%{return_to: return_to}}")
+        assert redirected_to(google_callback(conn, state, google_claims())) == ~p"/"
+      end
     end
 
     test "refuses forged, cancelled, unverified and unstarted sign-ins", %{conn: conn} do

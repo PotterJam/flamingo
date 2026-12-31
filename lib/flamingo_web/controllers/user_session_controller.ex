@@ -5,22 +5,33 @@ defmodule FlamingoWeb.UserSessionController do
   alias FlamingoWeb.UserAuth
 
   @doc "Sends the player to Google to sign in."
-  def google_request(conn, _params) do
+  def google_request(conn, params) do
+    return_params =
+      params
+      |> Map.take(["return_to"])
+      |> Map.filter(fn {_key, path} -> local_path(path) == path end)
+
     with {:ok, config} <- google_config(),
          {:ok, %{url: url, session_params: session_params}} <-
            google_strategy().authorize_url(config) do
       conn
       |> put_session(:google_session_params, session_params)
+      |> put_session(:google_return_params, return_params)
       |> redirect(external: url)
     else
-      _ -> sign_in_failed(conn)
+      _ -> sign_in_failed(conn, return_params)
     end
   end
 
   @doc "Handles Google sending the player back after they sign in."
   def google_callback(conn, params) do
     session_params = get_session(conn, :google_session_params)
-    conn = delete_session(conn, :google_session_params)
+    return_params = get_session(conn, :google_return_params, %{})
+
+    conn =
+      conn
+      |> delete_session(:google_session_params)
+      |> delete_session(:google_return_params)
 
     with %{} <- session_params,
          {:ok, config} <- google_config(),
@@ -32,9 +43,9 @@ defmodule FlamingoWeb.UserSessionController do
          {:ok, user} <- Accounts.sign_in_with_google(claims) do
       conn
       |> put_flash(:success, "Signed in.")
-      |> UserAuth.log_in_user(user)
+      |> UserAuth.log_in_user(user, local_path(return_params["return_to"]))
     else
-      _ -> sign_in_failed(conn)
+      _ -> sign_in_failed(conn, return_params)
     end
   end
 
@@ -56,8 +67,8 @@ defmodule FlamingoWeb.UserSessionController do
   end
 
   # Only same-site paths, so the route can't be used to redirect elsewhere.
-  defp local_path("/" <> rest = path) do
-    if String.starts_with?(rest, ["/", "\\"]), do: ~p"/", else: path
+  defp local_path(path) when is_binary(path) do
+    if path =~ ~r"\A/(?!/)[\w\-./?=&]{0,200}\z", do: path, else: ~p"/"
   end
 
   defp local_path(_), do: ~p"/"
@@ -108,9 +119,9 @@ defmodule FlamingoWeb.UserSessionController do
   defp google_strategy,
     do: Application.get_env(:flamingo, :google_strategy, Assent.Strategy.Google)
 
-  defp sign_in_failed(conn) do
+  defp sign_in_failed(conn, return_params) do
     conn
     |> put_flash(:error, "Google sign-in didn't complete. Please try again.")
-    |> redirect(to: ~p"/users/log-in")
+    |> redirect(to: ~p"/users/log-in?#{return_params}")
   end
 end
