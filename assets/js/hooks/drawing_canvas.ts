@@ -203,25 +203,32 @@ export const replayEvents = (
   events: DrawEvent[],
   isCurrentReplay: () => boolean,
   constraint: DrawingConstraint = "",
-  delayMs = 15
+  delayMs = 15,
+  maxMs = Infinity
 ) => {
   canvasEffect(ctx, (imageData) => clear(imageData));
 
   if (events.length === 0) return;
 
+  const batchSize = Math.ceil((events.length * delayMs) / maxMs) || 1;
   let index = 0;
+  ctx.canvas.dataset.replaying = "true";
 
   const renderNext = () => {
     if (!isCurrentReplay()) return;
 
     canvasEffect(ctx, (imageData) => {
-      renderConstrainedEvent(imageData, events[index], constraint);
+      for (const event of events.slice(index, index + batchSize)) {
+        renderConstrainedEvent(imageData, event, constraint);
+      }
     });
 
-    index += 1;
+    index += batchSize;
 
     if (index < events.length) {
       window.setTimeout(renderNext, delayMs);
+    } else {
+      delete ctx.canvas.dataset.replaying;
     }
   };
 
@@ -415,7 +422,9 @@ const DrawingCanvas = {
       this.ctx,
       this.eventStack,
       () => this.finalReplayToken === token,
-      this.constraint
+      this.constraint,
+      undefined,
+      Number(this.el.dataset.finalDrawingReplayMs ?? Infinity)
     );
   },
 

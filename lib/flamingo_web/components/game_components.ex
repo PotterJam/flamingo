@@ -419,43 +419,31 @@ defmodule FlamingoWeb.GameComponents do
     """
   end
 
-  attr :id, :string, required: true
-  attr :label, :string, required: true
-  attr :current, :integer, required: true
-  attr :total, :integer, required: true
-  attr :position_class, :string, default: "absolute -top-8 left-1"
-
-  def game_progress(assigns) do
-    ~H"""
-    <p
-      id={@id}
-      class={[@position_class, "text-xl leading-none font-black text-black"]}
-    >
-      {@label} {@current} of {@total}
-    </p>
-    """
-  end
-
   attr :choices, :list, required: true
   attr :id, :string, required: true
   attr :id_prefix, :string, required: true
   attr :event, :string, required: true
-  attr :class, :any, default: nil
 
-  def word_choice_buttons(assigns) do
-    assigns = assign(assigns, :indexed_choices, Enum.with_index(assigns.choices))
+  def word_cards(assigns) do
+    longest =
+      assigns.choices
+      |> Enum.flat_map(&String.split/1)
+      |> Enum.map(&String.length/1)
+      |> Enum.max()
+
+    assigns = assign(assigns, :longest, longest)
 
     ~H"""
-    <div id={@id} class={["flex flex-wrap justify-center gap-3", @class]}>
-      <.button
-        :for={{choice, index} <- @indexed_choices}
+    <div id={@id} class="word-cards" style={"--longest: #{@longest}"}>
+      <button
+        :for={{choice, index} <- Enum.with_index(@choices)}
         id={"#{@id_prefix}-#{index}"}
+        type="button"
         phx-click={@event}
         phx-value-choice={choice}
-        class="px-6 py-3 text-base font-bold"
       >
-        {choice}
-      </.button>
+        <span class="word-card">{choice}</span>
+      </button>
     </div>
     """
   end

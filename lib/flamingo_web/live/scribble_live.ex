@@ -460,32 +460,6 @@ defmodule FlamingoWeb.ScribbleLive do
     """
   end
 
-  attr :choices, :list, required: true
-
-  defp word_cards(assigns) do
-    longest =
-      assigns.choices
-      |> Enum.flat_map(&String.split/1)
-      |> Enum.map(&String.length/1)
-      |> Enum.max()
-
-    assigns = assign(assigns, :longest, longest)
-
-    ~H"""
-    <div id="scribble-word-choices" class="word-cards" style={"--longest: #{@longest}"}>
-      <button
-        :for={{choice, index} <- Enum.with_index(@choices)}
-        id={"scribble-word-choice-#{index}"}
-        type="button"
-        phx-click="select_word"
-        phx-value-choice={choice}
-      >
-        <span class="word-card">{choice}</span>
-      </button>
-    </div>
-    """
-  end
-
   @feed_icons %{
     turn: :pencil,
     correct: :check,
@@ -660,7 +634,12 @@ defmodule FlamingoWeb.ScribbleLive do
                 <%= cond do %>
                   <% @choosing? -> %>
                     <div class="stage-space">
-                      <.word_cards choices={@word_choices} />
+                      <.word_cards
+                        id="scribble-word-choices"
+                        id_prefix="scribble-word-choice"
+                        event="select_word"
+                        choices={@word_choices}
+                      />
                     </div>
                   <% @phase == :word_choice -> %>
                     <% picker = @players[@word_picker_id || @drawer_id] %>

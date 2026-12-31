@@ -168,13 +168,13 @@ defmodule FlamingoWeb.TelephoneLiveTest do
 
     assert is_binary(draw_end_time)
 
-    assert has_element?(telephone, "#draw-source-text", "moon trampoline")
+    assert has_element?(telephone, "#game-word-answer", "moon trampoline")
 
-    assert has_element?(telephone, "#telephone-drawing-canvas canvas")
+    assert has_element?(telephone, "#drawing-canvas canvas")
     refute has_element?(telephone, "#submit-telephone-drawing")
   end
 
-  test "chains return privately before the host starts the leak-free reveal",
+  test "the reveal opens after the last guess and adds one message at a time",
        %{
          conn: conn,
          room_id: room_id
@@ -189,7 +189,7 @@ defmodule FlamingoWeb.TelephoneLiveTest do
     {:ok, bob_snapshot} = snapshot_as(room_id, bob_token)
     assert bob_snapshot.viewer_id == bob_id
     assert bob_snapshot.assignment.chain_id != nil
-    refute has_element?(host, "#draw-source-text", bob_snapshot.assignment.source.value)
+    refute has_element?(host, "#game-word-answer", bob_snapshot.assignment.source.value)
     assert host_id != bob_id
 
     start_event = %{
@@ -210,8 +210,8 @@ defmodule FlamingoWeb.TelephoneLiveTest do
       "line_width" => 9
     }
 
-    host |> element("#telephone-drawing-canvas") |> render_hook("draw_event", start_event)
-    host |> element("#telephone-drawing-canvas") |> render_hook("draw_event", end_event)
+    host |> element("#drawing-canvas") |> render_hook("draw_event", start_event)
+    host |> element("#drawing-canvas") |> render_hook("draw_event", end_event)
     :ok = draw_event_as(room_id, bob_token, start_event)
     :ok = draw_event_as(room_id, bob_token, end_event)
     _ = :sys.get_state(room_pid(room_id))
@@ -219,8 +219,13 @@ defmodule FlamingoWeb.TelephoneLiveTest do
     expire_phase(room_id)
 
     assert has_element?(host, "#telephone-guess-phase")
-    assert has_element?(host, "#telephone-guess-drawing")
-    assert has_element?(host, "#telephone-guess-drawing:not([data-final-drawing-events='[]'])")
+    {:ok, %{assignment: %{source: source}}} = snapshot_as(room_id, host_token)
+
+    assert has_element?(
+             host,
+             "#telephone-guess-drawing-#{source.id}:not([data-final-drawing-events='[]'])"
+           )
+
     assert has_element?(host, "#telephone-guess-form")
 
     host
@@ -231,67 +236,36 @@ defmodule FlamingoWeb.TelephoneLiveTest do
     :ok = command_as(room_id, bob_token, {:submit_guess, "a cactus moon"})
     _ = :sys.get_state(room_pid(room_id))
 
-    assert has_element?(host, "#telephone-return-phase")
-    assert has_element?(host, "#telephone-return-original")
-    assert has_element?(host, "#telephone-return-text", "a cactus moon")
-    refute has_element?(host, "#telephone-return-text", "a moon llama")
-    assert has_element?(host, "#start-telephone-reveal")
-    refute has_element?(host, "#telephone-reveal-phase")
+    assert has_element?(host, "#telephone-reveal-phase")
+    assert has_element?(host, "#revealed-entries li[data-entry-type='prompt']")
+    assert has_element?(host, "#reveal-votes button[disabled]")
+    refute has_element?(host, "#reveal-votes button:not([disabled])")
+    refute has_element?(host, "#revealed-entries li:nth-child(2)")
 
     {:ok, bob_view, _html} =
       live(build_conn(), ~p"/game/#{room_id}/telephone?resume_token=#{bob_token}")
 
-    assert has_element?(bob_view, "#telephone-return-text", "a moon llama")
-    assert has_element?(bob_view, "#waiting-for-return-host")
-    refute has_element?(bob_view, "#start-telephone-reveal")
-
-    host |> element("#start-telephone-reveal") |> render_click()
-
-    assert has_element?(host, "#telephone-reveal-phase")
-    assert has_element?(host, "#revealed-entries article")
-    refute has_element?(host, "#revealed-entries article:nth-child(2)")
-    assert has_element?(host, "#reveal-journey-progress [data-state='current']")
-
-    assert has_element?(
-             host,
-             "#revealed-entries article[data-current='true'][data-entry-type='prompt']"
-           )
-
-    assert has_element?(bob_view, "#waiting-for-reveal-host")
     refute has_element?(bob_view, "#advance-telephone-reveal")
-    assert has_element?(host, "#advance-telephone-reveal", "Reveal drawing")
-    assert has_element?(host, "#reveal-vote-placeholder", "Voting opens after the first drawing")
-    refute has_element?(host, "#reveal-votes button")
-    assert has_element?(host, "#reveal-drawing-placeholder")
+    assert has_element?(bob_view, "#waiting-for-reveal-host")
 
-    host |> element("#advance-telephone-reveal") |> render_click()
+    host |> element("#advance-telephone-reveal", "Next") |> render_click()
+    assert has_element?(bob_view, "#revealed-entries li:nth-child(2)[data-entry-type='drawing']")
+    host |> element("#reveal-votes button", "Wildest drawing") |> render_click()
+    assert has_element?(host, "#revealed-entries li:nth-child(2) [title='Wildest drawing']")
+    refute has_element?(bob_view, "#revealed-entries [title='Wildest drawing']")
 
-    assert_push_event(host, "scroll_telephone_reveal", %{})
-    assert_push_event(bob_view, "scroll_telephone_reveal", %{})
-    assert has_element?(host, "#revealed-entries article:nth-child(2)")
-    assert has_element?(bob_view, "#revealed-entries article:nth-child(2)")
-    refute has_element?(host, "#reveal-drawing-placeholder")
-    assert has_element?(host, "#reveal-votes button")
-    refute has_element?(host, "#reveal-vote-placeholder")
-    assert has_element?(host, "#advance-telephone-reveal", "Reveal guess")
+    host |> element("#advance-telephone-reveal", "Next") |> render_click()
 
-    host |> element("#advance-telephone-reveal") |> render_click()
+    assert has_element?(host, "#revealed-entries li:nth-child(1)[data-entry-type='prompt']")
+    assert has_element?(host, "#revealed-entries li:nth-child(3)[data-entry-type='guess']")
+    assert has_element?(host, "#reveal-votes button[disabled]", "Wildest drawing")
 
-    refute has_element?(host, "#reveal-drawing-placeholder")
-    assert has_element?(host, "#revealed-entries article:nth-child(1)[data-entry-type='drawing']")
-    assert has_element?(host, "#revealed-entries article:nth-child(2)[data-entry-type='guess']")
-    refute has_element?(host, "#revealed-entries article:nth-child(3)")
-    refute has_element?(host, "#revealed-entries [data-entry-type='prompt']")
-    assert has_element?(host, "#revealed-entries [data-entry-type='guess']")
-    assert has_element?(host, "#advance-telephone-reveal", "Next chain")
+    host |> element("#revealed-entries li:nth-child(2) button") |> render_click()
+    refute has_element?(host, "#reveal-votes button[disabled]")
 
-    host |> element("#advance-telephone-reveal") |> render_click()
-    assert has_element?(host, "#advance-telephone-reveal", "Reveal drawing")
-    assert has_element?(host, "#reveal-vote-placeholder", "Voting opens after the first drawing")
-    refute has_element?(host, "#reveal-votes button")
-    assert has_element?(host, "#reveal-drawing-placeholder")
-    refute has_element?(host, "#revealed-entries [data-entry-type='drawing']")
-    refute has_element?(host, "#revealed-entries [data-entry-type='guess']")
+    host |> element("#advance-telephone-reveal", "Next chain") |> render_click()
+    refute has_element?(host, "#revealed-entries li:nth-child(2)")
+
     host |> element("#advance-telephone-reveal") |> render_click()
     host |> element("#advance-telephone-reveal") |> render_click()
     assert has_element?(host, "#advance-telephone-reveal", "Show awards")
@@ -315,7 +289,7 @@ defmodule FlamingoWeb.TelephoneLiveTest do
       "line_width" => 4
     }
 
-    host |> element("#telephone-drawing-canvas") |> render_hook("draw_event", event)
+    host |> element("#drawing-canvas") |> render_hook("draw_event", event)
     _ = :sys.get_state(room_pid(room_id))
 
     {:ok, duplicate, _html} =
@@ -336,18 +310,12 @@ defmodule FlamingoWeb.TelephoneLiveTest do
     expire_phase(room_id)
     host |> form("#telephone-guess-form", %{"guess" => %{"text" => "moon"}}) |> render_submit()
     :ok = command_as(room_id, bob_token, {:submit_guess, "cactus"})
-    assert has_element?(host, "#telephone-return-phase")
-    host |> element("#start-telephone-reveal") |> render_click()
-    host |> element("#advance-telephone-reveal") |> render_click()
-
-    assert has_element?(
-             host,
-             "#revealed-entries article[data-current='true'][data-entry-type='drawing']"
-           )
+    for _ <- 1..2, do: host |> element("#advance-telephone-reveal") |> render_click()
 
     {:ok, snapshot} = snapshot_as(room_id, host_token)
     drawing = Enum.find(snapshot.reveal.chain.entries, &(&1.type == :drawing))
     vote_id = "vote-worst_drawing-#{drawing.id}"
+    host |> element("#telephone-entry-#{drawing.id} button") |> render_click()
     assert has_element?(host, "##{vote_id}")
     host |> element("##{vote_id}") |> render_click()
     assert has_element?(host, "##{vote_id}[aria-pressed='true']")
@@ -361,14 +329,20 @@ defmodule FlamingoWeb.TelephoneLiveTest do
            |> String.trim() ==
              "Wildest drawing"
 
-    for _ <- 1..5 do
+    for _ <- 1..4 do
       host |> element("#advance-telephone-reveal") |> render_click()
     end
 
-    assert has_element?(host, "#telephone-awards")
-    assert has_element?(host, "#telephone-finale-banner")
-    assert has_element?(host, "#telephone-award-cards > div:nth-child(3)")
-    refute has_element?(host, "#telephone-award-cards > div:nth-child(4)")
+    [prompt | _] = snapshot.reveal.chain.entries
+
+    award = "#telephone-award-worst_drawing"
+    artist = snapshot.players[drawing.player_id].name
+    assert has_element?(host, "#{award} p", "Meant to be")
+    assert has_element?(host, "#{award} p", prompt.value)
+    assert has_element?(host, "#{award} footer", "Drawn by")
+    assert has_element?(host, "#{award} footer", artist)
+    assert has_element?(host, "#{award} footer", "2 votes")
+    refute has_element?(host, "#telephone-award-derailment")
   end
 
   test "Telephone URL redirects Scribble rooms safely and rejects a bad token", %{

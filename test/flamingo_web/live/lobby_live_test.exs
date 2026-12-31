@@ -279,7 +279,6 @@ defmodule FlamingoWeb.LobbyLiveTest do
       end
 
       if mode == :telephone do
-        host |> element("#start-telephone-reveal") |> render_click()
         for _ <- 1..6, do: host |> element("#advance-telephone-reveal") |> render_click()
       end
 

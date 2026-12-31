@@ -26,11 +26,12 @@ defmodule FlamingoWeb.TelephoneLive do
        assignment: nil,
        reveal: nil,
        votes: %{},
-       vote_counts: %{},
        awards: %{},
+       selected_id: nil,
        word_list: defaults.word_list,
        custom_words: defaults.custom_words,
        include_default_words: defaults.include_default_words,
+       turn_start_time: nil,
        turn_end_time: nil,
        drawing_key: nil,
        prompt_form: to_form(%{"prompt" => ""}),
@@ -58,92 +59,56 @@ defmodule FlamingoWeb.TelephoneLive do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} background="">
+    <Layouts.app flash={@flash} background="" show_logo={false} show_sound_controls={false}>
       <.flamingo_background mode={FlamingoWeb.GameModes.Telephone} />
-      <main
-        id="telephone-game"
-        class={[
-          "min-h-dvh px-3 py-5 sm:px-6 lg:px-8",
-          @phase == :game_ended && "flex items-center justify-center"
-        ]}
-      >
-        <div class={[
-          "mx-auto flex w-full max-w-6xl flex-col",
-          if(@phase in [:telephone_prompt, :telephone_draw], do: "gap-0", else: "gap-4")
-        ]}>
-          <header :if={@phase != :game_ended} id="telephone-header" class="relative h-0">
-            <div
-              :if={@phase == :telephone_guess}
-              class="absolute top-0 right-0 z-10 flex items-center gap-3"
+      <main id="telephone-game">
+        <%= case @phase do %>
+          <% :telephone_reveal -> %>
+            <TelephoneComponents.reveal_phase
+              reveal={@reveal}
+              players={@players}
+              host?={@viewer_id == @host_id}
+              participation={@participation}
+              votes={@votes}
+              selected_id={@selected_id}
+            />
+          <% :game_ended -> %>
+            <TelephoneComponents.awards_phase
+              awards={@awards}
+              players={@players}
+              host?={@viewer_id == @host_id}
+            />
+          <% phase -> %>
+            <TelephoneComponents.play_board
+              :if={@viewer_id}
+              title={title(assigns)}
+              players={@players}
+              player_order={@player_order}
+              submitted_ids={@submitted_ids}
+              current_step={@current_step}
+              step_count={@step_count}
+              turn_start_time={@turn_start_time}
+              turn_end_time={@turn_end_time}
             >
-              <.game_progress
-                id="telephone-step-progress"
-                label="Step"
-                current={if(is_integer(@current_step), do: @current_step + 1, else: 1)}
-                total={max(@step_count, 1)}
-                position_class=""
-              />
-              <.starburst_timer
-                position_class=""
-                timer_id="telephone-timer"
-                end_time={iso_time(@turn_end_time)}
-                fill="#fde047"
-                stroke="#111827"
-                stroke_width="4"
-              />
-            </div>
-          </header>
-
-          <%= case @phase do %>
-            <% :telephone_prompt -> %>
               <TelephoneComponents.prompt_phase
+                :if={phase == :telephone_prompt}
                 choices={@prompt_choices}
                 submitted={submitted?(assigns)}
                 form={@prompt_form}
-                end_time={iso_time(@turn_end_time)}
+                viewer={@players[@viewer_id]}
               />
-            <% :telephone_draw -> %>
               <TelephoneComponents.draw_phase
+                :if={phase == :telephone_draw}
                 assignment={@assignment}
-                current_step={if(is_integer(@current_step), do: @current_step + 1, else: 1)}
-                step_count={max(@step_count, 1)}
-                end_time={iso_time(@turn_end_time)}
               />
-            <% :telephone_guess -> %>
               <TelephoneComponents.guess_phase
+                :if={phase == :telephone_guess}
                 assignment={@assignment}
                 submitted={submitted?(assigns)}
                 form={@guess_form}
               />
-            <% :telephone_return -> %>
-              <TelephoneComponents.return_phase
-                assignment={@assignment}
-                players={@players}
-                viewer_id={@viewer_id}
-                host_id={@host_id}
-              />
-            <% :telephone_reveal -> %>
-              <TelephoneComponents.reveal_phase
-                reveal={@reveal}
-                players={@players}
-                viewer_id={@viewer_id}
-                host_id={@host_id}
-                participation={@participation}
-                votes={@votes}
-                vote_counts={@vote_counts}
-              />
-            <% :game_ended -> %>
-              <TelephoneComponents.awards_phase
-                awards={@awards}
-                players={@players}
-                host?={@viewer_id == @host_id}
-              />
-            <% _ -> %>
-              <.box class="bg-white p-10 text-center">
-                <p id="telephone-loading" class="text-xl font-bold">Getting the next link ready…</p>
-              </.box>
-          <% end %>
-        </div>
+            </TelephoneComponents.play_board>
+        <% end %>
       </main>
     </Layouts.app>
     """
@@ -164,7 +129,8 @@ defmodule FlamingoWeb.TelephoneLive do
     command(socket, {:submit_guess, text}, reset_form?: true)
   end
 
-  def handle_event("start_reveal", _params, socket), do: command(socket, :start_reveal)
+  def handle_event("select_link", %{"entry-id" => entry_id}, socket),
+    do: {:noreply, assign(socket, :selected_id, entry_id)}
 
   def handle_event("advance_reveal", _params, socket), do: command(socket, :advance_reveal)
 
@@ -218,7 +184,12 @@ defmodule FlamingoWeb.TelephoneLive do
   defp apply_snapshot(socket, snapshot) do
     initial? = is_nil(socket.assigns.viewer_id)
     old_phase = socket.assigns.phase
-    old_reveal_position = reveal_position(socket.assigns.reveal)
+
+    selected_id =
+      if old_phase == snapshot.phase and
+           reveal_position(socket.assigns.reveal) == reveal_position(snapshot.reveal),
+         do: socket.assigns.selected_id
+
     assignment = Map.get(snapshot, :assignment)
     key = assignment && {Map.get(snapshot, :current_step), assignment.chain_id}
     baseline? = key != socket.assigns.drawing_key and Map.get(snapshot, :phase) == :telephone_draw
@@ -239,11 +210,12 @@ defmodule FlamingoWeb.TelephoneLive do
         assignment: assignment,
         reveal: snapshot.reveal,
         votes: snapshot.votes,
-        vote_counts: snapshot.vote_counts,
         awards: snapshot.awards,
+        selected_id: selected_id,
         word_list: snapshot.word_list,
         custom_words: snapshot.custom_words,
         include_default_words: snapshot.include_default_words,
+        turn_start_time: Map.get(snapshot, :turn_start_time),
         turn_end_time: Map.get(snapshot, :turn_end_time),
         drawing_key: key
       )
@@ -259,14 +231,22 @@ defmodule FlamingoWeb.TelephoneLive do
         end_time: iso_time(Map.get(snapshot, :turn_end_time))
       })
 
-    socket =
-      if initial? or old_phase != snapshot.phase, do: sync_round_audio(socket), else: socket
-
-    if old_phase == :telephone_reveal and snapshot.phase == :telephone_reveal and
-         old_reveal_position != reveal_position(snapshot.reveal),
-       do: push_event(socket, "scroll_telephone_reveal", %{}),
-       else: socket
+    if initial? or old_phase != snapshot.phase, do: sync_round_audio(socket), else: socket
   end
+
+  defp title(%{phase: :telephone_prompt} = assigns),
+    do:
+      if(submitted?(assigns) or assigns.prompt_choices == [],
+        do: "Get ready",
+        else: "Choose what to draw"
+      )
+
+  defp title(%{phase: :telephone_draw, assignment: %{source: source}}),
+    do: TelephoneComponents.present_text(source.value)
+
+  defp title(%{phase: :telephone_draw}), do: "Everyone is drawing"
+  defp title(%{phase: :telephone_guess, assignment: nil}), do: "Everyone is guessing"
+  defp title(%{phase: :telephone_guess}), do: "What is this?"
 
   defp submitted?(assigns), do: MapSet.member?(assigns.submitted_ids, assigns.viewer_id)
 

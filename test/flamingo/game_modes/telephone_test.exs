@@ -162,14 +162,14 @@ defmodule Flamingo.GameModes.TelephoneTest do
     assert Telephone.view(state, "a", game_roster).assignment.source.value == "guess c"
   end
 
-  test "uses one shuffled circle, returns each chain privately, and waits for the host" do
+  test "uses one shuffled circle and opens the reveal after the last step" do
     pick_middle = &Enum.at(&1, div(length(&1), 2))
     order = ["a", "b", "c", "d", "e"]
     {state, game_roster} = started(order, select_candidate: pick_middle)
 
     assert state.pass_order == ["c", "d", "b", "e", "a"]
 
-    {assignments, returned} =
+    {assignments, finished} =
       Enum.map_reduce(1..length(order), state, fn _step, state ->
         round_assignments =
           Map.new(order, fn player_id ->
@@ -180,7 +180,7 @@ defmodule Flamingo.GameModes.TelephoneTest do
         {round_assignments, complete_step(state, game_roster)}
       end)
 
-    chain_ids = MapSet.new(Enum.map(returned.chains, & &1.id))
+    chain_ids = MapSet.new(Enum.map(finished.chains, & &1.id))
 
     assert Enum.all?(assignments, fn round ->
              round |> Map.values() |> MapSet.new() == chain_ids
@@ -192,37 +192,18 @@ defmodule Flamingo.GameModes.TelephoneTest do
              |> MapSet.new() == chain_ids
            end)
 
-    assert Enum.all?(returned.chains, fn chain ->
-             origin_index = Enum.find_index(returned.pass_order, &(&1 == chain.origin_player_id))
+    assert Enum.all?(finished.chains, fn chain ->
+             origin_index = Enum.find_index(finished.pass_order, &(&1 == chain.origin_player_id))
 
              expected_circle =
-               Enum.drop(returned.pass_order, origin_index) ++
-                 Enum.take(returned.pass_order, origin_index)
+               Enum.drop(finished.pass_order, origin_index) ++
+                 Enum.take(finished.pass_order, origin_index)
 
              Enum.map(tl(chain.entries), & &1.player_id) == expected_circle
            end)
 
-    assert returned.phase == :telephone_return
-
-    assert Enum.all?(order, fn player_id ->
-             view = Telephone.view(returned, player_id, game_roster)
-             chain = Enum.find(returned.chains, &(&1.origin_player_id == player_id))
-
-             view.reveal == nil and view.assignment.type == :return and
-               view.assignment.chain_id == chain.id and
-               view.assignment.origin == List.first(chain.entries) and
-               view.assignment.source == List.last(chain.entries) and
-               not Map.has_key?(view.assignment, :entries)
-           end)
-
-    assert {:error, :not_host} =
-             Telephone.command(returned, "b", :start_reveal, context(game_roster, "b"))
-
-    {:ok, %{state: reveal}} =
-      Telephone.command(returned, "a", :start_reveal, context(game_roster))
-
-    assert reveal.phase == :telephone_reveal
-    assert length(Telephone.view(reveal, "b", game_roster).reveal.chain.entries) == 1
+    assert finished.phase == :telephone_reveal
+    assert length(Telephone.view(finished, "b", game_roster).reveal.chain.entries) == 1
   end
 
   test "drawing waits for its timeout even when a player disconnects" do
@@ -238,9 +219,9 @@ defmodule Flamingo.GameModes.TelephoneTest do
     assert state.phase == :telephone_guess
     assert Enum.at(state.chains, 1).entries |> List.last() |> Map.fetch!(:value) == nil
 
-    {:ok, %{state: returned}} = Telephone.timeout(state, :telephone_step, context(offline_roster))
-    assert returned.phase == :telephone_return
-    assert Enum.all?(returned.chains, &(length(&1.entries) == 3))
+    {:ok, %{state: finished}} = Telephone.timeout(state, :telephone_step, context(offline_roster))
+    assert finished.phase == :telephone_reveal
+    assert Enum.all?(finished.chains, &(length(&1.entries) == 3))
   end
 
   test "timeout preserves drawings that reached the server before a disconnect" do
@@ -410,7 +391,7 @@ defmodule Flamingo.GameModes.TelephoneTest do
 
   test "a new host can continue reveal after every original player is removed" do
     {state, game_roster} = started(["a", "b"])
-    returned = state |> complete_step(game_roster) |> complete_step(game_roster)
+    finished = state |> complete_step(game_roster) |> complete_step(game_roster)
 
     bob_roster = %{
       game_roster
@@ -419,39 +400,29 @@ defmodule Flamingo.GameModes.TelephoneTest do
         host_id: "b"
     }
 
-    {:ok, %{state: returned}} =
-      Telephone.remove_member(returned, "a", %{name: "Alice"}, context(bob_roster))
+    {:ok, %{state: finished}} =
+      Telephone.remove_member(finished, "a", %{name: "Alice"}, context(bob_roster))
 
     empty_roster = %{players: %{}, player_order: [], host_id: nil}
 
-    {:ok, %{state: returned}} =
-      Telephone.remove_member(returned, "b", %{name: "Bob"}, context(empty_roster))
+    {:ok, %{state: finished}} =
+      Telephone.remove_member(finished, "b", %{name: "Bob"}, context(empty_roster))
 
     sam_roster = %{roster(["s"]) | host_id: "s"}
 
-    {:ok, %{state: returned}} =
-      Telephone.admit_member(returned, sam_roster.players["s"], context(sam_roster, "s"))
+    {:ok, %{state: finished}} =
+      Telephone.admit_member(finished, sam_roster.players["s"], context(sam_roster, "s"))
 
-    assert Telephone.view(returned, "s", sam_roster).host_id == "s"
-
-    assert {:ok, %{state: reveal}} =
-             Telephone.command(returned, "s", :start_reveal, context(sam_roster, "s"))
+    assert Telephone.view(finished, "s", sam_roster).host_id == "s"
 
     assert {:ok, _result} =
-             Telephone.command(reveal, "s", :advance_reveal, context(sam_roster, "s"))
+             Telephone.command(finished, "s", :advance_reveal, context(sam_roster, "s"))
   end
 
   test "host paces leak-free reveal, votes can change, and awards finish deterministically" do
     {state, game_roster} = started(["a", "b"])
     state = state |> complete_step(game_roster) |> complete_step(game_roster)
-    assert state.phase == :telephone_return
-    assert Telephone.view(state, "b", game_roster).reveal == nil
-
-    assert {:error, :not_host} =
-             Telephone.command(state, "b", :start_reveal, context(game_roster, "b"))
-
-    {:ok, %{state: state}} =
-      Telephone.command(state, "a", :start_reveal, context(game_roster))
+    assert state.phase == :telephone_reveal
 
     view = Telephone.view(state, "b", game_roster)
     assert length(view.reveal.chain.entries) == 1

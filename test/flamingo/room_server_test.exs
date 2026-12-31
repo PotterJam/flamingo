@@ -210,7 +210,6 @@ defmodule Flamingo.RoomServerTest do
     {:ok, _guest, _} = join_connected(room_id, "Bob")
     :ok = start_game_as(room_id, host, %{game_mode: :telephone})
     for _ <- 1..3, do: expire_phase(room_id)
-    :ok = command_as(room_id, host, :start_reveal)
     :ok = command_as(room_id, host, :advance_reveal)
     {:ok, revealed} = snapshot_as(room_id, host)
     drawing = List.last(revealed.reveal.chain.entries)
@@ -267,7 +266,6 @@ defmodule Flamingo.RoomServerTest do
       join_connected(room_id, "Charlie")
 
     for _ <- 1..3, do: expire_phase(room_id)
-    :ok = command_as(room_id, host, :start_reveal)
     for _ <- 1..6, do: command_as(room_id, host, :advance_reveal)
     :ok = leave_as(room_id, host)
 
