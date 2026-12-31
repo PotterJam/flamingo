@@ -346,7 +346,6 @@
 
 .scribble-game:has(> .game-sound) { gap: 12px; padding-bottom: 22px; }
 .game-results {
-  --bar: 48px;
   width: min(94vw, 100%, 1480px);
   height: min(100dvh - 82px, 860px);
   margin-block: auto;
@@ -377,22 +376,9 @@
     .rotate-180 { display: none; }
     :is(ol, p) { font-size: .9375rem; }
   }
-  :is(#final-drawings, #game-drawings) {
-    padding: 0;
-    min-height: 0;
-    background: var(--dots) var(--color-pink-100);
-    > .w-full { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100%; }
-    .w-full > .grid { grid-row: 1; margin: 0; min-height: 72px; padding: 2px 16px 6px; background: var(--color-pink-100); border-bottom: var(--edge); }
-    .col-start-2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 16px; }
-    #final-drawing-artist { padding-top: 6px; }
-    h2 { font-size: 2.25rem; font-weight: 900; line-height: 1; letter-spacing: -.02em; overflow-wrap: anywhere; }
-    [id^="final-drawing-constraint"] { grid-row: 2; margin: 0; padding: 6px 12px 9px; border-bottom: var(--edge); background: var(--color-yellow-200); color: var(--ink); font-size: 1.125rem; font-weight: 800; }
-    [data-final-drawing-replay] { grid-row: 3; display: grid; place-items: center; min-height: 0; container-type: size; }
-    canvas { width: min(100cqw - 56px, (100cqh - 32px) * 1.4); border: var(--edge); border-radius: 14px; }
-    nav { grid-row: 4; height: var(--bar); margin: 0; padding: 0 8px; gap: 18px; background: white; border-top: var(--edge); }
-    nav button { gap: 6px; min-width: 88px; height: 36px; font-size: 1.125rem; }
+  @media (min-width: 981px) {
+    .drawing-showcase .showcase-canvas { container-type: size; padding: 0; canvas { width: min(100cqw - 56px, (100cqh - 32px) * 1.4); } }
   }
-  :is(#final-drawings-empty, #game-drawings-empty) { place-self: center; border: var(--edge); border-radius: 14px; color: var(--ink); font-size: 1.25rem; }
 }
 :is(.game-results, .standings) {
   --slot: clamp(60px, 5.4vw, 84px);
@@ -465,8 +451,7 @@
     :is(#final-leaderboard, #game-final-scores) { border-right: 0; border-bottom: var(--edge); }
     .final-standings { --row: 46px; flex: none; container-type: inline-size; padding-bottom: 14px; }
     .final-chart { flex: none; height: 280px; }
-    :is(#final-drawings, #game-drawings) [data-final-drawing-replay] { container-type: inline-size; padding-block: 14px; canvas { width: calc(100cqw - 28px); } }
-    :is(#final-drawings-empty, #game-drawings-empty) { margin-block: 14px; }
+    .showcase-empty { margin-block: 14px; }
   }
 }
 @media (max-width: 640px), (min-width: 981px) and (max-width: 1200px) {

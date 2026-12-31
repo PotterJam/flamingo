@@ -62,7 +62,7 @@ defmodule FlamingoWeb.LobbyLive do
       show_sound_controls={false}
     >
       <div class="scribble-game lobby">
-        <.link navigate={~p"/"} aria-label="Flamingo home" class="lobby-logo"><.logo /></.link>
+        <.link navigate={~p"/"} aria-label="Flamingo home" class="board-logo"><.logo /></.link>
         <div class="game-board board">
           <header class="lobby-head">
             <.form

@@ -115,8 +115,7 @@ const SharedDrawing = {
     this.el.querySelector("#shared-drawing-drawer")!.textContent = drawing.drawer_name;
     this.el.querySelector("#shared-drawing-word")!.textContent = drawing.word;
 
-    this.el.querySelector("[data-shared-drawing-content]")?.classList.remove("hidden");
-    this.el.querySelector("[data-shared-drawing-content]")?.classList.add("flex");
+    this.el.hidden = false;
 
     this.events = drawing.events;
     this.constraint = drawing.constraint ?? "";

@@ -12,8 +12,7 @@
   }
 
   padding-top: 12px;
-  .lobby-logo { margin-block: auto; }
-  .lobby-logo .flamingo-logo { width: 260px; }
+  .board-logo { margin-block: auto; }
   > .game-sound { margin-top: auto; }
 
   .lobby-head {
@@ -189,7 +188,7 @@
 
   @media (min-width: 981px) and (max-height: 920px) {
     padding-bottom: 12px;
-    .lobby-logo .flamingo-logo { width: 190px; }
+    .board-logo .flamingo-logo { width: 190px; }
     .game-board { height: max(584px, 100dvh - 136px); }
     .lobby-room { min-height: 62px; }
     .lobby-bar { min-height: 64px; padding-top: 0; }

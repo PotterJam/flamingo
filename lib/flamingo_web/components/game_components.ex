@@ -875,21 +875,19 @@ defmodule FlamingoWeb.GameComponents do
     <div
       id={@id}
       aria-label={@aria_label}
-      class="flex min-w-0 flex-col justify-center p-4 sm:p-6"
+      class="drawing-showcase flex min-w-0 flex-col justify-center"
       phx-hook="FinalDrawingShowcase"
       data-selected-player-id={@selected_key && to_string(@selected_key)}
     >
       <%= if is_nil(@drawing) do %>
-        <div id={"#{@id}-empty"} class="bg-white p-6 text-center font-bold text-gray-500">
+        <div id={"#{@id}-empty"} class="showcase-empty">
           No drawings to show
         </div>
       <% else %>
-        <div class="w-full">
-          <div class="mb-4 grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center">
-            <div class="col-start-2 text-center">
-              <h2 id={@heading_id} class="text-2xl font-bold">
-                {@drawing.word}
-              </h2>
+        <div class="showcase-body">
+          <div class="showcase-head">
+            <div>
+              <h2 id={@heading_id}>{@drawing.word}</h2>
               {render_slot(@subtitle)}
             </div>
             <.button
@@ -897,7 +895,6 @@ defmodule FlamingoWeb.GameComponents do
               type="button"
               variant="ghost"
               size="icon"
-              class="justify-self-end text-black"
               data-replay-final-drawings
               aria-label="Replay drawing"
             >
@@ -912,17 +909,18 @@ defmodule FlamingoWeb.GameComponents do
             data-final-drawing-replay="true"
             data-final-drawing-events={Jason.encode!(@drawing.ops)}
             data-constraint={Map.get(@drawing, :constraint) || ""}
+            class="showcase-canvas"
           >
-            <canvas width="700" height="500" class="aspect-[7/5] w-full bg-white"></canvas>
+            <canvas width="700" height="500"></canvas>
           </div>
           <p
             :if={@constraint_label}
             id={@constraint_id}
-            class="mt-2 text-center text-sm font-bold text-yellow-600"
+            class="showcase-note"
           >
             drawn with {@constraint_label}
           </p>
-          <nav aria-label="Drawing navigation" class="mt-4 flex items-center justify-center gap-2">
+          <nav aria-label="Drawing navigation" class="showcase-foot">
             <.button
               id="previous-final-drawing"
               type="button"

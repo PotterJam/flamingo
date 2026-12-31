@@ -9,7 +9,7 @@
   .game-results { height: min(100dvh - 204px, 860px); margin-block: 0 auto; }
   &:has(> .game-results) .history-trail { width: min(94vw, 100%, 1480px); margin-top: auto; }
 
-  #game-drawings .w-full > .grid { background: white; }
+  .drawing-showcase .showcase-head { background: white; }
   .game-results #game-score-list { margin-top: -18px; }
   @media (min-width: 981px) {
     .final-standings { --row: clamp(28px, (100cqh - 228px) / max(var(--rows), 1), 46px); flex-basis: calc(228px + var(--rows) * 46px); }

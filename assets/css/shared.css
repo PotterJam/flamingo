@@ -79,3 +79,54 @@
   :is(button, a) { gap: 8px; height: 36px; font-size: 1.125rem; }
   p { padding-inline: 13px; }
 }
+.board-logo .flamingo-logo { width: 260px; }
+
+.scribble-game .drawing-showcase {
+  padding: 0;
+  min-height: 0;
+  background: var(--dots) var(--color-pink-100);
+  .showcase-body { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); width: 100%; height: 100%; }
+  .showcase-head {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+    align-items: center;
+    min-height: 72px;
+    padding: 2px 16px 6px;
+    background: var(--color-pink-100);
+    border-bottom: var(--edge);
+    > div { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 16px; text-align: center; }
+    > button { justify-self: end; }
+    :is(h1, h2) { font-size: 2.25rem; font-weight: 900; line-height: 1; letter-spacing: -.02em; overflow-wrap: anywhere; }
+    p { padding-top: 6px; }
+  }
+  .showcase-note { padding: 6px 12px 9px; border-bottom: var(--edge); background: var(--color-yellow-200); font-size: 1.125rem; font-weight: 800; text-align: center; }
+  .showcase-canvas {
+    grid-row: 3;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    padding-block: var(--mat, 14px);
+    container-type: inline-size;
+    canvas { width: calc(100cqw - 2 * var(--mat, 14px)); aspect-ratio: 7 / 5; background: white; border: var(--edge); border-radius: 14px; }
+  }
+  .showcase-foot {
+    grid-row: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    height: 48px;
+    padding: 0 8px;
+    background: white;
+    border-top: var(--edge);
+    button { gap: 6px; min-width: 88px; height: 36px; font-size: 1.125rem; }
+  }
+  .showcase-empty { place-self: center; padding: 24px; border: var(--edge); border-radius: 14px; background: white; font-size: 1.25rem; font-weight: 700; }
+}
+.scribble-game > .shared-drawing {
+  --mat: clamp(20px, 4vw, 48px);
+  width: min(100%, max(320px, (100dvh - 290px - 2 * var(--mat)) * 1.4 + 2 * var(--mat)));
+  margin-top: 12px;
+  overflow: hidden;
+  .showcase-head { background: white; }
+}
