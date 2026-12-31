@@ -7,37 +7,17 @@ defmodule FlamingoWeb.Layouts do
 
   def account_menu(assigns) do
     ~H"""
-    <.button
-      :if={!@current_scope}
-      id="account-log-in"
-      navigate={~p"/users/log-in"}
-      variant="neutral"
-      class="absolute right-4 top-4 z-40 font-bold"
-    >
-      Sign in
-    </.button>
-    <div
+    <.link
       :if={@current_scope}
-      id="account-menu"
-      role="navigation"
-      aria-label="Account"
-      class="absolute right-4 top-4 z-40 flex max-w-[calc(100%-2rem)] items-center gap-1 rounded-base border-2 border-border bg-white p-1 pl-4 text-sm shadow-shadow"
+      id="account-settings"
+      navigate={~p"/users/settings"}
+      aria-label={"Account settings for #{@current_scope.user.email}"}
+      title="Account settings"
+      class="mx-auto mb-4 flex w-fit max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border-2 border-border bg-white py-1.5 pr-4 pl-2.5 text-sm font-semibold transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2 lg:absolute lg:bottom-4 lg:left-4 lg:z-40 lg:m-0 lg:max-w-80"
     >
-      <span class="min-w-0 truncate font-semibold" title={@current_scope.user.email}>
-        {@current_scope.user.email}
-      </span>
-      <.button
-        id="account-settings"
-        navigate={~p"/users/settings"}
-        variant="ghost"
-        size="icon"
-        class="size-8! shrink-0"
-        aria-label="Account settings"
-        title="Account settings"
-      >
-        <.icon name={:settings} class="size-5" />
-      </.button>
-    </div>
+      <.icon name={:settings} class="size-5 shrink-0" />
+      <span class="min-w-0 truncate">{@current_scope.user.email}</span>
+    </.link>
     """
   end
 
@@ -86,7 +66,7 @@ defmodule FlamingoWeb.Layouts do
       :if={@show_logo}
       navigate={~p"/"}
       aria-label="Flamingo home"
-      class="fixed top-4 left-4 z-30 transition-transform hover:-rotate-1 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4"
+      class="absolute top-4 left-4 z-30 lg:fixed transition-transform hover:-rotate-1 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4"
     >
       <.logo />
     </.link>

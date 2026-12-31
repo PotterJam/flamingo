@@ -1,0 +1,60 @@
+.history.scribble-game {
+  --text-xs: 1rem;
+  --text-sm: 1.125rem;
+  --text-lg: 1.25rem;
+  justify-content: flex-start;
+  gap: 12px;
+  padding-block: 84px 22px;
+
+  > .game-sound { margin: 0; padding: 0; border: 0; }
+  > .history-board + .game-sound { margin-top: auto; padding-top: 10px; }
+  .game-results { height: min(100dvh - 204px, 860px); margin-block: 0 auto; }
+  &:has(> .game-results) .history-trail { width: min(94vw, 100%, 1480px); margin-top: auto; }
+
+  #game-drawings .w-full > .grid { background: white; }
+  .game-results #game-score-list { margin-top: -18px; }
+  @media (min-width: 981px) {
+    .final-standings { --row: clamp(28px, (100cqh - 228px) / max(var(--rows), 1), 46px); flex-basis: calc(228px + var(--rows) * 46px); }
+    .final-chart { flex-basis: clamp(160px, 23dvh, 218px); }
+  }
+
+  .history-trail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 16px;
+    width: min(100%, 768px);
+    padding-inline: 4px;
+    font-weight: 600;
+  }
+  .history-board {
+    width: min(100%, 768px);
+    overflow: hidden;
+    border: var(--edge);
+    border-radius: 22px;
+    background: white;
+    box-shadow: 5px 5px var(--ink);
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 14px 14px 14px 24px;
+      border-bottom: var(--edge);
+    }
+    h1 { padding-bottom: 6px; font-size: 2rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+    nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  }
+  .team-row { height: auto; min-height: var(--row); flex-wrap: wrap; gap: 4px 10px; padding-block: 1px 3px; }
+}
+@media (max-width: 980px) {
+  .history.scribble-game .game-results { height: auto; }
+}
+@media (max-width: 640px) {
+  .history.scribble-game { padding-inline: 14px; [id^="game-team-row"] [aria-label*="thumbs"] { display: none; } .history-board header { padding-left: 16px; } .team-members { order: 1; flex-basis: 100%; padding-left: 40px; } .team-row > .font-black { margin-right: auto; } }
+}
+@media (max-width: 380px) {
+  .history #game-score-list ol [aria-label*="thumbs"] { display: none; }
+}

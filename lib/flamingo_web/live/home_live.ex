@@ -53,7 +53,7 @@ defmodule FlamingoWeb.HomeLive do
       flash={@flash}
       current_scope={@current_scope}
       show_logo={not is_nil(@saved_lobby)}
-      background="grid-background home-menu"
+      background="grid-background home-menu relative flow-root"
       show_sound_controls={false}
     >
       <.form
@@ -81,10 +81,7 @@ defmodule FlamingoWeb.HomeLive do
           data-account-id={@current_scope && @current_scope.user.id}
           data-saved-avatar={to_string(!!(@current_scope && @current_scope.user.avatar))}
           aria-label="Your avatar"
-          class={[
-            "relative isolate flex flex-col items-center justify-center gap-8 overflow-hidden border-b-2 border-border bg-pink-200 px-3 pt-24 pb-10 lg:border-r-2 lg:border-b-0 lg:py-10",
-            @current_scope && @saved_lobby && "max-sm:pt-40"
-          ]}
+          class="relative isolate flex flex-col items-center justify-center gap-8 overflow-hidden border-b-2 border-border bg-pink-200 px-3 pt-24 pb-10 lg:border-r-2 lg:border-b-0 lg:py-10"
         >
           <div
             aria-hidden="true"
@@ -343,14 +340,14 @@ defmodule FlamingoWeb.HomeLive do
 
         <div
           id="lobby-fields-panel"
-          class={[
-            "flex flex-col items-center gap-8 px-4 pt-10 pb-4 sm:px-10 lg:relative lg:overflow-y-auto",
-            if(@saved_lobby, do: "lg:pt-20", else: "lg:pt-14")
-          ]}
+          class="flex flex-col items-center gap-8 px-4 pt-10 pb-4 sm:px-10 lg:relative lg:overflow-y-auto lg:pt-6 lg:[@media(max-height:760px)]:gap-4"
         >
-          <Layouts.account_menu current_scope={@current_scope} />
-          <div class="@container my-auto flex w-full max-w-2xl min-w-0 flex-col gap-6">
-            <div :if={!@saved_lobby} id="home-logo" class="flex justify-center py-2">
+          <div class="@container my-auto flex w-full max-w-2xl min-w-0 flex-col gap-6 lg:[@media(max-height:760px)]:gap-4">
+            <div
+              :if={!@saved_lobby}
+              id="home-logo"
+              class="flex justify-center py-2 lg:[@media(max-height:760px)]:py-0"
+            >
               <.logo size={:hero} />
             </div>
 
@@ -369,17 +366,44 @@ defmodule FlamingoWeb.HomeLive do
               <.lobby_error :if={match?({:name, _}, @error)} error={@error} />
             </label>
 
+            <.breadcrumb
+              :if={@saved_lobby}
+              id="saved-lobby-breadcrumb"
+              class="-mb-3 px-1 lg:[@media(max-height:760px)]:-mb-1"
+            >
+              <:item navigate={~p"/"}>
+                <span class="flex items-center gap-1.5">
+                  <.icon name={:house} class="size-4" /> Home
+                </span>
+              </:item>
+              <:item>{@saved_lobby.name}</:item>
+            </.breadcrumb>
+
             <.box
               :if={@saved_lobby}
               id="saved-lobby-join-box"
               radius="20px"
-              class="space-y-4 bg-white p-5 shadow-none!"
+              class="space-y-4 bg-white p-5"
             >
-              <div>
-                <p class="text-xs text-gray-500">Saved lobby</p>
-                <p id="saved-lobby-name" class="truncate text-2xl font-black">
-                  {@saved_lobby.name}
-                </p>
+              <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                  <p class="text-xs text-gray-500">Saved lobby</p>
+                  <p id="saved-lobby-name" class="truncate text-2xl font-black">
+                    {@saved_lobby.name}
+                  </p>
+                </div>
+                <.link
+                  :if={!@current_scope}
+                  id="account-log-in"
+                  href={~p"/auth/google?#{%{return_to: ~p"/saved-lobby/#{@saved_lobby.name}"}}"}
+                  aria-label="Sign in with Google"
+                  class="shrink-0 gap-2 rounded-base border-2 border-border bg-yellow-200 pr-3 pl-2 transition-colors hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <span class="-mb-1 grid size-6 place-items-center rounded-md bg-white">
+                    <.google_logo class="size-4" />
+                  </span>
+                  Sign in
+                </.link>
               </div>
               <label for="name-input" class="block">
                 <span class="mb-1 block text-sm font-bold">Your name</span>
@@ -415,8 +439,7 @@ defmodule FlamingoWeb.HomeLive do
               radius="20px"
               class="overflow-hidden bg-white p-0 shadow-none!"
             >
-              <section id="saved-lobby-standings" class="p-5">
-                <h2 class="text-xl font-black">Standings</h2>
+              <section id="saved-lobby-standings" aria-label="Standings" class="p-5">
                 <.standings_podium
                   id="saved-lobby-standings-table"
                   standings={@standings}
@@ -436,21 +459,22 @@ defmodule FlamingoWeb.HomeLive do
                     game={game}
                     lobby_name={@saved_lobby.name}
                     id={"recent-game-#{game.id}"}
+                    back={%{from: "lobby"}}
                   />
+                  <div class="mx-3 my-1.5 border-t-3 border-dotted border-pink-300"></div>
+                  <.link
+                    id="saved-lobby-see-all-games"
+                    navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}
+                    class="group flex items-center justify-between rounded-xl px-3 pt-1.5 pb-2.5 text-lg leading-tight font-bold transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    See all
+                    <.icon
+                      name={:chevron_right}
+                      class="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </.link>
                 </div>
               </section>
-
-              <div :if={@total_games > 0} class="border-t-2 border-border">
-                <.button
-                  id="saved-lobby-see-all-games"
-                  navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}
-                  variant="ghost"
-                  class="flex w-full items-center justify-between gap-2 rounded-none! border-0! px-5! py-2.5! font-bold"
-                >
-                  <span>See all</span>
-                  <.icon name={:arrow_right} class="h-5 w-5" />
-                </.button>
-              </div>
             </.box>
 
             <div :if={!@saved_lobby} class="grid gap-5 @lg:grid-cols-2">
@@ -510,6 +534,27 @@ defmodule FlamingoWeb.HomeLive do
                 </button>
               </label>
             </div>
+
+            <.link
+              :if={!@saved_lobby && !@current_scope}
+              id="account-log-in"
+              href={~p"/auth/google"}
+              class="group flex items-center gap-3 rounded-[20px] border-2 border-border bg-yellow-200 px-4 py-3 shadow-shadow transition-all hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-1 active:shadow-none"
+            >
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-border bg-white">
+                <.google_logo class="size-6" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-xl leading-tight font-black">Sign in</span>
+                <span class="block text-sm leading-tight">
+                  Sign in with Google to save your avatar and game history
+                </span>
+              </span>
+              <.icon
+                name={:arrow_right}
+                class="size-5 shrink-0 transition-transform group-hover:translate-x-1"
+              />
+            </.link>
 
             <section
               :if={!@saved_lobby && @my_saved_lobbies != []}
@@ -580,6 +625,7 @@ defmodule FlamingoWeb.HomeLive do
           </div>
         </div>
       </.form>
+      <Layouts.account_menu current_scope={@current_scope} />
     </Layouts.app>
     """
   end

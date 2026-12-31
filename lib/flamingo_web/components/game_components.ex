@@ -657,32 +657,24 @@ defmodule FlamingoWeb.GameComponents do
   end
 
   attr :id, :string, default: "final-podium"
-  attr :class, :any, default: nil
-  attr :compact, :boolean, default: false
   slot :inner_block, required: true
 
   def podium(assigns) do
     ~H"""
     <div class="overflow-x-auto">
-      <div class={@class || "min-w-[29rem] sm:min-w-[33rem]"}>
-        <ol
-          id={@id}
-          aria-label="Podium"
-          class={[
-            "mx-auto grid w-fit grid-cols-[repeat(3,2.5rem)] items-end",
-            if(@compact, do: "pt-10 pb-2", else: "pt-16 pb-6 sm:grid-cols-[repeat(3,3rem)]")
-          ]}
-        >
-          {render_slot(@inner_block)}
-        </ol>
-      </div>
+      <ol
+        id={@id}
+        aria-label="Podium"
+        class="mx-auto grid w-fit grid-cols-[repeat(3,2.5rem)] items-end pt-16 pb-6 sm:grid-cols-[repeat(3,3rem)]"
+      >
+        {render_slot(@inner_block)}
+      </ol>
     </div>
     """
   end
 
   attr :rank, :integer, required: true
   attr :label, :any, default: nil
-  attr :compact, :boolean, default: false
 
   def podium_step(assigns) do
     assigns = assign_new(assigns, :display_label, fn -> assigns.label || assigns.rank + 1 end)
@@ -691,8 +683,7 @@ defmodule FlamingoWeb.GameComponents do
     <span
       aria-hidden="true"
       class={[
-        "relative z-10 flex h-full w-full items-center justify-center overflow-hidden border-2 border-border font-black",
-        if(@compact, do: "text-base", else: "text-xl"),
+        "relative z-10 flex h-full w-full items-center justify-center overflow-hidden border-2 border-border text-xl font-black",
         @rank == 0 && "bg-yellow-300 text-yellow-400",
         @rank == 1 && "border-r-0 bg-slate-200 text-slate-300",
         @rank == 2 && "border-l-0 bg-orange-300 text-[#d9a36b]"
@@ -709,30 +700,44 @@ defmodule FlamingoWeb.GameComponents do
     """
   end
 
-  def podium_slot_class(rank, opts \\ []) do
-    compact? = Keyword.get(opts, :compact, false)
-
+  def podium_slot_class(rank) do
     [
       "relative row-start-1",
-      rank == 0 && if(compact?, do: "col-start-2 h-18", else: "col-start-2 h-26"),
-      rank == 1 && if(compact?, do: "col-start-1 h-11", else: "col-start-1 h-16"),
-      rank == 2 && if(compact?, do: "col-start-3 h-5", else: "col-start-3 h-6")
+      rank == 0 && "col-start-2 h-26",
+      rank == 1 && "col-start-1 h-16",
+      rank == 2 && "col-start-3 h-6"
     ]
   end
 
-  def podium_label_class(rank, opts \\ []) do
-    compact? = Keyword.get(opts, :compact, false)
-
+  def podium_label_class(rank) do
     [
-      "absolute bottom-full flex items-center",
-      if(compact?, do: "-mb-1.5 gap-1.5 px-2 py-1", else: "-mb-2 gap-2 px-3 py-2"),
-      rank == 1 &&
-        if(compact?,
-          do: "right-1/2 -mr-6 flex-row-reverse",
-          else: "right-1/2 -mr-8 flex-row-reverse"
-        ),
-      rank != 1 && if(compact?, do: "left-1/2 -ml-6", else: "left-1/2 -ml-8")
+      "absolute bottom-full -mb-2 flex items-center gap-2 px-3 py-2",
+      if(rank == 1, do: "right-1/2 -mr-8 flex-row-reverse", else: "left-1/2 -ml-8")
     ]
+  end
+
+  attr :rank, :integer, required: true
+  attr :name, :string, required: true
+  attr :votes, :map, default: %{thumbs_up: 0, thumbs_down: 0}
+  attr :score, :any, required: true
+  attr :id, :string, default: nil
+  slot :inner_block
+
+  def podium_details(assigns) do
+    ~H"""
+    <span class={["final-details", @rank == 1 && "justify-end"]}>
+      <span class={[
+        "podium-player-details relative flex min-w-0 flex-col",
+        @rank == 1 && "items-end"
+      ]}>
+        <strong class="max-w-full truncate" title={@name}>{@name}</strong>
+        <span class="flex items-center gap-2">
+          {@score}<.drawing_votes votes={@votes} id={@id && "final-votes-#{@id}"} />
+          {render_slot(@inner_block)}
+        </span>
+      </span>
+    </span>
+    """
   end
 
   @constraints %{

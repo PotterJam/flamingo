@@ -190,7 +190,7 @@ defmodule FlamingoWeb.ScribbleLive do
 
     ~H"""
     <div id="final-score-rows" class="w-full">
-      <.podium class="min-w-0">
+      <.podium>
         <%= for {pid, idx} <- @ranked_players |> Enum.take(3) |> Enum.with_index() do %>
           <% player = Map.fetch!(@final_players, pid) %>
           <li
@@ -294,7 +294,7 @@ defmodule FlamingoWeb.ScribbleLive do
 
     ~H"""
     <div id="final-team-rows" class="w-full">
-      <.podium class="min-w-0">
+      <.podium>
         <li
           :for={{team, idx} <- @ranked_teams |> Enum.take(3) |> Enum.with_index()}
           id={"final-team-row-#{team.id}"}
@@ -435,28 +435,6 @@ defmodule FlamingoWeb.ScribbleLive do
         </li>
       </ol>
     </div>
-    """
-  end
-
-  attr :rank, :integer, required: true
-  attr :name, :string, required: true
-  attr :votes, :map, required: true
-  attr :score, :integer, required: true
-  attr :id, :string, required: true
-
-  defp podium_details(assigns) do
-    ~H"""
-    <span class={["final-details", @rank == 1 && "justify-end"]}>
-      <span class={[
-        "podium-player-details relative flex min-w-0 flex-col",
-        @rank == 1 && "items-end"
-      ]}>
-        <strong class="max-w-full truncate" title={@name}>{@name}</strong>
-        <span class="flex items-center gap-2">
-          {@score}<.drawing_votes votes={@votes} id={"final-votes-#{@id}"} />
-        </span>
-      </span>
-    </span>
     """
   end
 

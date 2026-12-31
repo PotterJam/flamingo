@@ -36,6 +36,9 @@ defmodule FlamingoWeb.GameHistoryComponents do
     |> String.replace(~r/\B(?=(\d{3})+(?!\d))/, ",")
   end
 
+  defp wins_label(1), do: "1 win"
+  defp wins_label(wins), do: "#{wins} wins"
+
   def format_date(%DateTime{} = dt, :full), do: Calendar.strftime(dt, "%A %-d %b, %H:%M")
 
   def format_date(%DateTime{} = dt, :short) do
@@ -111,48 +114,41 @@ defmodule FlamingoWeb.GameHistoryComponents do
 
   defp join_names([a, b | rest]), do: "#{a}, #{b} + #{length(rest)} more"
 
-  @mode_badge_colors %{
-    classic: :pink,
-    constraint_roulette: :purple,
-    coop: :green,
-    spellslingers: :amber
-  }
-
   attr :mode, :atom, required: true
 
   def mode_badge(assigns) do
-    assigns =
-      assign(assigns,
-        title: GameModes.get(assigns.mode).title(),
-        color: Map.get(@mode_badge_colors, assigns.mode, :gray)
-      )
+    assigns = assign(assigns, :mode, GameModes.get(assigns.mode))
 
     ~H"""
-    <.badge color={@color} class="px-2.5">{@title}</.badge>
+    <span class={[
+      "shrink-0 rounded-full px-2.5 pb-1 text-xs leading-tight font-extrabold",
+      @mode.theme().selected
+    ]}>
+      {@mode.title()}
+    </span>
     """
   end
 
   attr :player, :map, required: true
-  attr :avatar_class, :string, default: "size-10 shrink-0"
+  attr :photo_class, :string, default: nil
   attr :crown, :boolean, default: false
 
   def player_identity(assigns) do
     ~H"""
-    <.flamingo_avatar
+    <.photo
       :if={@player.user_id}
-      avatar={(@player.user && @player.user.avatar) || %{}}
-      class={@avatar_class}
-      label={"#{@player.name}'s avatar"}
+      player={%{name: @player.name, avatar: (@player.user && @player.user.avatar) || %{}}}
+      class={@photo_class}
     />
     <span class={[
       "truncate font-bold",
-      if(former_player?(@player), do: "italic text-gray-500", else: "text-black")
+      former_player?(@player) && "italic text-gray-500"
     ]}>
       {@player.name}
     </span>
     <.icon :if={@crown} name={:crown} class="size-4 shrink-0 text-amber-500" />
-    <.badge :if={guest?(@player)} class="text-[0.7rem]">Guest</.badge>
-    <.badge :if={is_nil(@player.placement)} class="text-[0.7rem]">Left early</.badge>
+    <.badge :if={guest?(@player)} class={is_nil(@player.placement) && "max-sm:hidden"}>Guest</.badge>
+    <.badge :if={is_nil(@player.placement)}>Left early</.badge>
     """
   end
 
@@ -179,36 +175,24 @@ defmodule FlamingoWeb.GameHistoryComponents do
           else: "No finished games yet. Finish a game in this lobby to start the standings."}
       </p>
 
-      <div :if={@top_three != []}>
-        <.podium id={"#{@id}-podium"} class="min-w-[20rem]" compact>
+      <div :if={@top_three != []} class="standings">
+        <.podium id={"#{@id}-podium"}>
           <li
             :for={{row, idx} <- Enum.with_index(@top_three)}
             id={"#{@id}-row-#{row.user_id}"}
             value={row.rank}
-            class={podium_slot_class(idx, compact: true)}
+            class={podium_slot_class(idx)}
           >
-            <div class="relative flex h-full w-full items-center justify-center">
-              <span class={podium_label_class(idx, compact: true)}>
+            <div class="podium-player relative flex h-full w-full items-center justify-center">
+              <span class={podium_label_class(idx)}>
                 <.flamingo_avatar
                   avatar={row.avatar || %{}}
-                  class="size-8 shrink-0"
+                  class="shrink-0"
                   label={"#{row.name}'s avatar"}
                 />
-                <span class={[
-                  "flex w-24 min-w-0 items-center text-sm sm:w-28",
-                  idx == 1 && "justify-end text-right"
-                ]}>
-                  <span class="relative flex min-w-0 items-center gap-1.5">
-                    <span class="min-w-0 truncate font-bold text-black" title={row.name}>
-                      {row.name}
-                    </span>
-                    <span class="shrink-0 font-semibold tabular-nums text-pink-500">
-                      {row.wins}
-                    </span>
-                  </span>
-                </span>
+                <.podium_details rank={idx} name={row.name} score={wins_label(row.wins)} />
               </span>
-              <.podium_step rank={idx} label={row.rank} compact />
+              <.podium_step rank={idx} label={row.rank} />
             </div>
           </li>
         </.podium>
@@ -217,35 +201,26 @@ defmodule FlamingoWeb.GameHistoryComponents do
           :if={@remaining != []}
           id={"#{@id}-remaining"}
           start="4"
-          class="max-h-36 overflow-y-auto pr-1"
+          class="max-h-40 overflow-y-auto"
         >
           <li
             :for={row <- @remaining}
             id={"#{@id}-row-#{row.user_id}"}
             class={[
-              "flex min-w-0 items-center gap-2 rounded-base px-3 py-1 transition-colors hover:bg-pink-50",
-              @current_user_id && row.user_id == @current_user_id && "bg-pink-100/70"
+              "final-row",
+              @current_user_id && row.user_id == @current_user_id && "bg-pink-100"
             ]}
           >
-            <span class="w-5 shrink-0 text-sm font-bold tabular-nums text-gray-600">
-              {row.rank}
-            </span>
-            <.flamingo_avatar
-              avatar={row.avatar || %{}}
-              class="size-8 shrink-0"
-              label={"#{row.name}'s avatar"}
-            />
-            <span class="min-w-0 flex-1 truncate text-sm font-bold text-black">{row.name}</span>
+            <b>{row.rank}</b>
+            <.photo player={%{name: row.name, avatar: row.avatar || %{}}} />
+            <span class="min-w-0 flex-1 truncate">{row.name}</span>
             <.badge
               :if={@current_user_id && row.user_id == @current_user_id}
               color={:pink}
-              class="text-[0.65rem]"
             >
               You
             </.badge>
-            <span class="shrink-0 text-sm font-semibold tabular-nums text-pink-500">
-              {row.wins}
-            </span>
+            <strong>{wins_label(row.wins)}</strong>
           </li>
         </ol>
       </div>
@@ -255,6 +230,7 @@ defmodule FlamingoWeb.GameHistoryComponents do
 
   attr :game, :map, required: true
   attr :lobby_name, :string, required: true
+  attr :back, :map, default: %{}, doc: "query params that say where Back should lead"
   attr :id, :string, default: nil
 
   def game_summary_row(assigns) do
@@ -271,28 +247,28 @@ defmodule FlamingoWeb.GameHistoryComponents do
     ~H"""
     <.link
       id={@dom_id}
-      navigate={~p"/saved-lobby/#{@lobby_name}/history/#{@game.id}"}
-      class="group flex items-center justify-between gap-3 rounded-base px-3 py-2 transition-colors hover:bg-pink-50 focus-visible:outline-2 focus-visible:outline-offset-2"
+      navigate={~p"/saved-lobby/#{@lobby_name}/history/#{@game.id}?#{@back}"}
+      class="group flex items-center justify-between gap-3 rounded-xl px-3 pt-1.5 pb-2.5 transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
-      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span class={[
-          "truncate text-sm font-bold",
-          if(@muted?, do: "italic text-gray-500", else: "text-black")
+          "truncate pr-0.5 text-lg leading-tight font-bold",
+          @muted? && "italic text-gray-500"
         ]}>
           {@winner_name}
         </span>
-        <span :if={@points} class="shrink-0 text-sm font-semibold tabular-nums text-pink-500">
+        <span :if={@points} class="shrink-0 text-lg leading-tight font-black tabular-nums">
           {@points}
         </span>
         <.mode_badge mode={@game.mode} />
       </div>
       <div class="flex shrink-0 items-center gap-1.5 text-right">
-        <time datetime={DateTime.to_iso8601(@game.finished_at)} class="text-sm text-gray-500">
+        <time datetime={DateTime.to_iso8601(@game.finished_at)} class="text-sm font-semibold">
           {format_date(@game.finished_at, :short)}
         </time>
         <.icon
           name={:chevron_right}
-          class="size-4 shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5 group-hover:text-black"
+          class="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
         />
       </div>
     </.link>

@@ -6,11 +6,11 @@ defmodule FlamingoWeb.GameResultLive do
   alias Flamingo.{DrawingShare, GameHistory, SavedLobbies}
   alias FlamingoWeb.GameModes
 
-  def mount(%{"saved_lobby_name" => name, "id" => game_id}, _session, socket) do
+  def mount(%{"saved_lobby_name" => name, "id" => game_id} = params, _session, socket) do
     with %{} = saved_lobby <- SavedLobbies.get_saved_lobby_by_name(name) || :missing_lobby,
          %{} = game <-
            GameHistory.get_game(saved_lobby.id, game_id) || {:missing_game, saved_lobby} do
-      {:ok, assign_game(socket, saved_lobby, game)}
+      {:ok, socket |> assign_game(saved_lobby, game) |> assign_back(params)}
     else
       :missing_lobby ->
         {:ok,
@@ -24,6 +24,18 @@ defmodule FlamingoWeb.GameResultLive do
          |> put_flash(:error, "That game doesn't exist in this lobby.")
          |> push_navigate(to: ~p"/saved-lobby/#{saved_lobby.name}/history")}
     end
+  end
+
+  defp assign_back(%{assigns: %{saved_lobby: %{name: name}}} = socket, params) do
+    mode = parse_mode_filter(params["mode"])
+    history_path = ~p"/saved-lobby/#{name}/history?#{if mode, do: %{mode: mode}, else: %{}}"
+
+    back =
+      if params["from"] == "lobby",
+        do: %{path: ~p"/saved-lobby/#{name}", label: name},
+        else: %{path: history_path, label: "history"}
+
+    assign(socket, history_path: history_path, back: back)
   end
 
   defp assign_game(socket, saved_lobby, game) do
@@ -55,7 +67,6 @@ defmodule FlamingoWeb.GameResultLive do
         %{
           id: drawing.id,
           drawer_id: drawing.drawer_id,
-          drawer: drawer,
           round_number: drawing.round_number,
           word: drawing.word,
           constraint: drawing.constraint,
@@ -214,18 +225,6 @@ defmodule FlamingoWeb.GameResultLive do
     visible_drawings = selected_drawings(assigns)
     drawing = Enum.at(visible_drawings, assigns.selected_drawing_index)
 
-    selection_label =
-      cond do
-        assigns.game.mode == :coop && assigns.selected_key ->
-          "Team #{assigns.selected_key}"
-
-        player = assigns.players_by_id[assigns.selected_key] ->
-          player.name
-
-        true ->
-          nil
-      end
-
     arena =
       if assigns.game.mode == :spellslingers,
         do: map_name(assigns.game.spellslingers_result && assigns.game.spellslingers_result.map)
@@ -235,7 +234,11 @@ defmodule FlamingoWeb.GameResultLive do
         arena: arena,
         visible_drawings: visible_drawings,
         drawing: drawing,
-        selection_label: selection_label
+        row_count:
+          if(assigns.game.mode == :coop,
+            do: length(assigns.teams) + Enum.count(assigns.teams, &(length(&1.members) > 2)),
+            else: max(length(assigns.game.players) - 3, 0)
+          )
       )
 
     ~H"""
@@ -243,47 +246,36 @@ defmodule FlamingoWeb.GameResultLive do
       flash={@flash}
       current_scope={@current_scope}
       background={["grid-background", @mode_mod.theme().lobby]}
+      show_sound_controls={false}
     >
-      <Layouts.account_menu current_scope={@current_scope} />
-
-      <div class={[
-        "mx-auto space-y-4 px-6 pt-24 pb-20",
-        if(@game.mode == :spellslingers, do: "max-w-2xl", else: "max-w-6xl")
-      ]}>
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="scribble-game history relative">
+        <div class="history-trail">
           <.breadcrumb id="game-breadcrumb">
+            <:item navigate={~p"/"}>
+              <span class="flex items-center gap-1.5">
+                <.icon name={:house} class="size-4" /><span class="max-sm:sr-only">Home</span>
+              </span>
+            </:item>
             <:item navigate={~p"/saved-lobby/#{@saved_lobby.name}"}>{@saved_lobby.name}</:item>
-            <:item navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}>Game history</:item>
+            <:item navigate={@history_path}>Game history</:item>
             <:item>{@mode_mod.title()}</:item>
           </.breadcrumb>
-
-          <time
-            id="game-finished-at"
-            datetime={DateTime.to_iso8601(@game.finished_at)}
-            class="text-sm font-semibold text-gray-600"
-          >
-            {format_date(@game.finished_at, :full)}
-          </time>
         </div>
 
         <%= if @game.mode == :spellslingers do %>
           <.spellslingers_results
             game={@game}
             arena={@arena}
-            lobby_name={@saved_lobby.name}
+            back={@back}
           />
         <% else %>
-          <.card class="grid w-full overflow-hidden bg-white p-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <div
-              id="game-final-scores"
-              class="flex min-h-0 min-w-0 flex-col border-b-2 border-border lg:border-r-2 lg:border-b-0"
-            >
-              <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-4">
-                <div class="flex items-center justify-between gap-2 px-4 pt-4">
-                  <h1 id="game-result-heading" class="text-3xl font-bold">Results</h1>
-                  <.mode_badge mode={@game.mode} />
+          <div class="game-results">
+            <div id="game-final-scores" style={"--rows: #{@row_count}"}>
+              <div class="final-standings">
+                <div class="flex items-baseline justify-between gap-3 pr-5">
+                  <h1 id="game-result-heading">Results</h1>
+                  <.finished_at game={@game} />
                 </div>
-
                 <.team_standings
                   :if={@game.mode == :coop}
                   teams={@teams}
@@ -295,25 +287,16 @@ defmodule FlamingoWeb.GameResultLive do
                   votes_by_player={@votes_by_player}
                   selected_player_id={@selected_key}
                 />
+              </div>
+              <div :if={@score_history != []} class="final-chart">
                 <.score_chart
-                  :if={@score_history != []}
                   score_history={@score_history}
                   final_players={@chart_players}
                   final_player_order={@chart_player_order}
                   teams={@chart_teams}
                 />
               </div>
-
-              <div class="mt-auto border-t-2 border-border">
-                <.button
-                  id="game-back-to-history"
-                  navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}
-                  variant="ghost"
-                  class="flex w-full items-center justify-start gap-2 rounded-none border-0! px-3! py-2!"
-                >
-                  <.icon name={:arrow_left} class="h-5 w-5" /> Back to history
-                </.button>
-              </div>
+              <.result_foot back={@back} />
             </div>
 
             <.drawing_showcase
@@ -331,34 +314,47 @@ defmodule FlamingoWeb.GameResultLive do
               drawing_count={length(@visible_drawings)}
               canvas_id={@drawing && "history-drawing-#{@drawing.id}"}
               copy_id={@drawing && "share-drawing-#{@drawing.id}"}
+              constraint_id={@drawing && "final-drawing-constraint-#{@drawing.id}"}
               share_url={@drawing && @drawing.share_url}
-            >
-              <:subtitle>
-                <p
-                  :if={@game.mode == :coop && @drawing && @drawing.drawer}
-                  id="final-drawing-artist"
-                  class="mt-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-gray-600"
-                >
-                  <span>Drawn by</span>
-                  <.player_identity player={@drawing.drawer} avatar_class="h-6 w-6 shrink-0" />
-                </p>
-                <p
-                  :if={@game.mode != :coop && @selection_label}
-                  class="mt-0.5 text-xs font-semibold text-gray-500"
-                >
-                  {@selection_label}
-                  <span :if={length(@visible_drawings) > 1}>
-                    · {@selected_drawing_index + 1} of {length(@visible_drawings)}
-                  </span>
-                </p>
-              </:subtitle>
-            </.drawing_showcase>
-          </.card>
+            />
+          </div>
         <% end %>
+        <Layouts.sound_volume class="game-sound" slider_class="w-24" />
+        <Layouts.account_menu current_scope={@current_scope} />
       </div>
 
       <.clipboard_handler />
     </Layouts.app>
+    """
+  end
+
+  attr :game, :map, required: true
+
+  defp finished_at(assigns) do
+    ~H"""
+    <time
+      id="game-finished-at"
+      datetime={DateTime.to_iso8601(@game.finished_at)}
+      class="text-sm font-semibold"
+    >
+      {format_date(@game.finished_at, :full)}
+    </time>
+    """
+  end
+
+  attr :back, :map, required: true
+
+  defp result_foot(assigns) do
+    ~H"""
+    <div class="final-foot">
+      <.button
+        id="game-back"
+        navigate={@back.path}
+        variant="ghost"
+      >
+        <.icon name={:arrow_left} class="size-5" /> Back to {@back.label}
+      </.button>
+    </div>
     """
   end
 
@@ -400,30 +396,17 @@ defmodule FlamingoWeb.GameResultLive do
               <.flamingo_avatar
                 :if={player.user_id}
                 avatar={(player.user && player.user.avatar) || %{}}
-                class="h-10 w-10 shrink-0"
+                class="shrink-0"
                 label={"#{player.name}'s avatar"}
               />
-              <span class={[
-                "flex w-40 min-w-0 items-center text-sm sm:w-46 sm:text-base",
-                idx == 1 && "justify-end text-right"
-              ]}>
-                <span class="podium-player-details relative flex min-w-0 items-center gap-1.5">
-                  <span
-                    class={[
-                      "min-w-0 truncate font-bold",
-                      former_player?(player) && "italic text-gray-500"
-                    ]}
-                    title={player.name}
-                  >
-                    {player.name}
-                  </span>
-                  <.badge :if={guest?(player)} class="text-[0.65rem]">Guest</.badge>
-                  <.drawing_votes votes={votes} />
-                  <span class="shrink-0 font-semibold tabular-nums text-pink-500">
-                    {format_score(player.score)}
-                  </span>
-                </span>
-              </span>
+              <.podium_details
+                rank={idx}
+                name={player.name}
+                votes={votes}
+                score={format_score(player.score)}
+              >
+                <.badge :if={guest?(player)} class="max-sm:hidden">Guest</.badge>
+              </.podium_details>
             </span>
             <.podium_step rank={idx} label={player.placement} />
           </button>
@@ -434,34 +417,24 @@ defmodule FlamingoWeb.GameResultLive do
         <li
           :for={player <- @remaining_players}
           id={"game-player-row-#{player.id}"}
-          class={[
-            "flex min-w-0 items-center transition-colors",
-            if(player.id == @selected_player_id, do: "bg-pink-100", else: "hover:bg-pink-50")
-          ]}
         >
-          <% votes = Map.get(@votes_by_player, player.id, %{thumbs_up: 0, thumbs_down: 0}) %>
           <button
             type="button"
-            class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-2 text-left"
+            class="final-row"
             phx-click="select_player"
             phx-value-id={player.id}
             data-player-id={player.id}
             data-selected={to_string(player.id == @selected_player_id)}
             aria-pressed={to_string(player.id == @selected_player_id)}
           >
-            <span class={[
-              "w-6 shrink-0 text-center text-lg tabular-nums",
-              is_nil(player.placement) && "text-gray-400"
-            ]}>
-              {player.placement || "–"}
+            <b>{player.placement}</b>
+            <span class="flex min-w-0 flex-1 items-center gap-2.5">
+              <.player_identity player={player} />
             </span>
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <.player_identity player={player} avatar_class="h-10 w-10 shrink-0" />
-            </div>
-            <.drawing_votes votes={votes} />
-            <span class="shrink-0 font-semibold tabular-nums text-pink-500">
-              {format_score(player.score)}
-            </span>
+            <.drawing_votes votes={
+              Map.get(@votes_by_player, player.id, %{thumbs_up: 0, thumbs_down: 0})
+            } />
+            <strong>{format_score(player.score)}</strong>
           </button>
         </li>
       </ol>
@@ -513,63 +486,42 @@ defmodule FlamingoWeb.GameResultLive do
                   label={"#{m.name}'s avatar"}
                 />
               </span>
-              <span class={[
-                "flex w-40 min-w-0 items-center text-sm sm:w-46 sm:text-base",
-                idx == 1 && "justify-end text-right"
-              ]}>
-                <span class="podium-player-details relative flex min-w-0 items-center gap-1.5">
-                  <span class="min-w-0 truncate font-bold">Team {team.team}</span>
-                  <.drawing_votes votes={team.votes} />
-                  <span class="shrink-0 font-semibold tabular-nums text-pink-500">
-                    {format_score(team.score)}
-                  </span>
-                </span>
-              </span>
+              <.podium_details
+                rank={idx}
+                name={"Team #{team.team}"}
+                votes={team.votes}
+                score={format_score(team.score)}
+              />
             </span>
             <.podium_step rank={idx} label={team.placement} />
           </button>
         </li>
       </.podium>
 
-      <ul class="space-y-0.5 px-2">
-        <li
-          :for={team <- @teams}
-          id={"game-team-roster-#{team.team}"}
-          class={[
-            "rounded-base transition-colors",
-            if(team.team == @selected_team, do: "bg-pink-100", else: "hover:bg-pink-50")
-          ]}
-        >
-          <% selected? = team.team == @selected_team %>
+      <ul>
+        <li :for={team <- @teams} id={"game-team-roster-#{team.team}"}>
           <button
             type="button"
-            class="flex w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-left text-sm"
+            class="final-row team-row"
             phx-click="select_team"
             phx-value-team={team.team}
             data-team-id={team.team}
-            data-selected={to_string(selected?)}
-            aria-pressed={to_string(selected?)}
+            data-selected={to_string(team.team == @selected_team)}
+            aria-pressed={to_string(team.team == @selected_team)}
           >
-            <span class={[
-              "w-5 shrink-0 text-center font-bold tabular-nums",
-              is_nil(team.placement) && "text-gray-400"
-            ]}>
-              {team.placement || "–"}
-            </span>
-            <span class="font-black text-black">Team {team.team}</span>
-            <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <b>{team.placement}</b>
+            <span class="font-black">Team {team.team}</span>
+            <span class="team-members flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
               <span
                 :for={member <- team.members}
                 id={"game-player-row-#{member.id}"}
-                class="inline-flex items-center gap-1"
+                class="inline-flex min-w-0 items-center gap-1.5"
               >
-                <.player_identity player={member} avatar_class="size-6 shrink-0" />
+                <.player_identity player={member} />
               </span>
             </span>
             <.drawing_votes votes={team.votes} />
-            <span class="shrink-0 font-semibold tabular-nums text-pink-500">
-              {format_score(team.score)}
-            </span>
+            <strong>{format_score(team.score)}</strong>
           </button>
         </li>
       </ul>
@@ -579,7 +531,7 @@ defmodule FlamingoWeb.GameResultLive do
 
   attr :game, :map, required: true
   attr :arena, :string, default: nil
-  attr :lobby_name, :string, required: true
+  attr :back, :map, required: true
 
   defp spellslingers_results(assigns) do
     winners = Enum.filter(assigns.game.players, &(&1.placement == 1))
@@ -591,20 +543,26 @@ defmodule FlamingoWeb.GameResultLive do
         [] -> "Everyone fell!"
       end
 
-    assigns = assign(assigns, headline: headline, has_winner?: winners != [])
+    assigns =
+      assign(assigns,
+        headline: headline,
+        has_winner?: winners != [],
+        theme: GameModes.get(:spellslingers).theme()
+      )
 
     ~H"""
-    <.card id="game-final-scores" class="overflow-hidden bg-white p-0">
+    <section id="game-final-scores" class="history-board">
       <div class="p-6">
         <div class="mb-5 flex flex-col items-center text-center">
           <div class={[
             "mb-3 flex size-14 items-center justify-center rounded-full border-2 border-border",
-            if(@has_winner?, do: "bg-amber-300", else: "bg-gray-200")
+            if(@has_winner?, do: @theme.selected, else: "bg-gray-200")
           ]}>
-            <.icon name={if @has_winner?, do: :trophy, else: :skull} class="size-7 text-black" />
+            <.icon name={if @has_winner?, do: :trophy, else: :skull} class="size-7" />
           </div>
-          <h1 id="spellslingers-headline" class="text-2xl font-black">{@headline}</h1>
-          <p :if={@arena} class="mt-0.5 text-sm font-semibold text-gray-600">{@arena}</p>
+          <h1 id="spellslingers-headline">{@headline}</h1>
+          <p :if={@arena} class="text-xl font-semibold">{@arena}</p>
+          <.finished_at game={@game} />
         </div>
 
         <ol id="game-score-list" class="-mx-2 space-y-1">
@@ -612,41 +570,26 @@ defmodule FlamingoWeb.GameResultLive do
             :for={player <- @game.players}
             id={"game-player-row-#{player.id}"}
             class={[
-              "flex items-center gap-3 rounded-base px-3 py-2.5",
-              player.placement == 1 && "bg-amber-100/90"
+              "flex items-center gap-3 h-12 rounded-xl px-3 text-xl",
+              player.placement == 1 && "bg-amber-100"
             ]}
           >
-            <span class={[
-              "w-5 shrink-0 text-center font-bold tabular-nums",
-              if(is_nil(player.placement), do: "text-gray-400", else: "text-gray-700")
-            ]}>
-              {player.placement || "–"}
-            </span>
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <b class="w-5 shrink-0 text-center font-black tabular-nums">{player.placement}</b>
+            <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <.player_identity
                 player={player}
-                avatar_class="size-9 shrink-0"
+                photo_class="photo-small"
                 crown={player.placement == 1}
               />
             </div>
-            <span class="shrink-0 text-sm font-semibold tabular-nums text-pink-500">
-              {format_score(player.score)} <span class="text-gray-500">dmg</span>
+            <span class="shrink-0 font-black tabular-nums">
+              {format_score(player.score)} <span class="font-semibold">dmg</span>
             </span>
           </li>
         </ol>
       </div>
-
-      <div class="border-t-2 border-border">
-        <.button
-          id="game-back-to-history"
-          navigate={~p"/saved-lobby/#{@lobby_name}/history"}
-          variant="ghost"
-          class="flex w-full items-center justify-start gap-2 rounded-none border-0! px-4! py-2.5!"
-        >
-          <.icon name={:arrow_left} class="h-5 w-5" /> Back to history
-        </.button>
-      </div>
-    </.card>
+      <.result_foot back={@back} />
+    </section>
     """
   end
 end

@@ -382,16 +382,13 @@ defmodule FlamingoWeb.CoreComponents do
 
   @badge_colors %{
     gray: "bg-gray-100 text-gray-600",
-    pink: "bg-pink-100 text-pink-700",
-    purple: "bg-purple-100 text-purple-700",
-    green: "bg-green-100 text-green-700",
-    amber: "bg-amber-100 text-amber-800"
+    pink: "bg-pink-100 text-pink-700"
   }
 
   @doc """
   Renders a soft pastel pill badge with text in the matching colour scale.
   """
-  attr :color, :atom, default: :gray, values: [:gray, :pink, :purple, :green, :amber]
+  attr :color, :atom, default: :gray, values: [:gray, :pink]
   attr :class, :any, default: nil
   slot :inner_block, required: true
 

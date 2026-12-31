@@ -142,6 +142,16 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
 
     {:ok, classic_view, _} = live(conn, ~p"/saved-lobby/#{lobby.name}/history/#{classic.id}")
     refute has_element?(classic_view, "#score-chart")
+
+    for {page, game, path} <- [
+          {home, "#recent-game-#{classic.id}", ~p"/saved-lobby/#{lobby.name}"},
+          {history, "#history-game-#{spells.id}",
+           ~p"/saved-lobby/#{lobby.name}/history?mode=spellslingers"}
+        ] do
+      {:ok, result, _} = page |> element(game) |> render_click() |> follow_redirect(conn)
+      result |> element("#game-back") |> render_click()
+      assert_redirect(result, path)
+    end
   end
 
   test "past Classic game shows account avatars only for signed-in players, badges guests/leavers, and hides forgotten names in share links",
@@ -219,11 +229,9 @@ defmodule FlamingoWeb.GameHistoryLiveTest do
 
     # Defaults to winner's drawings; selecting Former player switches drawings and strips old name from share link
     assert has_element?(view, "#game-drawings-heading", "cat")
-    assert has_element?(view, "#game-drawings", "Sam")
 
     view |> element("#game-player-row-#{players.deleted.id} button") |> render_click()
     assert has_element?(view, "#game-drawings-heading", "house")
-    assert has_element?(view, "#game-drawings", "Former player")
 
     share_url =
       view

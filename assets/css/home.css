@@ -31,8 +31,6 @@
     &.bg-primary:enabled:hover { background: var(--color-pink-400); }
   }
 
-  #saved-lobby-history-box a { display: flex; justify-content: space-between; }
-
   .polaroid {
     width: 11rem;
     padding: 8px;
