@@ -332,7 +332,7 @@ defmodule FlamingoWeb.CoreComponents do
   end
 
   @doc """
-  Renders a navigation breadcrumb trail.
+  Renders a navigation breadcrumb trail that starts at the home page.
 
   ## Examples
 
@@ -351,11 +351,26 @@ defmodule FlamingoWeb.CoreComponents do
   end
 
   def breadcrumb(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :link_class,
+        "text-foreground/70 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+      )
+
     ~H"""
     <nav id={@id} aria-label="Breadcrumb" class={@class}>
       <ol class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground sm:gap-2">
-        <%= for {item, idx} <- Enum.with_index(@item) do %>
-          <li :if={idx > 0} role="presentation" aria-hidden="true">
+        <li class="inline-flex items-center">
+          <.link navigate="/" class={@link_class}>
+            <span class="flex items-center gap-1.5">
+              <.icon name={:house} class="size-4" />
+              <span class={length(@item) > 2 && "max-sm:sr-only"}>Home</span>
+            </span>
+          </.link>
+        </li>
+        <%= for item <- @item do %>
+          <li role="presentation" aria-hidden="true">
             <.icon name={:chevron_right} class="size-3.5 text-foreground/50" />
           </li>
           <li class="inline-flex items-center">
@@ -364,7 +379,7 @@ defmodule FlamingoWeb.CoreComponents do
                 navigate={item[:navigate]}
                 patch={item[:patch]}
                 href={item[:href]}
-                class="text-foreground/70 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                class={@link_class}
               >
                 {render_slot(item)}
               </.link>

@@ -119,24 +119,14 @@ defmodule FlamingoWeb.ScribbleLive do
 
     ~H"""
     <div class="scribble-game">
-      <div class="game-results">
+      <div class="game-results board">
         <div id="final-leaderboard" style={"--rows: #{max(@entrant_count - 3, 0)}"}>
           <div class="final-standings">
             <h2>Results</h2>
             {render_slot(@inner_block)}
           </div>
           <div :if={@chart != []} class="final-chart">{render_slot(@chart)}</div>
-          <div class="final-foot">
-            <.button
-              :if={@player_id == @host_id}
-              id="return-to-lobby"
-              phx-click="return_to_lobby"
-              variant="ghost"
-            >
-              <.icon name={:arrow_left} class="size-5" /> Back to lobby
-            </.button>
-            <p :if={@player_id != @host_id}>Waiting for the host to return to the lobby.</p>
-          </div>
+          <.lobby_foot host?={@player_id == @host_id} />
         </div>
 
         <.drawing_showcase
@@ -191,64 +181,45 @@ defmodule FlamingoWeb.ScribbleLive do
     ~H"""
     <div id="final-score-rows" class="w-full">
       <.podium>
-        <%= for {pid, idx} <- @ranked_players |> Enum.take(3) |> Enum.with_index() do %>
-          <% player = Map.fetch!(@final_players, pid) %>
-          <li
-            id={"final-score-row-#{pid}"}
-            value={@placements[pid]}
-            class={podium_slot_class(idx)}
-          >
-            <button
-              type="button"
-              class="podium-player relative flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-500"
-              phx-click="select_player"
-              phx-value-player-id={pid}
-              data-player-id={pid}
-              data-selected={to_string(pid == @selected_player_id)}
-              aria-pressed={to_string(pid == @selected_player_id)}
-              aria-label={"Rank #{@placements[pid]}: #{player.name}, #{player.score} points"}
-            >
-              <span class={podium_label_class(idx)}>
-                <.flamingo_avatar
-                  avatar={Map.get(player, :avatar, %{})}
-                  class="shrink-0"
-                  label={"#{player.name}'s avatar"}
-                />
-                <.podium_details
-                  rank={idx}
-                  name={player.name}
-                  votes={player}
-                  score={player.score}
-                  id={pid}
-                />
-              </span>
-              <.podium_step rank={idx} label={@placements[pid]} />
-            </button>
-          </li>
-        <% end %>
+        <.podium_place
+          :for={{pid, idx} <- @ranked_players |> Enum.take(3) |> Enum.with_index()}
+          id={"final-score-row-#{pid}"}
+          index={idx}
+          placement={@placements[pid]}
+          name={@final_players[pid].name}
+          score={@final_players[pid].score}
+          votes={@final_players[pid]}
+          votes_id={"final-votes-#{pid}"}
+          selected={pid == @selected_player_id}
+          phx-click="select_player"
+          phx-value-player-id={pid}
+          data-player-id={pid}
+        >
+          <:avatar>
+            <.flamingo_avatar
+              avatar={Map.get(@final_players[pid], :avatar, %{})}
+              class="shrink-0"
+              label={"#{@final_players[pid].name}'s avatar"}
+            />
+          </:avatar>
+        </.podium_place>
       </.podium>
       <ol id="final-remaining-players" start="4">
-        <%= for pid <- Enum.drop(@ranked_players, 3) do %>
-          <li id={"final-score-row-#{pid}"}>
-            <button
-              type="button"
-              class="final-row"
-              phx-click="select_player"
-              phx-value-player-id={pid}
-              data-player-id={pid}
-              data-selected={to_string(pid == @selected_player_id)}
-              aria-pressed={to_string(pid == @selected_player_id)}
-            >
-              <b>{@placements[pid]}</b>
-              <.photo player={@final_players[pid]} />
-              <span class="min-w-0 flex-1 truncate">
-                {@final_players[pid].name}
-              </span>
-              <.drawing_votes votes={Map.fetch!(@final_players, pid)} id={"final-votes-#{pid}"} />
-              <strong>{@final_players[pid].score}</strong>
-            </button>
-          </li>
-        <% end %>
+        <li :for={pid <- Enum.drop(@ranked_players, 3)} id={"final-score-row-#{pid}"}>
+          <.result_row
+            placement={@placements[pid]}
+            score={@final_players[pid].score}
+            votes={@final_players[pid]}
+            votes_id={"final-votes-#{pid}"}
+            selected={pid == @selected_player_id}
+            phx-click="select_player"
+            phx-value-player-id={pid}
+            data-player-id={pid}
+          >
+            <.photo player={@final_players[pid]} />
+            <span class="min-w-0 flex-1 truncate">{@final_players[pid].name}</span>
+          </.result_row>
+        </li>
       </ol>
     </div>
     """
@@ -295,56 +266,38 @@ defmodule FlamingoWeb.ScribbleLive do
     ~H"""
     <div id="final-team-rows" class="w-full">
       <.podium>
-        <li
+        <.podium_place
           :for={{team, idx} <- @ranked_teams |> Enum.take(3) |> Enum.with_index()}
           id={"final-team-row-#{team.id}"}
-          value={team.placement}
-          class={podium_slot_class(idx)}
+          index={idx}
+          placement={team.placement}
+          name={"Team #{team.id}"}
+          score={team.score}
+          votes={team.votes}
+          votes_id={"final-votes-team-#{team.id}"}
+          selected={team.selected?}
+          phx-click="select_player"
+          phx-value-player-id={hd(team.members)}
+          data-team-id={team.id}
         >
-          <button
-            type="button"
-            class="podium-player relative flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-500"
-            phx-click="select_player"
-            phx-value-player-id={hd(team.members)}
-            data-team-id={team.id}
-            data-selected={to_string(team.selected?)}
-            aria-pressed={to_string(team.selected?)}
-            aria-label={"Rank #{team.placement}: Team #{team.id}, #{team.score} points"}
-          >
-            <span class={podium_label_class(idx)}>
-              <.team_avatars team={team} players={@final_players} />
-              <.podium_details
-                rank={idx}
-                name={"Team #{team.id}"}
-                votes={team.votes}
-                score={team.score}
-                id={"team-#{team.id}"}
-              />
-            </span>
-            <.podium_step rank={idx} label={team.placement} />
-          </button>
-        </li>
+          <:avatar><.team_avatars team={team} players={@final_players} /></:avatar>
+        </.podium_place>
       </.podium>
       <ol id="final-remaining-teams" start="4">
-        <li
-          :for={team <- Enum.drop(@ranked_teams, 3)}
-          id={"final-team-row-#{team.id}"}
-        >
-          <button
-            type="button"
-            class="final-row"
+        <li :for={team <- Enum.drop(@ranked_teams, 3)} id={"final-team-row-#{team.id}"}>
+          <.result_row
+            placement={team.placement}
+            score={team.score}
+            votes={team.votes}
+            votes_id={"final-votes-team-#{team.id}"}
+            selected={team.selected?}
             phx-click="select_player"
             phx-value-player-id={hd(team.members)}
             data-team-id={team.id}
-            data-selected={to_string(team.selected?)}
-            aria-pressed={to_string(team.selected?)}
           >
-            <b>{team.placement}</b>
             <.team_avatars team={team} players={@final_players} />
             <span class="min-w-0 flex-1 truncate">Team {team.id}</span>
-            <.drawing_votes votes={team.votes} id={"final-votes-team-#{team.id}"} />
-            <strong>{team.score}</strong>
-          </button>
+          </.result_row>
         </li>
       </ol>
     </div>
@@ -565,7 +518,7 @@ defmodule FlamingoWeb.ScribbleLive do
       <%= if @phase in [:word_choice, :playing, :turn_reveal] do %>
         <.flamingo_background mode={@mode} />
         <div class="scribble-game">
-          <div class="game-board">
+          <div class="game-board board">
             <.player_list_panel
               players={@players}
               player_order={@player_order}

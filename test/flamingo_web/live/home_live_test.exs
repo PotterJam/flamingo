@@ -144,7 +144,7 @@ defmodule FlamingoWeb.HomeLiveTest do
 
       presence = "#my-saved-lobby-#{name}-presence"
       assert has_element?(view, presence, "1 in the lobby")
-      assert has_element?(view, "#{presence} [aria-label='Alice']")
+      assert has_element?(view, "#{presence} [aria-label=\"Alice's avatar\"]")
 
       :ok = Rooms.leave(room_id)
       refute has_element?(view, presence)

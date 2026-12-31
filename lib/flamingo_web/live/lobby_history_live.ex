@@ -67,19 +67,14 @@ defmodule FlamingoWeb.LobbyHistoryLive do
       <div class="scribble-game history relative">
         <div class="history-trail">
           <.breadcrumb id="history-breadcrumb">
-            <:item navigate={~p"/"}>
-              <span class="flex items-center gap-1.5">
-                <.icon name={:house} class="size-4" /> Home
-              </span>
-            </:item>
             <:item navigate={~p"/saved-lobby/#{@saved_lobby.name}"}>{@saved_lobby.name}</:item>
             <:item>Game history</:item>
           </.breadcrumb>
         </div>
 
-        <section id="history-games-card" class="history-board">
+        <section id="history-games-card" class="history-board board">
           <header>
-            <h1 id="history-heading">Game history</h1>
+            <h1 id="history-heading" class="board-title">Game history</h1>
             <nav id="history-mode-filters" aria-label="Filter by game mode">
               <.link
                 id="filter-mode-all"

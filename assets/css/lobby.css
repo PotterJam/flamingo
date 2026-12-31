@@ -11,11 +11,10 @@
     overflow: hidden;
   }
 
-  gap: 12px;
-  padding-block: 12px 22px;
+  padding-top: 12px;
   .lobby-logo { margin-block: auto; }
   .lobby-logo .flamingo-logo { width: 260px; }
-  .lobby-sound { margin-top: auto; }
+  > .game-sound { margin-top: auto; }
 
   .lobby-head {
     grid-column: 1 / -1;
@@ -28,7 +27,7 @@
     min-width: 0;
     min-height: 76px;
     padding: 10px 24px;
-    h1 { flex: 1; min-width: 0; padding-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+    h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nb-field { padding: 0; }
     button { flex: none; gap: 6px; }
     .bg-transparent:hover { background: var(--color-pink-100); }

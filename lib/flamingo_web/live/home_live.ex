@@ -143,19 +143,17 @@ defmodule FlamingoWeb.HomeLive do
               >
                 <div class={["col-start-1 flex items-center gap-1.5 justify-self-end sm:gap-2", row]}>
                   <div class="relative flex shrink-0">
-                    <button
-                      type="button"
+                    <.round_button
                       phx-click={JS.show(to: "#avatar-#{part}-color-picker", display: "grid")}
                       id={"avatar-#{part}-color-button"}
                       aria-label={"Choose #{part} colour"}
-                      class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
                     >
                       <span
                         class="size-6 rounded-full border-2 border-border sm:size-7"
                         style={"background-color: #{Avatar.color(@avatar["#{part}_color"])}"}
                       >
                       </span>
-                    </button>
+                    </.round_button>
 
                     <div
                       id={"avatar-#{part}-color-picker"}
@@ -187,44 +185,38 @@ defmodule FlamingoWeb.HomeLive do
                       </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <.round_button
                     data-avatar-cycle
                     data-avatar-part={part}
                     data-avatar-direction="previous"
                     id={"avatar-#{part}-previous"}
                     aria-label={"Previous #{part} animal"}
-                    class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
                   >
                     <.icon name={:arrow_left} class="size-5 sm:size-6" />
-                  </button>
+                  </.round_button>
                 </div>
                 <div class={["col-start-3 flex items-center gap-1.5 sm:gap-2", row]}>
-                  <button
-                    type="button"
+                  <.round_button
                     data-avatar-cycle
                     data-avatar-part={part}
                     data-avatar-direction="next"
                     id={"avatar-#{part}-next"}
                     aria-label={"Next #{part} animal"}
-                    class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
                   >
                     <.icon name={:arrow_right} class="size-5 sm:size-6" />
-                  </button>
-                  <button
-                    type="button"
+                  </.round_button>
+                  <.round_button
                     data-avatar-draw
                     data-avatar-part={part}
                     id={"avatar-#{part}-draw"}
                     aria-label={"Draw your own #{part}"}
                     title={"Draw your own #{part}"}
-                    class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
                   >
                     <.icon
                       name={:pencil}
                       class="size-5 sm:size-6"
                     />
-                  </button>
+                  </.round_button>
                 </div>
               </div>
             </div>
@@ -351,31 +343,17 @@ defmodule FlamingoWeb.HomeLive do
               <.logo size={:hero} />
             </div>
 
-            <label :if={!@saved_lobby} for="name-input" class="block">
-              <span class="mb-1 block text-sm font-bold">Your name</span>
-              <input
-                type="text"
-                value={@name}
-                name="lobby[name]"
-                placeholder="Enter your name"
-                maxlength="20"
-                class="w-full rounded-base border-2 border-border bg-white px-4 pt-2 pb-3 text-lg font-semibold placeholder:text-gray-500 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
-                id="name-input"
-                phx-update="ignore"
-              />
-              <.lobby_error :if={match?({:name, _}, @error)} error={@error} />
-            </label>
+            <.name_field
+              :if={!@saved_lobby}
+              name={@name}
+              error={match?({:name, _}, @error) && @error}
+            />
 
             <.breadcrumb
               :if={@saved_lobby}
               id="saved-lobby-breadcrumb"
               class="-mb-3 px-1 lg:[@media(max-height:760px)]:-mb-1"
             >
-              <:item navigate={~p"/"}>
-                <span class="flex items-center gap-1.5">
-                  <.icon name={:house} class="size-4" /> Home
-                </span>
-              </:item>
               <:item>{@saved_lobby.name}</:item>
             </.breadcrumb>
 
@@ -405,20 +383,7 @@ defmodule FlamingoWeb.HomeLive do
                   Sign in
                 </.link>
               </div>
-              <label for="name-input" class="block">
-                <span class="mb-1 block text-sm font-bold">Your name</span>
-                <input
-                  type="text"
-                  value={@name}
-                  name="lobby[name]"
-                  placeholder="Enter your name"
-                  maxlength="20"
-                  class="w-full rounded-base border-2 border-border bg-white px-4 pt-2 pb-3 text-lg font-semibold placeholder:text-gray-500 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
-                  id="name-input"
-                  phx-update="ignore"
-                />
-                <.lobby_error :if={@error} error={@error} />
-              </label>
+              <.name_field name={@name} error={@error} />
               <.button
                 type="submit"
                 name="lobby[action]"
@@ -462,17 +427,12 @@ defmodule FlamingoWeb.HomeLive do
                     back={%{from: "lobby"}}
                   />
                   <div class="mx-3 my-1.5 border-t-3 border-dotted border-pink-300"></div>
-                  <.link
+                  <.history_row
                     id="saved-lobby-see-all-games"
                     navigate={~p"/saved-lobby/#{@saved_lobby.name}/history"}
-                    class="group flex items-center justify-between rounded-xl px-3 pt-1.5 pb-2.5 text-lg leading-tight font-bold transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
-                    See all
-                    <.icon
-                      name={:chevron_right}
-                      class="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
-                    />
-                  </.link>
+                    <span class="text-lg leading-tight font-bold">See all</span>
+                  </.history_row>
                 </div>
               </section>
             </.box>
@@ -589,9 +549,7 @@ defmodule FlamingoWeb.HomeLive do
                             :for={{player, index} <- Enum.with_index(Enum.take(presence.players, 19))}
                             class={["not-first:-ml-2", avatar_visibility(index)]}
                           >
-                            <span class="photo">
-                              <.flamingo_avatar avatar={player.avatar} label={player.name} />
-                            </span>
+                            <.photo player={player} class="photo-small" />
                           </span>
                           <span
                             :for={
@@ -627,6 +585,43 @@ defmodule FlamingoWeb.HomeLive do
       </.form>
       <Layouts.account_menu current_scope={@current_scope} />
     </Layouts.app>
+    """
+  end
+
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  defp round_button(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:size-12 transition-transform hover:scale-105 hover:bg-pink-50 active:scale-95"
+      {@rest}
+    >
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  attr :name, :string, required: true
+  attr :error, :any, required: true
+
+  defp name_field(assigns) do
+    ~H"""
+    <label for="name-input" class="block">
+      <span class="mb-1 block text-sm font-bold">Your name</span>
+      <input
+        type="text"
+        value={@name}
+        name="lobby[name]"
+        placeholder="Enter your name"
+        maxlength="20"
+        class="w-full rounded-base border-2 border-border bg-white px-4 pt-2 pb-3 text-lg font-semibold placeholder:text-gray-500 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
+        id="name-input"
+        phx-update="ignore"
+      />
+      <.lobby_error :if={@error} error={@error} />
+    </label>
     """
   end
 

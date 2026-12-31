@@ -24,7 +24,7 @@ defmodule FlamingoWeb.TelephoneComponents do
   def play_board(assigns) do
     ~H"""
     <div class="scribble-game">
-      <div class="game-board telephone-board">
+      <div class="game-board telephone-board board">
         <aside class="game-players">
           <h2>Players</h2>
           <div class="game-players-scroll">
@@ -201,7 +201,7 @@ defmodule FlamingoWeb.TelephoneComponents do
     ~H"""
     <div class="scribble-game">
       <div id="telephone-reveal-phase" class="chat-show">
-        <section class="chat-board">
+        <section class="chat-board board">
           <header>
             <.photo player={player(@players, @chain.origin_player_id)} />
             <h1>{player_name(@players, @chain.origin_player_id)}’s chain</h1>
@@ -333,7 +333,7 @@ defmodule FlamingoWeb.TelephoneComponents do
     ~H"""
     <div class="scribble-game">
       <div id="telephone-awards" class="chat-show">
-        <section class="chat-board">
+        <section class="chat-board board">
           <div class="awards">
             <p :if={@won == []} id="telephone-no-awards">Nobody voted this time</p>
             <article
@@ -365,18 +365,7 @@ defmodule FlamingoWeb.TelephoneComponents do
               </footer>
             </article>
           </div>
-          <div class="chat-foot is-slim">
-            <.button
-              :if={@host?}
-              id="return-to-lobby"
-              phx-click="return_to_lobby"
-              variant="ghost"
-              class="gap-2"
-            >
-              <.icon name={:arrow_left} class="size-5" /> Back to lobby
-            </.button>
-            <p :if={!@host?}>Waiting for the host</p>
-          </div>
+          <.lobby_foot host?={@host?} />
         </section>
       </div>
       <Layouts.sound_volume class="game-sound" slider_class="w-24" />

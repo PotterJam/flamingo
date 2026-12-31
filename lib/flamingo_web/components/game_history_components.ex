@@ -177,24 +177,22 @@ defmodule FlamingoWeb.GameHistoryComponents do
 
       <div :if={@top_three != []} class="standings">
         <.podium id={"#{@id}-podium"}>
-          <li
+          <.podium_place
             :for={{row, idx} <- Enum.with_index(@top_three)}
             id={"#{@id}-row-#{row.user_id}"}
-            value={row.rank}
-            class={podium_slot_class(idx)}
+            index={idx}
+            placement={row.rank}
+            name={row.name}
+            score={wins_label(row.wins)}
           >
-            <div class="podium-player relative flex h-full w-full items-center justify-center">
-              <span class={podium_label_class(idx)}>
-                <.flamingo_avatar
-                  avatar={row.avatar || %{}}
-                  class="shrink-0"
-                  label={"#{row.name}'s avatar"}
-                />
-                <.podium_details rank={idx} name={row.name} score={wins_label(row.wins)} />
-              </span>
-              <.podium_step rank={idx} label={row.rank} />
-            </div>
-          </li>
+            <:avatar>
+              <.flamingo_avatar
+                avatar={row.avatar || %{}}
+                class="shrink-0"
+                label={"#{row.name}'s avatar"}
+              />
+            </:avatar>
+          </.podium_place>
         </.podium>
 
         <ol
@@ -228,6 +226,30 @@ defmodule FlamingoWeb.GameHistoryComponents do
     """
   end
 
+  attr :id, :string, required: true
+  attr :navigate, :string, required: true
+  slot :inner_block, required: true
+  slot :detail
+
+  def history_row(assigns) do
+    ~H"""
+    <.link
+      id={@id}
+      navigate={@navigate}
+      class="group flex items-center justify-between gap-3 rounded-xl px-3 pt-1.5 pb-2.5 transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      {render_slot(@inner_block)}
+      <div class="flex shrink-0 items-center gap-1.5 text-right">
+        {render_slot(@detail)}
+        <.icon
+          name={:chevron_right}
+          class="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
+        />
+      </div>
+    </.link>
+    """
+  end
+
   attr :game, :map, required: true
   attr :lobby_name, :string, required: true
   attr :back, :map, default: %{}, doc: "query params that say where Back should lead"
@@ -245,10 +267,9 @@ defmodule FlamingoWeb.GameHistoryComponents do
       )
 
     ~H"""
-    <.link
+    <.history_row
       id={@dom_id}
       navigate={~p"/saved-lobby/#{@lobby_name}/history/#{@game.id}?#{@back}"}
-      class="group flex items-center justify-between gap-3 rounded-xl px-3 pt-1.5 pb-2.5 transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span class={[
@@ -262,16 +283,12 @@ defmodule FlamingoWeb.GameHistoryComponents do
         </span>
         <.mode_badge mode={@game.mode} />
       </div>
-      <div class="flex shrink-0 items-center gap-1.5 text-right">
+      <:detail>
         <time datetime={DateTime.to_iso8601(@game.finished_at)} class="text-sm font-semibold">
           {format_date(@game.finished_at, :short)}
         </time>
-        <.icon
-          name={:chevron_right}
-          class="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
-        />
-      </div>
-    </.link>
+      </:detail>
+    </.history_row>
     """
   end
 end

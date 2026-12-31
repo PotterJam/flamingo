@@ -3,10 +3,8 @@
   --text-sm: 1.125rem;
   --text-lg: 1.25rem;
   justify-content: flex-start;
-  gap: 12px;
-  padding-block: 84px 22px;
+  padding-top: 84px;
 
-  > .game-sound { margin: 0; padding: 0; border: 0; }
   > .history-board + .game-sound { margin-top: auto; padding-top: 10px; }
   .game-results { height: min(100dvh - 204px, 860px); margin-block: 0 auto; }
   &:has(> .game-results) .history-trail { width: min(94vw, 100%, 1480px); margin-top: auto; }
@@ -31,10 +29,6 @@
   .history-board {
     width: min(100%, 768px);
     overflow: hidden;
-    border: var(--edge);
-    border-radius: 22px;
-    background: white;
-    box-shadow: 5px 5px var(--ink);
     header {
       display: flex;
       flex-wrap: wrap;
@@ -44,7 +38,6 @@
       padding: 14px 14px 14px 24px;
       border-bottom: var(--edge);
     }
-    h1 { padding-bottom: 6px; font-size: 2rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
     nav { display: flex; flex-wrap: wrap; gap: 4px; }
   }
   .team-row { height: auto; min-height: var(--row); flex-wrap: wrap; gap: 4px 10px; padding-block: 1px 3px; }

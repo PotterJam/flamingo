@@ -1,0 +1,81 @@
+.photo {
+  flex: none;
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 2px solid var(--foreground);
+  border-radius: 10px;
+  background: var(--color-sky-200);
+  svg { position: absolute; left: 50%; top: 2px; width: 62px; height: auto; translate: -48% 0; overflow: visible; }
+}
+.photo-small { width: 32px; height: 32px; border-radius: 9px; svg { width: 50px; top: 1px; } }
+
+:is(.scribble-game, .home-menu) {
+  --ink: #252438;
+  --foreground: var(--ink);
+  --border: var(--ink);
+  --primary: var(--color-pink-300);
+  --primary-foreground: var(--ink);
+  --edge: 2px solid var(--ink);
+  --dots: radial-gradient(circle, var(--color-pink-300) 1.4px, transparent 1.6px) center / 16px 16px;
+  --shadow: 4px 4px var(--ink);
+  --shadow-destructive: var(--shadow);
+  color: var(--ink);
+  font-family: var(--font-hero);
+  line-height: 1.2;
+
+  .rounded-base { border-radius: 9px; }
+
+  :is(button, a).rounded-base {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1;
+    &:not(.p-0) { padding-block: 6px 10px; }
+    &:is(.shadow-shadow, .shadow-destructive) { height: 44px; font-size: 18px; }
+    &.size-10 { width: 40px; height: 40px; }
+    &.bg-primary:not(:disabled):hover { background: var(--color-pink-400); }
+    &.bg-foreground { color: white; }
+  }
+
+  .polaroid {
+    border: var(--edge);
+    border-radius: 20px;
+    background: white;
+    box-shadow: var(--shadow);
+  }
+  .snapshot {
+    border: var(--edge);
+    border-radius: 12px;
+    background: linear-gradient(var(--color-sky-200) 80%, var(--ink) 80% calc(80% + 2px), var(--color-green-300) 0);
+    svg { width: 100%; height: auto; }
+  }
+}
+
+.board {
+  background: white;
+  border: var(--edge);
+  border-radius: 22px;
+  box-shadow: 5px 5px var(--ink);
+}
+.board-title { padding-bottom: 6px; font-size: 2rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+.scribble-game .board-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex: none;
+  height: 48px;
+  margin-top: auto;
+  padding: 0 7px;
+  border-top: var(--edge);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.15;
+  :is(button, a) { gap: 8px; height: 36px; font-size: 1.125rem; }
+  p { padding-inline: 13px; }
+}

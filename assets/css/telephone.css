@@ -14,17 +14,12 @@
     border-radius: 0 20px 20px 0;
     clip-path: inset(0 round 0 20px 20px 0);
   }
-  .stage-bar input { height: 44px; font: inherit; font-weight: 600; }
-  .stage-bar input:focus { box-shadow: 0 0 0 3px var(--color-pink-200); }
-  .stage-bar input::placeholder { font-size: 16px; color: var(--color-neutral-500); }
 }
 
 .scribble-game:has(> .chat-show) {
-  gap: 12px;
   height: 100dvh;
-  padding-bottom: 22px;
   overflow: hidden;
-  > .game-sound { z-index: 2; margin: 0; padding: 0; border: 0; }
+  > .game-sound { z-index: 2; }
 }
 .chat-show {
   display: grid;
@@ -38,10 +33,7 @@
   flex-direction: column;
   min-width: 0;
   overflow: clip;
-  background: white;
-  border: var(--edge);
   border-radius: 28px;
-  box-shadow: 5px 5px var(--ink);
   > header {
     display: flex;
     align-items: center;
@@ -63,7 +55,7 @@
   min-height: 0;
   padding: 0 24px 22px;
   overflow: clip;
-  background: radial-gradient(circle, var(--color-pink-300) 1.4px, transparent 1.6px) center / 16px 16px var(--color-pink-50);
+  background: var(--dots) var(--color-pink-50);
   ol { flex: none; }
   li, .chat-ending { display: grid; grid-template-rows: 1fr; animation: chat-open .45s cubic-bezier(.2, .8, .3, 1); }
   li > *, .chat-ending > * { min-height: 0; }
@@ -128,10 +120,12 @@
   flex: none;
   width: 40px;
   height: 40px;
-  background: var(--color-orange-300);
   border: var(--edge);
   border-radius: 50%;
   transition: scale .12s;
+}
+.vote-disc, .award {
+  background: var(--color-orange-300);
   &[data-category="best_save"] { background: var(--color-sky-300); }
   &[data-category="worst_drawing"] { background: var(--color-pink-300); }
 }
@@ -164,14 +158,6 @@
   font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.15;
-}
-.chat-foot.is-slim {
-  grid-template-columns: auto;
-  justify-content: start;
-  min-height: 48px;
-  padding: 0 7px;
-  button { height: 36px; font-size: 1.125rem; }
-  p { padding-inline: 13px; }
 }
 #reveal-votes {
   grid-column: 2;
@@ -227,11 +213,8 @@
   justify-items: center;
   row-gap: 22px;
   padding: 24px 20px;
-  background: var(--color-orange-300);
   text-align: center;
   & + & { border-left: var(--edge); }
-  &[data-category="best_save"] { background: var(--color-sky-300); }
-  &[data-category="worst_drawing"] { background: var(--color-pink-300); }
   h2 { align-self: end; display: grid; justify-items: center; gap: 10px; font-size: 1.625rem; font-weight: 900; line-height: 1; letter-spacing: -.02em; }
   .vote-disc { background: white; }
   .telephone-picture { width: min(100%, max(200px, (100dvh - 460px) * 1.4)); canvas { border-radius: 20px; } }
@@ -258,7 +241,7 @@
   }
 }
 @media (max-width: 940px) {
-  .chat-foot:not(.is-slim) {
+  .chat-foot {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 8px;
@@ -285,7 +268,7 @@
   .chat-board > header { padding: 4px 14px; h1 { font-size: 1.25rem; } .photo { width: 32px; height: 32px; svg { width: 50px; } } }
   .chat-window { padding-bottom: 10px; }
   .chat-bubble .telephone-picture { width: max(130px, (100dvh - 236px) * 1.4); }
-  .chat-foot:not(.is-slim) { grid-template-columns: auto minmax(0, 1fr); min-height: 0; padding: 4px 10px 6px; }
+  .chat-foot { grid-template-columns: auto minmax(0, 1fr); min-height: 0; padding: 4px 10px 6px; }
   #reveal-votes { grid-column: 1; border-radius: 99px; button { flex-direction: row; gap: 6px; height: 36px; padding: 0 8px 0 2px; font-size: .875rem; white-space: nowrap; } .vote-disc { width: 32px; height: 32px; } }
   #reveal-controls { grid-column: 2; width: auto; min-height: 0; button { width: auto; min-width: 130px; height: 40px; padding-inline: 10px; font-size: 1rem; } }
 }

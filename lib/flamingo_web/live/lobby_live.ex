@@ -63,7 +63,7 @@ defmodule FlamingoWeb.LobbyLive do
     >
       <div class="scribble-game lobby">
         <.link navigate={~p"/"} aria-label="Flamingo home" class="lobby-logo"><.logo /></.link>
-        <div class="game-board">
+        <div class="game-board board">
           <header class="lobby-head">
             <.form
               :if={!@saved_lobby && @saved_lobby_form}
@@ -103,7 +103,7 @@ defmodule FlamingoWeb.LobbyLive do
               </.button>
             </.form>
             <div :if={@saved_lobby} id="saved-lobby-share" class="lobby-room">
-              <h1 id="saved-lobby-name" title={@saved_lobby}>{@saved_lobby}</h1>
+              <h1 id="saved-lobby-name" class="board-title" title={@saved_lobby}>{@saved_lobby}</h1>
               <.button
                 variant="outline"
                 on_confirm_click={
@@ -115,7 +115,7 @@ defmodule FlamingoWeb.LobbyLive do
               </.button>
             </div>
             <div :if={!@saved_lobby && !@saved_lobby_form} id="room-share" class="lobby-room">
-              <h1 title={@room_id}>{@room_id}</h1>
+              <h1 class="board-title" title={@room_id}>{@room_id}</h1>
               <.button
                 :if={@host? && @current_scope}
                 variant="ghost"
@@ -255,7 +255,7 @@ defmodule FlamingoWeb.LobbyLive do
             <% end %>
           </section>
         </div>
-        <Layouts.sound_volume class="lobby-sound" slider_class="w-24" />
+        <Layouts.sound_volume class="game-sound" slider_class="w-24" />
       </div>
       <.clipboard_handler />
       <link :for={href <- @mode.prefetch(@settings_form.params)} rel="prefetch" href={href} />

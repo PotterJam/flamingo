@@ -153,7 +153,7 @@ defmodule FlamingoWeb.GameResultLive do
     |> Enum.map(fn {team, members} ->
       votes =
         Enum.reduce(members, %{thumbs_up: 0, thumbs_down: 0}, fn m, acc ->
-          v = Map.get(votes_by_player, m.id, %{thumbs_up: 0, thumbs_down: 0})
+          v = player_votes(votes_by_player, m)
           %{thumbs_up: acc.thumbs_up + v.thumbs_up, thumbs_down: acc.thumbs_down + v.thumbs_down}
         end)
 
@@ -251,11 +251,6 @@ defmodule FlamingoWeb.GameResultLive do
       <div class="scribble-game history relative">
         <div class="history-trail">
           <.breadcrumb id="game-breadcrumb">
-            <:item navigate={~p"/"}>
-              <span class="flex items-center gap-1.5">
-                <.icon name={:house} class="size-4" /><span class="max-sm:sr-only">Home</span>
-              </span>
-            </:item>
             <:item navigate={~p"/saved-lobby/#{@saved_lobby.name}"}>{@saved_lobby.name}</:item>
             <:item navigate={@history_path}>Game history</:item>
             <:item>{@mode_mod.title()}</:item>
@@ -269,7 +264,7 @@ defmodule FlamingoWeb.GameResultLive do
             back={@back}
           />
         <% else %>
-          <div class="game-results">
+          <div class="game-results board">
             <div id="game-final-scores" style={"--rows: #{@row_count}"}>
               <div class="final-standings">
                 <div class="flex items-baseline justify-between gap-3 pr-5">
@@ -346,7 +341,7 @@ defmodule FlamingoWeb.GameResultLive do
 
   defp result_foot(assigns) do
     ~H"""
-    <div class="final-foot">
+    <div class="board-foot">
       <.button
         id="game-back"
         navigate={@back.path}
@@ -374,73 +369,54 @@ defmodule FlamingoWeb.GameResultLive do
     ~H"""
     <div id="game-score-list" class="w-full">
       <.podium :if={@podium_players != []}>
-        <li
+        <.podium_place
           :for={{player, idx} <- Enum.with_index(@podium_players)}
           id={"game-player-row-#{player.id}"}
-          value={player.placement}
-          class={podium_slot_class(idx)}
+          index={idx}
+          placement={player.placement}
+          name={player.name}
+          score={format_score(player.score)}
+          votes={player_votes(@votes_by_player, player)}
+          selected={player.id == @selected_player_id}
+          phx-click="select_player"
+          phx-value-id={player.id}
+          data-player-id={player.id}
         >
-          <% selected? = player.id == @selected_player_id %>
-          <% votes = Map.get(@votes_by_player, player.id, %{thumbs_up: 0, thumbs_down: 0}) %>
-          <button
-            type="button"
-            class="podium-player relative flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-500"
-            phx-click="select_player"
-            phx-value-id={player.id}
-            data-player-id={player.id}
-            data-selected={to_string(selected?)}
-            aria-pressed={to_string(selected?)}
-            aria-label={"Rank #{player.placement}: #{player.name}, #{format_score(player.score)} points"}
-          >
-            <span class={podium_label_class(idx)}>
-              <.flamingo_avatar
-                :if={player.user_id}
-                avatar={(player.user && player.user.avatar) || %{}}
-                class="shrink-0"
-                label={"#{player.name}'s avatar"}
-              />
-              <.podium_details
-                rank={idx}
-                name={player.name}
-                votes={votes}
-                score={format_score(player.score)}
-              >
-                <.badge :if={guest?(player)} class="max-sm:hidden">Guest</.badge>
-              </.podium_details>
-            </span>
-            <.podium_step rank={idx} label={player.placement} />
-          </button>
-        </li>
+          <:avatar>
+            <.flamingo_avatar
+              :if={player.user_id}
+              avatar={(player.user && player.user.avatar) || %{}}
+              class="shrink-0"
+              label={"#{player.name}'s avatar"}
+            />
+          </:avatar>
+          <.badge :if={guest?(player)} class="max-sm:hidden">Guest</.badge>
+        </.podium_place>
       </.podium>
 
       <ol :if={@remaining_players != []} id="final-remaining-players" start="4">
-        <li
-          :for={player <- @remaining_players}
-          id={"game-player-row-#{player.id}"}
-        >
-          <button
-            type="button"
-            class="final-row"
+        <li :for={player <- @remaining_players} id={"game-player-row-#{player.id}"}>
+          <.result_row
+            placement={player.placement}
+            score={format_score(player.score)}
+            votes={player_votes(@votes_by_player, player)}
+            selected={player.id == @selected_player_id}
             phx-click="select_player"
             phx-value-id={player.id}
             data-player-id={player.id}
-            data-selected={to_string(player.id == @selected_player_id)}
-            aria-pressed={to_string(player.id == @selected_player_id)}
           >
-            <b>{player.placement}</b>
             <span class="flex min-w-0 flex-1 items-center gap-2.5">
               <.player_identity player={player} />
             </span>
-            <.drawing_votes votes={
-              Map.get(@votes_by_player, player.id, %{thumbs_up: 0, thumbs_down: 0})
-            } />
-            <strong>{format_score(player.score)}</strong>
-          </button>
+          </.result_row>
         </li>
       </ol>
     </div>
     """
   end
+
+  defp player_votes(votes_by_player, player),
+    do: Map.get(votes_by_player, player.id, %{thumbs_up: 0, thumbs_down: 0})
 
   attr :teams, :list, required: true
   attr :selected_team, :integer, default: nil
@@ -456,60 +432,48 @@ defmodule FlamingoWeb.GameResultLive do
     ~H"""
     <div id="game-score-list" class="w-full">
       <.podium :if={@podium_teams != []}>
-        <li
+        <.podium_place
           :for={{team, idx} <- Enum.with_index(@podium_teams)}
           id={"game-team-row-#{team.team}"}
-          value={team.placement}
-          class={podium_slot_class(idx)}
+          index={idx}
+          placement={team.placement}
+          name={"Team #{team.team}"}
+          score={format_score(team.score)}
+          votes={team.votes}
+          selected={team.team == @selected_team}
+          phx-click="select_team"
+          phx-value-team={team.team}
+          data-team-id={team.team}
         >
-          <% selected? = team.team == @selected_team %>
-          <button
-            type="button"
-            class="podium-player relative flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-500"
-            phx-click="select_team"
-            phx-value-team={team.team}
-            data-team-id={team.team}
-            data-selected={to_string(selected?)}
-            aria-pressed={to_string(selected?)}
-            aria-label={"Rank #{team.placement}: Team #{team.team}, #{format_score(team.score)} points"}
-          >
-            <span class={podium_label_class(idx)}>
-              <span
-                :if={Enum.any?(team.members, & &1.user_id)}
-                class="flex shrink-0 items-end gap-0.5"
-              >
-                <.flamingo_avatar
-                  :for={m <- team.members}
-                  :if={m.user_id}
-                  avatar={(m.user && m.user.avatar) || %{}}
-                  class="h-8 w-8"
-                  label={"#{m.name}'s avatar"}
-                />
-              </span>
-              <.podium_details
-                rank={idx}
-                name={"Team #{team.team}"}
-                votes={team.votes}
-                score={format_score(team.score)}
+          <:avatar>
+            <span
+              :if={Enum.any?(team.members, & &1.user_id)}
+              class="flex shrink-0 items-end gap-0.5"
+            >
+              <.flamingo_avatar
+                :for={m <- team.members}
+                :if={m.user_id}
+                avatar={(m.user && m.user.avatar) || %{}}
+                class="h-8 w-8"
+                label={"#{m.name}'s avatar"}
               />
             </span>
-            <.podium_step rank={idx} label={team.placement} />
-          </button>
-        </li>
+          </:avatar>
+        </.podium_place>
       </.podium>
 
       <ul>
         <li :for={team <- @teams} id={"game-team-roster-#{team.team}"}>
-          <button
-            type="button"
-            class="final-row team-row"
+          <.result_row
+            placement={team.placement}
+            score={format_score(team.score)}
+            votes={team.votes}
+            selected={team.team == @selected_team}
+            class="team-row"
             phx-click="select_team"
             phx-value-team={team.team}
             data-team-id={team.team}
-            data-selected={to_string(team.team == @selected_team)}
-            aria-pressed={to_string(team.team == @selected_team)}
           >
-            <b>{team.placement}</b>
             <span class="font-black">Team {team.team}</span>
             <span class="team-members flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
               <span
@@ -520,9 +484,7 @@ defmodule FlamingoWeb.GameResultLive do
                 <.player_identity player={member} />
               </span>
             </span>
-            <.drawing_votes votes={team.votes} />
-            <strong>{format_score(team.score)}</strong>
-          </button>
+          </.result_row>
         </li>
       </ul>
     </div>
@@ -551,7 +513,7 @@ defmodule FlamingoWeb.GameResultLive do
       )
 
     ~H"""
-    <section id="game-final-scores" class="history-board">
+    <section id="game-final-scores" class="history-board board">
       <div class="p-6">
         <div class="mb-5 flex flex-col items-center text-center">
           <div class={[
@@ -560,7 +522,7 @@ defmodule FlamingoWeb.GameResultLive do
           ]}>
             <.icon name={if @has_winner?, do: :trophy, else: :skull} class="size-7" />
           </div>
-          <h1 id="spellslingers-headline">{@headline}</h1>
+          <h1 id="spellslingers-headline" class="board-title">{@headline}</h1>
           <p :if={@arena} class="text-xl font-semibold">{@arena}</p>
           <.finished_at game={@game} />
         </div>

@@ -700,43 +700,109 @@ defmodule FlamingoWeb.GameComponents do
     """
   end
 
-  def podium_slot_class(rank) do
-    [
-      "relative row-start-1",
-      rank == 0 && "col-start-2 h-26",
-      rank == 1 && "col-start-1 h-16",
-      rank == 2 && "col-start-3 h-6"
-    ]
-  end
+  attr :id, :string, required: true
 
-  def podium_label_class(rank) do
-    [
-      "absolute bottom-full -mb-2 flex items-center gap-2 px-3 py-2",
-      if(rank == 1, do: "right-1/2 -mr-8 flex-row-reverse", else: "left-1/2 -ml-8")
-    ]
-  end
+  attr :index, :integer,
+    required: true,
+    doc: "0 for the middle step, 1 for the left, 2 for the right"
 
-  attr :rank, :integer, required: true
+  attr :placement, :integer, required: true
   attr :name, :string, required: true
-  attr :votes, :map, default: %{thumbs_up: 0, thumbs_down: 0}
   attr :score, :any, required: true
-  attr :id, :string, default: nil
+  attr :votes, :map, default: %{thumbs_up: 0, thumbs_down: 0}
+  attr :votes_id, :string, default: nil
+  attr :selected, :boolean, default: nil, doc: "leave out when the place can't be selected"
+  attr :rest, :global
+  slot :avatar
   slot :inner_block
 
-  def podium_details(assigns) do
+  def podium_place(assigns) do
+    assigns = assign(assigns, :selectable?, assigns.selected != nil)
+
     ~H"""
-    <span class={["final-details", @rank == 1 && "justify-end"]}>
-      <span class={[
-        "podium-player-details relative flex min-w-0 flex-col",
-        @rank == 1 && "items-end"
-      ]}>
-        <strong class="max-w-full truncate" title={@name}>{@name}</strong>
-        <span class="flex items-center gap-2">
-          {@score}<.drawing_votes votes={@votes} id={@id && "final-votes-#{@id}"} />
-          {render_slot(@inner_block)}
+    <li
+      id={@id}
+      value={@placement}
+      class={[
+        "relative row-start-1",
+        @index == 0 && "col-start-2 h-26",
+        @index == 1 && "col-start-1 h-16",
+        @index == 2 && "col-start-3 h-6"
+      ]}
+    >
+      <.dynamic_tag
+        tag_name={if @selectable?, do: "button", else: "div"}
+        type={@selectable? && "button"}
+        class={[
+          "podium-player relative flex h-full w-full items-center justify-center",
+          @selectable? &&
+            "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink-500"
+        ]}
+        data-selected={@selectable? && to_string(@selected)}
+        aria-pressed={@selectable? && to_string(@selected)}
+        aria-label={@selectable? && "Rank #{@placement}: #{@name}, #{@score} points"}
+        {@rest}
+      >
+        <span class={[
+          "absolute bottom-full -mb-2 flex items-center gap-2 px-3 py-2",
+          if(@index == 1, do: "right-1/2 -mr-8 flex-row-reverse", else: "left-1/2 -ml-8")
+        ]}>
+          {render_slot(@avatar)}
+          <span class={["final-details", @index == 1 && "justify-end"]}>
+            <span class={[
+              "podium-player-details relative flex min-w-0 flex-col",
+              @index == 1 && "items-end"
+            ]}>
+              <strong class="max-w-full truncate" title={@name}>{@name}</strong>
+              <span class="flex items-center gap-2">
+                {@score}<.drawing_votes votes={@votes} id={@votes_id} />
+                {render_slot(@inner_block)}
+              </span>
+            </span>
+          </span>
         </span>
-      </span>
-    </span>
+        <.podium_step rank={@index} label={@placement} />
+      </.dynamic_tag>
+    </li>
+    """
+  end
+
+  attr :placement, :integer, required: true
+  attr :score, :any, required: true
+  attr :votes, :map, required: true
+  attr :votes_id, :string, default: nil
+  attr :selected, :boolean, required: true
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def result_row(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class={["final-row", @class]}
+      data-selected={to_string(@selected)}
+      aria-pressed={to_string(@selected)}
+      {@rest}
+    >
+      <b>{@placement}</b>
+      {render_slot(@inner_block)}
+      <.drawing_votes votes={@votes} id={@votes_id} />
+      <strong>{@score}</strong>
+    </button>
+    """
+  end
+
+  attr :host?, :boolean, required: true
+
+  def lobby_foot(assigns) do
+    ~H"""
+    <div class="board-foot">
+      <.button :if={@host?} id="return-to-lobby" phx-click="return_to_lobby" variant="ghost">
+        <.icon name={:arrow_left} class="size-5" /> Back to lobby
+      </.button>
+      <p :if={!@host?}>Waiting for the host to return to the lobby.</p>
+    </div>
     """
   end
 
