@@ -11,7 +11,7 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
   def choose(state, me, target, plan, lead, route) do
     pickup =
       Enum.find(state.pickups.active, fn item ->
-        distance(me, item) <= 160 and Pickups.collect(item, me) != nil and
+        distance(me, item) <= 160 and Pickups.collect(item, me, state.pickups.held) != nil and
           Rules.clear?(me, item, state.level.walls, :movement)
       end)
 

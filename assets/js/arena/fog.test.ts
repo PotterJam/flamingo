@@ -109,6 +109,17 @@ test("a refreshed player keeps a five-tick cadence with three ticks of input lag
   expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 0 });
 });
 
+test("an infinite pistol keeps its cadence and never runs dry", () => {
+  const prediction = predict(world, () => world);
+  prediction.reconcile({ ...cat, seq: 0, ammo: "infinite" }, "playing");
+  const events = Array.from({ length: 100 }, () =>
+    prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: false, toss: false, dash: false, reload: false, view_tick: 0 }).event,
+  );
+  expect(events.filter((event) => event === "fired")).toHaveLength(20);
+  expect(events).not.toContain("dry");
+  expect(prediction.gun()?.ammo).toBe("infinite");
+});
+
 test("clicks with a bat swing it again and again on the run, and only the server can break it", () => {
   const prediction = predict(world, () => world);
   const input = { x: 0, y: 0, aim: 0, fire: true, throw: false, toss: false, dash: false, reload: false, view_tick: 0 };

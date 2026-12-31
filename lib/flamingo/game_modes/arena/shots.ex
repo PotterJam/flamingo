@@ -18,7 +18,7 @@ defmodule Flamingo.GameModes.Arena.Shots do
   def trigger(id, player, input, fired) do
     gun = if player.weapon == :shotgun, do: Rules.shotgun(), else: Rules.pistol()
 
-    if input.fire and player.cooldown == 0 and player.ammo > 0 do
+    if input.fire and player.cooldown == 0 and player.ammo != 0 do
       shot = %{
         shooter: id,
         seq: input.seq,
@@ -30,7 +30,8 @@ defmodule Flamingo.GameModes.Arena.Shots do
         view_tick: input.view_tick
       }
 
-      {%{player | ammo: player.ammo - 1, cooldown: gun.cooldown}, [shot | fired]}
+      ammo = if player.ammo == :infinite, do: :infinite, else: player.ammo - 1
+      {%{player | ammo: ammo, cooldown: gun.cooldown}, [shot | fired]}
     else
       {player, fired}
     end

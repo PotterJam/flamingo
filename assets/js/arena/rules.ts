@@ -104,7 +104,8 @@ export const trigger = (held: Gun, input: Input, world: World): { gun: Gun; even
   const cooldown = Math.max(wait - 1, 0);
   if (!input.fire || cooldown > 0) return { gun: { weapon, ammo, cooldown }, event: null };
   if (ammo === 0) return { gun: { weapon, ammo, cooldown }, event: "dry" };
-  return { gun: { weapon, ammo: ammo - 1, cooldown: world[weapon].cooldown }, event: "fired" };
+  const left = ammo === "infinite" ? ammo : ammo - 1;
+  return { gun: { weapon, ammo: left, cooldown: world[weapon].cooldown }, event: "fired" };
 };
 
 export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Firearm, seq: number) => {

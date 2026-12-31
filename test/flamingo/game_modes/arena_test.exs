@@ -450,6 +450,33 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
+  test "an infinite pistol never runs out, whether carried, thrown or picked up" do
+    state = game({10, 3}, {14, 11}, %{bullets: :infinite})
+    state = put_in(state.level.walls, [])
+    shots = Enum.scan(1..20, state, fn _, state -> fire(state) end)
+    assert Enum.all?(shots, &match?(%{shots: [_], players: %{a: %{ammo: :infinite}}}, &1))
+
+    toss = %{seq: 200, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
+    {:continue, thrown} = state |> Arena.input(:a, toss) |> Arena.tick()
+    assert %{weapon: :fists, ammo: 0} = thrown.players.a
+    assert [%{kind: :pistol, ammo: :infinite}] = Arena.frame(thrown).pickups
+
+    level = Level.fresh()
+    spot = hd(level.layout.pickups)
+    empty = %{a: Map.merge(thrown.players.a, spot)}
+    pool = Pickups.fresh([], %{}, :infinite)
+
+    for {item, ammo} <- [
+          {%{kind: :pistol}, :infinite},
+          {%{kind: :pistol, ammo: :infinite}, :infinite},
+          {%{kind: :shotgun}, 4}
+        ] do
+      stocked = %{pool | active: [Map.merge(spot, item)]}
+      {_, %{a: armed}} = Pickups.step(stocked, empty, level, :opening, 1)
+      assert %{weapon: item.kind, ammo: ammo} == Map.take(armed, [:weapon, :ammo])
+    end
+  end
+
   test "a burst of inputs throws and punches no faster than two inputs a tick" do
     state = game({10, 3}, {11, 3})
     state = put_in(state.level.walls, [])
@@ -1140,21 +1167,25 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert medkits.(stocked(waiting, healthy, level, 304..490)) == 0
   end
 
-  test "shotguns join the mix after the first death or 15 seconds" do
+  test "shotguns join the mix after the first death or 15 seconds, and infinite pistols leave out bats" do
     level = Level.fresh()
     players = %{a: Map.merge(start(%{}).players.a, hd(level.layout.spawns))}
 
-    kinds = fn stage ->
+    kinds = fn stage, bullets ->
+      pool = Pickups.fresh(level.layout.pickups, players, bullets)
+
       for _ <- 1..60,
-          item <-
-            stocked(Pickups.fresh(level.layout.pickups, players), players, level, stage, 1..1).active,
+          item <- stocked(pool, players, level, stage, 1..1).active,
           into: MapSet.new(),
           do: item.kind
     end
 
-    assert kinds.(:opening) == MapSet.new([:pistol, :bat, :grenade])
-    assert kinds.(:middle) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
-    assert kinds.(:late) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
+    assert kinds.(:opening, 3) == MapSet.new([:pistol, :bat, :grenade])
+    assert kinds.(:opening, :infinite) == MapSet.new([:pistol, :grenade])
+    assert kinds.(:middle, 3) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
+    assert kinds.(:middle, :infinite) == MapSet.new([:pistol, :grenade, :shotgun])
+    assert kinds.(:late, 3) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
+    assert kinds.(:late, :infinite) == MapSet.new([:pistol, :grenade, :shotgun])
 
     both = game({10, 3}, {14, 3}).players
     fallen = put_in(both.b.alive, false)

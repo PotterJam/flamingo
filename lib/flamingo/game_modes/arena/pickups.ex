@@ -19,8 +19,9 @@ defmodule Flamingo.GameModes.Arena.Pickups do
     late: [pistol: 4, bat: 3, grenade: 5, shotgun: 8]
   }
 
-  def fresh(spots, players) do
+  def fresh(spots, players, bullets \\ Rules.pistol().magazine) do
     %{
+      held: if(bullets == :infinite, do: %{@held | pistol: :infinite}, else: @held),
       active: [],
       ready: Map.new(spots, &{&1, 0}),
       due: List.duplicate({0, :weapon}, wanted(:weapon, living(players))),
@@ -42,7 +43,7 @@ defmodule Flamingo.GameModes.Arena.Pickups do
       paths = if item in active, do: paths, else: %{}
       {item, paths, pool} = release(item, paths, players, pool)
 
-      case collector(item, players, paths) do
+      case collector(item, players, paths, pool.held) do
         nil ->
           {pool, players}
 
@@ -110,7 +111,7 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
       items =
         for {spot, {_, class}} <- Enum.zip(spots, due),
-            do: Map.merge(spot, %{kind: kind(class, stage), expires: tick + @lifetime})
+            do: Map.merge(spot, %{kind: kind(class, stage, pool.held), expires: tick + @lifetime})
 
       %{
         pool
@@ -121,10 +122,13 @@ defmodule Flamingo.GameModes.Arena.Pickups do
     end
   end
 
-  defp kind(:medkit, _stage), do: :medkit
+  defp kind(:medkit, _stage, _held), do: :medkit
 
-  defp kind(:weapon, stage) do
-    @mix[stage]
+  defp kind(:weapon, stage, held) do
+    mix =
+      if held.pistol == :infinite, do: Keyword.delete(@mix[stage], :bat), else: @mix[stage]
+
+    mix
     |> Enum.flat_map(fn {kind, share} -> List.duplicate(kind, share) end)
     |> Enum.random()
   end
@@ -164,36 +168,36 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
   defp release(item, paths, _players, pool), do: {item, paths, pool}
 
-  defp collector(item, players, paths) do
+  defp collector(item, players, paths, held) do
     reach = if Map.has_key?(item, :ammo), do: @drop_reach, else: Rules.radius() + 12
 
     candidates =
       for {id, %{alive: true, stun: 0} = player} <- players,
           item[:owner] != id,
-          updated = collect(item, player),
+          updated = collect(item, player, held),
           point <- [player | Map.get(paths, id, [])],
           d = (point.x - item.x) ** 2 + (point.y - item.y) ** 2,
           d <= reach ** 2,
-          collect(item, point),
+          collect(item, point, held),
           do: {d, id, updated}
 
     Enum.min(candidates, fn -> nil end)
   end
 
-  def collect(%{kind: :grenade}, %{grenades: 0} = player), do: %{player | grenades: 1}
-  def collect(%{kind: :grenade}, _player), do: nil
+  def collect(%{kind: :grenade}, %{grenades: 0} = player, _held), do: %{player | grenades: 1}
+  def collect(%{kind: :grenade}, _player, _held), do: nil
 
-  def collect(%{ammo: 0}, _player), do: nil
+  def collect(%{ammo: 0}, _player, _held), do: nil
 
-  def collect(%{kind: kind} = item, player) when is_map_key(@held, kind) do
+  def collect(%{kind: kind} = item, player, held) when is_map_key(held, kind) do
     if player.ammo == 0 do
       player
-      |> Map.merge(%{weapon: kind, ammo: Map.get(item, :ammo, @held[kind]), cooldown: 0})
+      |> Map.merge(%{weapon: kind, ammo: Map.get(item, :ammo, held[kind]), cooldown: 0})
       |> Map.merge(Strikes.rested())
     end
   end
 
-  def collect(%{kind: :medkit}, player) do
+  def collect(%{kind: :medkit}, player, _held) do
     if player.health < Rules.max_health(), do: %{player | health: Rules.max_health()}
   end
 

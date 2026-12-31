@@ -117,7 +117,8 @@ defmodule Flamingo.GameModes.Arena do
             add_player(state, id, "Bot " <> number, bot_animal(state))
           end)
 
-        state = %{state | pickups: Pickups.fresh(level.layout.pickups, state.players)}
+        pickups = Pickups.fresh(level.layout.pickups, state.players, state.settings.bullets)
+        state = %{state | pickups: pickups}
         ok(practice(state), [{:start_ticking, Rules.tick_rate()}])
     end
   end
@@ -491,7 +492,7 @@ defmodule Flamingo.GameModes.Arena do
         players: players,
         bots: Map.new(state.bots, fn {id, _} -> {id, Bots.hunter()} end),
         inputs: %{},
-        pickups: Pickups.fresh(state.level.layout.pickups, players),
+        pickups: Pickups.fresh(state.level.layout.pickups, players, state.settings.bullets),
         pings: Pings.fresh(),
         level: Level.fresh(state.level.layout.id),
         history: [],

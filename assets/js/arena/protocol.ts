@@ -63,7 +63,8 @@ export type Player = {
 } & Gun;
 export type Firearm = "pistol" | "shotgun";
 export type Held = Firearm | "bat";
-export type Gun = { weapon: Held | "fists"; ammo: number; cooldown: number };
+export type Ammo = number | "infinite";
+export type Gun = { weapon: Held | "fists"; ammo: Ammo; cooldown: number };
 export type Shot = {
   shooter: string;
   strike?: Strike;
@@ -81,7 +82,7 @@ export type Shot = {
 };
 export type Pickup = { x: number; y: number } & (
   | { kind: "grenade" | "medkit" }
-  | { kind: Held; ammo?: number; flight?: number; owner?: string; seq?: number }
+  | { kind: Held; ammo?: Ammo; flight?: number; owner?: string; seq?: number }
 );
 export type Grenade = {
   shooter: string;
