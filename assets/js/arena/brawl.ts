@@ -42,14 +42,30 @@ const bristle = (c: Brush, radius: number, from: number, to: number, half: numbe
   c.fill();
 };
 
-const drawSweep = (c: Brush, { edge, limb, cloth }: Colours, from: number, to: number, keep: number, seed: number) => {
+type Blade = { inner: number; outer: number; paint: (radius: number, weight: number) => string };
+
+const leg = ({ edge, limb, cloth }: Colours): Blade => ({
+  inner: 16,
+  outer: 47,
+  paint: (r, weight) =>
+    r > 42 ? "#fff1cd" : r > 37 ? edge : r > 34 ? "#fff1cd" : weight > 0.86 ? "#1b1226" : weight > 0.7 ? limb : cloth,
+});
+
+const club: Blade = {
+  inner: 25,
+  outer: 49,
+  paint: (r, weight) =>
+    r > 46 ? "#fff1cd" : r > 36 && r < 39 ? "#f44522" : weight > 0.88 ? "#1b1226" : weight > 0.62 ? "#ffe89b" : weight > 0.3 ? "#f8ac39" : "#a34c30",
+};
+
+const drawSweep = (c: Brush, { inner, outer, paint }: Blade, from: number, to: number, keep: number, seed: number) => {
   const random = seeded(seed);
-  for (let r = 16; r < 47; r += 0.85) {
+  for (let r = inner; r < outer; r += 0.85) {
     const [chance, start, stop, weight] = [random(), random(), random(), random()];
     if (chance > keep) continue;
     const span = to - from;
-    const near = (r - 16) / 31;
-    c.fillStyle = r > 42 ? "#fff1cd" : r > 37 ? edge : r > 34 ? "#fff1cd" : weight > 0.86 ? "#1b1226" : weight > 0.7 ? limb : cloth;
+    const near = (r - inner) / (outer - inner);
+    c.fillStyle = paint(r, weight);
     bristle(c, r, from + span * (start * 0.5 + (1 - near) * 0.3), to - span * stop * 0.1, 0.5 + weight * 0.65);
   }
 };
@@ -152,7 +168,40 @@ const scraps = Array.from({ length: 10 }, (_, i) => {
   };
 });
 
-const bursts = { jab: { angle: 0, size: 0.6 }, cross: { angle: -0.35, size: 0.82 }, kick: { angle: -0.5, size: 1.25 } };
+const barrel = new Path2D("M-9 -1.6L-6.2 -1L-8 .2L-5.4 .6L-7 1.7Q0 2.6 8 2.7Q10.6 2.4 10.6 0Q10.6 -2.4 8 -2.7Q0 -2.5 -9 -1.6Z");
+const barrelShade = new Path2D("M-7 1.7Q0 2.6 8 2.7Q10.6 2.4 10.6 .8Q0 1.4 -5.4 .6Z");
+const barrelBand = new Path2D("M-2.6 -2.2L-.4 -2.4V2.3L-2.6 2.1Z");
+const splinter = new Path2D("M-5 -.3L-1 -1.1L5 0L0 .9Z");
+
+const splinters = Array.from({ length: 9 }, (_, i) => {
+  const random = seeded(907 + i * 131);
+  random();
+  return {
+    barrel: i === 0,
+    angle: i === 0 ? -0.75 : -0.5 + (random() - 0.5) * 2.4,
+    far: i === 0 ? 74 : 16 + random() * 50,
+    turn: random() * 6.28,
+    spin: i === 0 ? -9 : (random() - 0.5) * 12,
+    size: i === 0 ? 1 : 0.55 + random() * 0.5,
+  };
+});
+
+const drawSplinter = (c: Brush, whole: boolean) => {
+  const shape = whole ? barrel : splinter;
+  c.lineWidth = 1.6;
+  c.lineJoin = "round";
+  c.strokeStyle = "#19152c";
+  c.stroke(shape);
+  c.fillStyle = "#f8ac39";
+  c.fill(shape);
+  if (!whole) return;
+  c.fillStyle = "#a34c30";
+  c.fill(barrelShade);
+  c.fillStyle = "#f44522";
+  c.fill(barrelBand);
+};
+
+const bursts = { jab: { angle: 0, size: 0.6 }, cross: { angle: -0.35, size: 0.82 }, kick: { angle: -0.5, size: 1.25 }, bat: { angle: -0.5, size: 0.95 } };
 
 type Smear = { from: number; to: number; draw: (c: Brush, colours: Colours, age: number) => void };
 
@@ -160,10 +209,15 @@ const smears: Record<NonNullable<Player["strike"]>, Smear[]> = {
   jab: [{ from: 3, to: 6, draw: (c, colours, age) => drawPunch(c, colours, 36, -2.5, [0.95, 0.6, 0.3][age], 58) }],
   cross: [{ from: 4, to: 7, draw: (c, colours, age) => drawPunch(c, colours, 41, 2.5, [0.95, 0.6, 0.3][age], 65) }],
   kick: [
-    { from: 3, to: 5, draw: (c, colours) => { c.scale(0.84, 0.84); drawSweep(c, colours, 1.75, 0.3, 0.9, 19); } },
-    { from: 5, to: 7, draw: (c, colours) => drawSweep(c, colours, 1.75, 0.08, 0.94, 23) },
-    { from: 7, to: 9, draw: (c, colours) => drawSweep(c, colours, 1.2, 0.05, 0.4, 29) },
-    { from: 9, to: 13, draw: (c, colours, age) => drawSweep(c, colours, 0.1, -0.82, age < 2 ? 0.92 : 0.42, 37) },
+    { from: 3, to: 5, draw: (c, colours) => { c.scale(0.84, 0.84); drawSweep(c, leg(colours), 1.75, 0.3, 0.9, 19); } },
+    { from: 5, to: 7, draw: (c, colours) => drawSweep(c, leg(colours), 1.75, 0.08, 0.94, 23) },
+    { from: 7, to: 9, draw: (c, colours) => drawSweep(c, leg(colours), 1.2, 0.05, 0.4, 29) },
+    { from: 9, to: 13, draw: (c, colours, age) => drawSweep(c, leg(colours), 0.1, -0.82, age < 2 ? 0.92 : 0.42, 37) },
+  ],
+  bat: [
+    { from: 5, to: 6, draw: (c) => { c.scale(0.86, 0.86); drawSweep(c, club, 1.75, 0.8, 0.85, 41); } },
+    { from: 6, to: 8, draw: (c) => drawSweep(c, club, 1.7, 0.12, 0.95, 43) },
+    { from: 8, to: 11, draw: (c, _, age) => drawSweep(c, club, 0.4, -0.95, [0.9, 0.55, 0.3][age], 47) },
   ],
 };
 
@@ -186,6 +240,17 @@ export const drawBlow = (stroke: Stroke, { strike, heading, contact, from, at, c
       c.rotate(heading + angle);
       drawBurst(c, age, size);
     });
+  }
+  if (confirmed?.broke) {
+    const t = out(ticks(confirmed.at) / 18);
+    for (const { barrel, angle, far, turn, spin, size } of splinters) {
+      const { x, y } = ahead(contact, heading + angle, far * t);
+      stroke(x, y, 16, (c) => {
+        c.rotate(heading + turn + spin * t);
+        c.scale(size, size);
+        drawSplinter(c, barrel);
+      });
+    }
   }
   if (!confirmed || confirmed.to.alive) return;
 

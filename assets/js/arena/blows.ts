@@ -10,7 +10,7 @@ export type Blow = {
   from: Position;
   seq: number;
   at: number;
-  confirmed?: { at: number; to: Player };
+  confirmed?: { at: number; to: Player; broke?: boolean };
 };
 
 type Shove = Position & { id: string; seq: number; tick?: number };
@@ -45,7 +45,7 @@ export const createBlows = (world: World) => {
     show(target.id, strike, attacker, heading, along, seq, now);
   };
 
-  const confirm = ({ shooter, strike, seq, x1, y1, x2, y2 }: Shot, to: Player, tick: number, now: number) => {
+  const confirm = ({ shooter, strike, broke, seq, x1, y1, x2, y2 }: Shot, to: Player, tick: number, now: number) => {
     const mine = shooter === world.you;
     for (const shove of shoves) if (mine && shove.id === to.id && shove.seq === seq) shove.tick = tick;
 
@@ -55,7 +55,7 @@ export const createBlows = (world: World) => {
     if (predicted?.seq !== seq) {
       show(to.id, strike!, { x: x1, y: y1 }, Math.atan2(y2 - y1, x2 - x1), moves[strike!].fist, seq!, now);
     }
-    blows.get(to.id)!.confirmed = { at: now, to };
+    blows.get(to.id)!.confirmed = { at: now, to, broke };
   };
 
   const shoved = (player: Player, view: number) => {

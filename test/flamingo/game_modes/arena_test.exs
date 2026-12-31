@@ -126,11 +126,11 @@ defmodule Flamingo.GameModes.ArenaTest do
     put_in(state.players.a.x, state.players.b.x + 60)
   end
 
-  defp spar(state, clicks, ticks) do
+  defp spar(state, clicks, ticks, move \\ {0, 0}) do
     Enum.flat_map_reduce(1..ticks, state, fn seq, state ->
       input = %{
         seq: seq,
-        move: {0, 0},
+        move: move,
         aim: 0,
         fire: seq in clicks,
         reload: false,
@@ -233,6 +233,88 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert health.(60, [{pane, 0}]) == 100
   end
 
+  defp batter(ammo, spots) do
+    state = sparring()
+    %{x: x, y: y} = state.players.b
+
+    targets =
+      for {id, {dx, dy}} <- spots, do: {id, %{state.players.a | x: x + dx, y: y + dy}}
+
+    batter = %{state.players.b | weapon: :bat, ammo: ammo}
+    level = %{state.level | walls: []}
+    %{state | players: Map.new([{:b, batter} | targets]), level: level}
+  end
+
+  test "a bat kills in two hits, breaks on its fourth and leaves the player with fists" do
+    {[{7, :bat, false}, {21, :bat, true}], state} = spar(batter(4, a: {50, 0}), [1, 15], 28)
+    assert %{alive: false, death: :melee} = state.players.a
+    assert %{weapon: :bat, ammo: 2} = state.players.b
+
+    state = put_in(state.players.a, batter(4, a: {80, 0}).players.a)
+    {[{7, :bat, false}, {21, :bat, true}], broken} = spar(state, [1, 15], 21)
+    assert [%{broke: true}] = broken.shots
+    assert %{weapon: :fists, ammo: 0, strike: :bat} = broken.players.b
+
+    {[], guard} = spar(broken, [], 8)
+    assert guard.players.b.strike == nil
+    {_, punching} = spar(broken, [1], 9)
+    assert punching.players.b.strike == :jab
+  end
+
+  test "misses and furniture leave the bat whole, and one swing through two players wears it once" do
+    {[], missed} = spar(batter(1, a: {400, 0}), [1, 15, 29], 42)
+    assert %{weapon: :bat, ammo: 1} = missed.players.b
+
+    state = batter(4, a: {500, 0})
+    %{x: x, y: y} = state.players.b
+
+    {chair, id} =
+      Enum.find(Level.fresh("twilight_tower").walls, fn {p, _} -> p[:sprite] == "chair" end)
+
+    state = put_in(state.level.walls, [{%{chair | x: x + 45, y: y, c: 1, s: 0}, id}])
+    {[], smashed} = spar(state, [1], 14)
+    assert [_] = smashed.level.broken
+    assert smashed.players.b.ammo == 4
+
+    {[_, _], swept} = spar(batter(4, a: {45, 0}, c: {35, 40}), [1], 14)
+    assert %{a: %{health: 50}, b: %{ammo: 3}, c: %{health: 50}} = swept.players
+  end
+
+  test "bats and punches keep running speed, and standing strikes step forward" do
+    batter = batter(4, a: {120, 0})
+    x = batter.players.b.x
+
+    {[{7, :bat, false}], ran} = spar(batter, [1], 14, {1, 0})
+    assert ran.players.b.x == x + 14 * 8
+    {[], stood} = spar(batter, [1], 14)
+    assert_in_delta stood.players.b.x, x + 16, 0.001
+
+    boxer = put_in(batter.players.b.weapon, :fists)
+    {[{4, :jab, false}], punched} = spar(put_in(boxer.players.a.x, x + 60), [1], 6, {1, 0})
+    assert punched.players.b.x == x + 6 * 8
+    {_, stepped} = spar(boxer, [1], 6)
+    assert_in_delta stepped.players.b.x, x + 22, 0.001
+  end
+
+  test "throwing a bat mid-swing stops the swing" do
+    {[], state} = spar(batter(4, a: {50, 0}), [1], 5)
+
+    toss = %{
+      seq: 6,
+      move: {0, 0},
+      aim: 3.14,
+      fire: false,
+      reload: false,
+      toss: true,
+      view_tick: 0
+    }
+
+    {:continue, state} = state |> Arena.input(:b, toss) |> Arena.tick()
+    assert %{weapon: :fists, strike: nil} = state.players.b
+    {hits, _} = spar(state, [], 10)
+    assert hits == []
+  end
+
   test "the kick hits everyone in its sweep and nobody behind, while a punch hits only the nearest" do
     state = sparring()
     %{x: x, y: y} = state.players.b
@@ -315,7 +397,7 @@ defmodule Flamingo.GameModes.ArenaTest do
   end
 
   test "a thrown gun leaves its owner with fists and stuns for half a second without damage" do
-    for {weapon, ammo} <- [pistol: 5, pistol: 0, shotgun: 4] do
+    for {weapon, ammo} <- [pistol: 5, pistol: 0, shotgun: 4, bat: 2] do
       state = game({10, 3}, {13, 3})
       state = put_in(state.level.walls, [])
       state = update_in(state.players.a, &%{&1 | weapon: weapon, ammo: ammo})
@@ -356,6 +438,8 @@ defmodule Flamingo.GameModes.ArenaTest do
     for {held, kind, taken} <- [
           {%{weapon: :pistol, ammo: 1}, :shotgun, %{weapon: :pistol, ammo: 1}},
           {%{weapon: :pistol, ammo: 0}, :shotgun, %{weapon: :shotgun, ammo: 4}},
+          {%{weapon: :bat, ammo: 1}, :pistol, %{weapon: :bat, ammo: 1}},
+          {%{weapon: :pistol, ammo: 0}, :bat, %{weapon: :bat, ammo: 4}},
           {%{weapon: :shotgun, ammo: 0}, :pistol, %{weapon: :pistol, ammo: 12}},
           {%{weapon: :fists, ammo: 0}, :pistol, %{weapon: :pistol, ammo: 12}}
         ] do
@@ -457,6 +541,11 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert ammo < 12
     assert x == landed.players.a.x
     assert step.(rested, 44, {-1, 0}).players.a.x == x - 24
+
+    batter = update_in(state.players.a, &%{&1 | weapon: :bat, ammo: 4})
+    shorter = Enum.reduce(1..6, batter, &step.(&2, &1, {1, 0}))
+    assert_in_delta shorter.players.a.x, start + 0.8 * 6 * 24, 0.001
+    assert_in_delta step.(shorter, 7, {1, 0}).players.a.x, shorter.players.a.x + 8, 0.001
   end
 
   test "a knockdown ends a dash instead of resuming it when the player gets up" do
@@ -1063,9 +1152,9 @@ defmodule Flamingo.GameModes.ArenaTest do
           do: item.kind
     end
 
-    assert kinds.(:opening) == MapSet.new([:pistol, :grenade])
-    assert kinds.(:middle) == MapSet.new([:pistol, :grenade, :shotgun])
-    assert kinds.(:late) == MapSet.new([:pistol, :grenade, :shotgun])
+    assert kinds.(:opening) == MapSet.new([:pistol, :bat, :grenade])
+    assert kinds.(:middle) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
+    assert kinds.(:late) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
 
     both = game({10, 3}, {14, 3}).players
     fallen = put_in(both.b.alive, false)
@@ -1425,7 +1514,7 @@ defmodule Flamingo.GameModes.ArenaTest do
       player = %{start(%{map: map}).players.a | ammo: 0}
       players = Map.new(starts, &{&1, Map.merge(player, &1)})
 
-      for spot <- pickups, kind <- [:grenade, :pistol, :shotgun] do
+      for spot <- pickups, kind <- [:grenade, :pistol, :shotgun, :bat] do
         pool = pickup(kind, spot)
         {untouched, ^players} = Pickups.step(pool, players, level, :opening, 1)
         assert untouched.active == pool.active
@@ -1436,6 +1525,7 @@ defmodule Flamingo.GameModes.ArenaTest do
           :grenade -> assert equipped.grenades == 1
           :pistol -> assert %{weapon: :pistol, ammo: 12} = equipped
           :shotgun -> assert %{weapon: :shotgun, ammo: 4} = equipped
+          :bat -> assert %{weapon: :bat, ammo: 4} = equipped
         end
       end
     end

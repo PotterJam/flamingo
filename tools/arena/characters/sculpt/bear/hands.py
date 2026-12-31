@@ -46,3 +46,7 @@ def shotgun(p):
     t = np.clip((q[:, 1] + 1.5) / 9.5, 0, 1); stock = np.maximum(box2(q[:, 0], q[:, 2] + .4 + 1.6 * t, 1.7, 1.4 + 1.5 * t, .6), np.abs(q[:, 1] - 3.2) - 4.6)
     return np.minimum(np.minimum(barrels, action), np.minimum(fore, stock))
 part('Long gun', shotgun, (-4.5, -25.5, 94), (4.5, 8.8, 104.5), METAL, GUN, .16, faces=2600)
+def bat(p):
+    q = p - A(0, 0, 100); t = -q[:, 1] + 5.5; r = np.linalg.norm(q[:, [0, 2]], axis=1)
+    return smax(r - np.interp(t, [0, 1.2, 1.7, 9, 19, 24, 32], [1.6, 1.6, .95, 1, 2.1, 2.35, 2.3]), np.abs(t - 16.4) - 16.4, .6)
+part('Bat', bat, (-3.5, -28.5, 96.5), (3.5, 6.5, 103.5), METAL, GUN, .16, faces=1200)

@@ -44,6 +44,13 @@ export const frog: Moves = {{
     grips: {show([g[f][1] for f in range(62, 68)])},
   }},
   melee: {{ start: 121, guard: 142 }},
+  bat: {{
+    start: 154,
+    grips: [
+{rows(155, 161, 6)}    ],
+    guard: 160,
+    grip: {show(g[161])},
+  }},
 }};
 '''
 open(f'{REPO}/assets/js/arena/moves/frog.ts', 'w').write(ts); print(ts)

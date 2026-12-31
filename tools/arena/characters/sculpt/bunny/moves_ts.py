@@ -43,6 +43,13 @@ export const bunny: Moves = {{
     grips: [{', '.join(num(g[f][1]) for f in range(62, 68))}],
   }},
   melee: {{ start: 121, guard: 142 }},
+  bat: {{
+    start: 154,
+    grips: [
+{''.join(row(f, 4, 6) for f in range(155, 161))}    ],
+    guard: 160,
+    grip: [{', '.join(map(num, g[161]))}],
+  }},
 }};
 '''
 open(f'{REPO}/assets/js/arena/moves/bunny.ts', 'w').write(s)

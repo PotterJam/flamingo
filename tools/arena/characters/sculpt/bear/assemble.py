@@ -17,7 +17,7 @@ for i, m in mats.items():
     m.use_fake_user = True
     if 0 < i <= len(COLOURS): m.name = COLOURS[i - 1][0]; m.diffuse_color = linear(COLOURS[i - 1][2])
 
-GROUPS = {'Head': ('Head', 'Muzzle', 'Nos', 'Mouth', 'Eye', 'Iris', 'Pupil', 'Lash', 'Scratches', 'Brow', 'Ear'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Fur': ('Fur',), 'Legs': ('Trouser', 'Belt', 'Cargo', 'Sole', 'Boot'), 'Hands': ('Paw', 'Cuff', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Muzzle', 'Nos', 'Mouth', 'Eye', 'Iris', 'Pupil', 'Lash', 'Scratches', 'Brow', 'Ear'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Fur': ('Fur',), 'Legs': ('Trouser', 'Belt', 'Cargo', 'Sole', 'Boot'), 'Hands': ('Paw', 'Cuff', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

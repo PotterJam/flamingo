@@ -37,7 +37,7 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: S
   ctx.save();
   ctx.translate(item.x, item.y);
   const clock = time + item.x * 0.07;
-  const gun = item.kind === "pistol" || item.kind === "shotgun";
+  const gun = item.kind === "pistol" || item.kind === "shotgun" || item.kind === "bat";
   if (!gun || (!item.flight && item.ammo !== 0)) glow(ctx, clock);
 
   if (gun) {
@@ -56,7 +56,7 @@ export const drawPickup = (ctx: CanvasRenderingContext2D, item: Pickup, scene: S
 
     const sprite = scene[item.kind]()?.lit(ctx, scene.room.lighting.at(item.x, item.y));
     ctx.imageSmoothingQuality = "high";
-    if (sprite && item.kind === "shotgun") ctx.drawImage(sprite, -20, -11, 40, 22);
+    if (sprite && item.kind !== "pistol") ctx.drawImage(sprite, -20, -11, 40, 22);
     else if (sprite) ctx.drawImage(sprite, -14, -8, 28, 15.5);
   } else if (item.kind === "medkit") {
     ctx.rotate(-0.16);

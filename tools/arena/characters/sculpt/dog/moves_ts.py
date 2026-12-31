@@ -46,5 +46,13 @@ export const dog: Moves = {{
     grips: [{', '.join(n(G[f][1]) for f in range(62, 68))}],
   }},
   melee: {{ start: 121, guard: 142 }},
+  bat: {{
+    start: 154,
+    grips: [
+{rows(range(155, 161), 4, 6)}
+    ],
+    guard: 160,
+    grip: {row(161, 4)},
+  }},
 }};
 ''')

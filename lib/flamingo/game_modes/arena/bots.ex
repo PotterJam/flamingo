@@ -1,14 +1,15 @@
 defmodule Flamingo.GameModes.Arena.Bots do
   alias Flamingo.GameModes.Arena.{BotMovement, Grenades, Level, Navigation, Rules}
   import Flamingo.GameModes.Arena.Geometry, only: [distance: 2]
+  import Flamingo.GameModes.Arena.Strikes, only: [is_melee: 1]
 
   @pistol_interval 10
-  @punch_range 70
+  @melee_range 70
 
   def hunter,
     do: %{target: nil, ready: 0, scan: 0, next_shot: 0, danger: nil, route: nil, lead: nil}
 
-  def inputs(%{settings: %{practice: practice}, bots: bots}) when practice != nil,
+  def inputs(%{settings: %{practice: practice}, bots: bots}) when practice in [:shotgun, :fists],
     do: {%{}, bots}
 
   def inputs(state) do
@@ -141,7 +142,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
         Rules.clear?(me, target, state.level.walls, :movement)
 
     empty = me.weapon != :fists and me.ammo == 0
-    close = me.weapon != :fists or range <= @punch_range
+    close = not is_melee(me.weapon) or range <= @melee_range
 
     %{
       input(state, me, move, aim)

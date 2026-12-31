@@ -17,7 +17,7 @@ for i, m in mats.items():
     m.use_fake_user = True
     if i < 16: m.name = NAMES[i]; m.diffuse_color = [((COLOURS[i] >> k & 255) / 255) ** 2.2 for k in (16, 8, 0)] + [1]; m.use_nodes = False
 
-GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Bill', 'Nostril', 'Shut'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Feathers': ('Feather', 'Crown volume'), 'Legs': ('Trouser', 'Cargo', 'Web', 'Claw', 'Tail'), 'Hands': ('Glove', 'Gauntlet', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Bill', 'Nostril', 'Shut'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Feathers': ('Feather', 'Crown volume'), 'Legs': ('Trouser', 'Cargo', 'Web', 'Claw', 'Tail'), 'Hands': ('Glove', 'Gauntlet', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

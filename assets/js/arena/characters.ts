@@ -1,8 +1,8 @@
 import { layer, type Lighting } from "./office";
 import type { DrawModel } from "./blender";
-import type { Equipment } from "./equipment";
+import { BAT_HANDLE, heldRects, type Equipment } from "./equipment";
 import type { Player, World } from "./protocol";
-import { choreography, divePose, fallenPose, fallPose, recoilPose, strikePose } from "./choreography";
+import { batPose, choreography, divePose, fallenPose, fallPose, recoilPose, strikePose, type Kick } from "./choreography";
 import { turnHips, type Hips } from "./hips";
 import { animals } from "./stride";
 
@@ -258,11 +258,12 @@ export function drawCharacter(
   c.lineCap = "round";
   c.rotate(angle - Math.PI / 2);
 
-  const strike = strikePose(player.animal, world, player);
-  const struck = player.pose ?? strike;
+  const batted = batPose(player.animal, player);
+  const struck = player.pose ?? batted?.frame ?? strikePose(player.animal, world, player);
   if (drawModel && struck !== undefined) {
     if (player.pose === undefined) c.rotate(player.heading - angle);
     drawModel(c, light, struck, player.id, time);
+    if (player.pose === undefined && batted) take(batted.grip);
     return drawHeld();
   }
 
@@ -356,11 +357,16 @@ export function drawCharacter(
     return pace > 0.25 ? step + 1 : 0;
   };
 
-  const { stride, guns, melee } = choreography(player.animal);
-  const unarmed = player.weapon === "fists";
-  const gun = player.weapon === "fists" ? { start: melee?.guard ?? 0, hold: 18, recoil: null } : guns[player.weapon];
+  const { stride, guns, melee, bat } = choreography(player.animal);
+  const stances = {
+    ...guns,
+    fists: { start: melee?.guard ?? 0, hold: 18, recoil: null },
+    bat: bat ? { start: bat.guard, hold: 18, recoil: null } : guns.pistol,
+  };
+  const gun = stances[player.weapon];
+  const unhurt = player.weapon === "fists" || (player.weapon === "bat" && !!bat);
   const { cooldown } = world[player.weapon];
-  const wounds = unarmed ? 0 : critical ? 2 : hurt ? 1 : 0;
+  const wounds = unhurt ? 0 : critical ? 2 : hurt ? 1 : 0;
   const posed = drawModel && gun.recoil;
   const kick = posed || !player.cooldown ? 0 : player.cooldown / cooldown;
   const recoil = posed && player.cooldown ? recoilPose(posed, wounds, cooldown - player.cooldown) : undefined;
@@ -727,14 +733,24 @@ export function drawCharacter(
   finish();
 
   function finish() {
+    if (drawModel && bat && player.weapon === "bat") {
+      take(bat.grip);
+      const placed = c.getTransform();
+      c.restore();
+      c.setTransform(placed);
+      return drawHeld();
+    }
     c.restore();
     const hold = drawModel ? gun.hold : 18;
-    const [gripX, gripY, tilt, length] = recoil?.grip ?? [0, hold - kick * 3, 0, 1];
+    take(recoil?.grip ?? [0, hold - kick * 3, 0, 1]);
+    drawHeld();
+  }
+
+  function take([gripX, gripY, tilt, length]: Kick) {
     c.translate(gripX, gripY);
     c.rotate(tilt);
     c.scale(1, length);
     c.translate(0, -14);
-    drawHeld();
   }
 
   function drawHeld() {
@@ -744,10 +760,18 @@ export function drawCharacter(
       return;
     }
     const sprite = held?.lit(c, light);
-    if (player.weapon === "fists") return composite(false);
+    if (player.weapon === "fists" || player.pose !== undefined) return composite(false);
     if (sprite) {
-      if (player.weapon === "shotgun") c.drawImage(sprite, -7, 10, 14, 32);
-      else c.drawImage(sprite, -4.75, 13, 9.5, 23);
+      const [left, top, wide, long] = heldRects[player.weapon];
+      if (player.weapon === "bat") {
+        const { width, height } = sprite;
+        const split = Math.round(height * BAT_HANDLE);
+        const handle = long * BAT_HANDLE;
+        c.drawImage(sprite, 0, split, width, height - split, left, top + handle, wide, long - handle);
+        c.globalCompositeOperation = "destination-over";
+        c.drawImage(sprite, 0, 0, width, split, left, top, wide, handle);
+        c.globalCompositeOperation = "source-over";
+      } else c.drawImage(sprite, left, top, wide, long);
     } else {
       p("#383047", "M-3 14L3 14 2 25 1.6 35 -1.6 35 -2 25Z", 0.95);
       p("#948ca3", "M-2 15L1 15 1 23 -2 23Z", 0.38);

@@ -40,11 +40,14 @@ defmodule Flamingo.GameModes.Arena.Rules do
     spread: for(i <- -4..4, do: i * :math.pi() / 36)
   }
 
+  @bat %{magazine: 4, cooldown: 0, dash: 0.8}
+
   def tick_rate, do: @tick_rate
   def radius, do: @radius
   def hit_radius, do: @hit_radius
   def pistol, do: @pistol
   def shotgun, do: @shotgun
+  def bat, do: @bat
   def toss, do: @toss
   def grenade, do: @grenade
   def dash, do: @dash
@@ -71,6 +74,7 @@ defmodule Flamingo.GameModes.Arena.Rules do
       tick_rate: @tick_rate,
       pistol: @pistol,
       shotgun: @shotgun,
+      bat: @bat,
       fists: Strikes.rules(),
       toss: @toss,
       grenade: @grenade,
@@ -91,9 +95,10 @@ defmodule Flamingo.GameModes.Arena.Rules do
     cond do
       dashing?(player) ->
         stride = {:math.cos(player.heading), :math.sin(player.heading)}
-        Enum.reduce(1..@dash.boost, player, fn _, player -> move(player, stride, walls) end)
+        pace = if player.weapon == :bat, do: @bat.dash, else: 1
+        Enum.reduce(1..@dash.boost, player, fn _, at -> move(at, stride, walls, pace) end)
 
-      Strikes.striking?(player) ->
+      Strikes.planted?(player, input) ->
         Strikes.lunge(player, walls)
 
       true ->
@@ -113,10 +118,11 @@ defmodule Flamingo.GameModes.Arena.Rules do
 
   defp dash(player, _input), do: %{player | dash: max(0, player.dash - 1)}
 
-  def move(player, {0, 0}, _walls), do: player
+  def move(player, stride, walls, pace \\ 1)
+  def move(player, {0, 0}, _walls, _pace), do: player
 
-  def move(player, {x, y}, walls) do
-    step = @speed / @tick_rate / :math.sqrt(x * x + y * y)
+  def move(player, {x, y}, walls, pace) do
+    step = pace * @speed / @tick_rate / :math.sqrt(x * x + y * y)
     Map.merge(player, settle(%{x: player.x + x * step, y: player.y + y * step}, walls))
   end
 

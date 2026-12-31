@@ -14,7 +14,7 @@ Blender starts at frame 1. `drawCharacter` in `assets/js/arena/characters.ts` in
 - Frames 13–24 and 25–36: repeat at hurt and critical. Change posture and break the clothing silhouette. Make the first injury visible during the downbeat.
 - Frames 37–38: widen the camera to 96 units. Include the whole body without equipment, with all ink inside radius 46 for rotation. For shot, collapse into one connected silhouette with blood following the folds on the model. For blast, separate many irregular fragments and retain a few recognisable pieces, including the head. A sprawled intact body reads as a pose. Arena supplies the floor pools and moves the settled cel during knockback.
 
-Each character carries 154 frames from a full-height model with one skeleton, so they can be viewed from any side. Frames 1–38 follow the list above. The rest keep one order for every animal:
+Each character carries 172 frames from a full-height model with one skeleton, so they can be viewed from any side. Frames 1–38 follow the list above. The rest keep one order for every animal:
 
 - Frames 39–50, 64 units: legs alone, in the order rest, eight strides, left plant, right plant, brake. Arena turns them to follow travel while the torso follows aim, so leave them out of frames 1–36.
 - Frames 51–61, 96 units: the knockdown, from struck to ready. Model anything the game draws as a moving trail, such as the scarf tail, here and in the dash.
@@ -25,9 +25,13 @@ Each character carries 154 frames from a full-height model with one skeleton, so
 - Frames 122–132, 96 units: the jab, cross and spinning kick.
 - Frames 133–142, 96 units: the reaction to each hit, then the melee death.
 - Frames 143–154, 56 units: the unarmed guard, in the order of frames 1–12.
-- Frames 155–157 are for viewing only and stay out of the sheet: relaxed, portrait and the rest pose.
+- Frames 155–160, 96 units: the swing, from load through contact to the wrap over the left shoulder.
+- Frames 161–172, 56 units: the bat held ready, in the order of frames 1–12.
+- Frames 173–175 are for viewing only and stay out of the sheet: relaxed, portrait and the rest pose.
 
-Frames 122–154 are posed in each animal’s `sculpt/<animal>/melee.py`. In the running app, `/dev/arena?practice=fists&animal=cat` puts two of the same animal against each other.
+Frames 122–154 are posed in each animal’s `sculpt/<animal>/melee.py` and the bat in `sculpt/<animal>/bat.py`. In the running app, `/dev/arena?practice=fists&animal=cat` puts two of the same animal against each other. `/dev/arena?practice=bat&animal=flamingo&bots=3` starts you with a bat among bots that move but never attack, and R gives you a new one.
+
+Pose the bat with `swing_from`, which seats both hands on the handle from where it is held and where it points. The sheet leaves the bat out: Arena draws it from the `gun` bone, using the `bat` grips in `moves/<animal>.ts`. The handle goes under the gloves and the barrel over everything.
 
 Recoil is posed on the skeleton. Never fake it by scaling the drawing.
 
@@ -49,7 +53,7 @@ t=tools/arena/characters
 blender -b "$t/cat.blend" --python-exit-code 1 -P "$t/relief.py"
 ```
 
-It writes `cat.webp` and `cat-height.webp` in `priv/static/images/arena/`, each holding 288×288 tiles, six across, one per frame. Keep the pair under 3 MB, because players download every animal in their match. Frames 122–154 go to `cat-melee.webp` and `cat-melee-height.webp`, which load only for a player who is unarmed. The height sheet stores how high each pixel stands, three steps to a unit, so `assets/js/arena/relief.ts` can cast the head’s shadow onto the shoulders and arms. Keep height out of the first sheet’s alpha channel, because image decoding corrupts the colour data there. Each part’s `Ink` property sets its lines (0 none, 1 outline only, 2 seams), and `Smooth` sets how far its normals are averaged.
+It writes `cat.webp` and `cat-height.webp` in `priv/static/images/arena/`, each holding 288×288 tiles, six across, one per frame. Keep the pair under 3 MB, because players download every animal in their match. Frames from 122 go to `cat-melee.webp` and `cat-melee-height.webp`, which every player loads at the start. The height sheet stores how high each pixel stands, three steps to a unit, so `assets/js/arena/relief.ts` can cast the head’s shadow onto the shoulders and arms. Keep height out of the first sheet’s alpha channel, because image decoding corrupts the colour data there. Each part’s `Ink` property sets its lines (0 none, 1 outline only, 2 seams), and `Smooth` sets how far its normals are averaged.
 
 `relief.ts` shades by palette slot, the same for every animal, so choose slots by surface: 2 lacquered red, 3 silk, 6 hair, fur or feathers, 7 beak or other glossy skin, 10 metal, 11 gold, 14 twill. Slots 1–6 and 14 catch the back light. The others shade plainly.
 

@@ -32,6 +32,8 @@ views = [
     ('grenade', 180, 216, 10),
     ('shotgun', 304, 168, 9),
     ('shotgun-held', 84, 192, 6),
+    ('bat', 304, 168, 9),
+    ('bat-held', 48, 204, 6),
 ]
 output = Path('priv/static/images/arena/equipment')
 output.mkdir(parents=True, exist_ok=True)

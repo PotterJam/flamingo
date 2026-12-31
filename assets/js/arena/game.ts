@@ -3,7 +3,7 @@ import { trackInput } from "./input";
 import { interpolate } from "./interpolation";
 import { createEffects } from "./effects";
 import { createBlows } from "./blows";
-import { land } from "./strikes";
+import { land, melee } from "./strikes";
 import { createFog } from "./fog";
 import { frameMeter } from "./frameMeter";
 import { predictThrow } from "./grenades";
@@ -167,6 +167,11 @@ const ArenaGame = {
             if (shot.lethal) camera.watch(shot.shooter);
           }
 
+          if (shot.broke) {
+            const at = { x: shot.x2, y: shot.y2 };
+            sounds.nearby(destruction.displayed, camera.listener() ?? prediction?.position() ?? at, at, "snap");
+          }
+
           if (shot.strike) {
             blows?.confirm(shot, next.players.find((player) => player.id === shot.hit)!, next.tick, performance.now());
             return;
@@ -198,7 +203,7 @@ const ArenaGame = {
       const held = prediction.gun()!;
       const { input: next, event } = prediction.apply({
         ...sampled,
-        aim: shotAim && held.weapon === "fists" ? shotAim(at) : sampled.aim,
+        aim: shotAim && melee(held) ? shotAim(at) : sampled.aim,
         fire: !!shotAim,
         view_tick: others.renderTick(),
       });
@@ -217,13 +222,14 @@ const ArenaGame = {
         for (const { target, heading, along } of people) {
           blows!.add(target, body.strike, body, heading, along, next.seq, world, now);
           sounds.nearby(destruction.displayed, body, target, "smack");
+          if (body.strike === "bat") sounds.nearby(destruction.displayed, body, target, "knock");
         }
         if (people.length || pieces.length) camera.hit(body.heading, now);
         if (pieces.length) updateCover(destruction.predict(next.seq, [{ impacts: pieces, aim: body.heading }]));
       }
       if (body.strike && body.swing === 0) sounds.toss();
       const { weapon } = prediction.gun()!;
-      if (event === "fired" && shotAim && weapon !== "fists") {
+      if (event === "fired" && shotAim && (weapon === "pistol" || weapon === "shotgun")) {
         const from = prediction.position()!;
         next.aim = shotAim(from);
         const rays = shoot(from, next.aim, targets(next.view_tick), world, weapon, next.seq);

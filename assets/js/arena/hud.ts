@@ -16,6 +16,8 @@ const THINNEST_LINE = 16;
 
 const bullet = new Path2D("M0 -3V-8Q0 -11 3 -13Q6 -11 6 -8V-3ZM0 -2H6V0H0Z");
 
+const notch = new Path2D("M0 -9H8V0H0Z");
+
 const readStyle = (ctx: CanvasRenderingContext2D) => {
   const css = getComputedStyle(ctx.canvas);
   const token = (name: string) => css.getPropertyValue(`--arena-${name}`).trim();
@@ -127,7 +129,7 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.scale(8 / magazine, 1);
   for (let i = 0; i < magazine; i++) {
     ctx.fillStyle = i < own.ammo ? accent : style.empty;
-    ctx.fill(bullet);
+    ctx.fill(own.weapon === "bat" ? notch : bullet);
     ctx.translate(10, 0);
   }
   ctx.restore();
@@ -250,7 +252,7 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
           }
 
           if (hud.weapon !== "fists") {
-            drawHint(ctx, style, "Q", "THROW GUN", hud.ammo ? style.ivory : style.warning);
+            drawHint(ctx, style, "Q", hud.weapon === "bat" ? "THROW BAT" : "THROW GUN", hud.ammo ? style.ivory : style.warning);
           }
         }
         ctx.restore();

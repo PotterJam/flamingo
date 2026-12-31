@@ -14,7 +14,7 @@ const world = {
     cooldown: 0,
     nearest: 36,
     slide: 8,
-    moves: { jab: { ...move, next: "cross" as const }, cross: { ...move, next: "kick" as const }, kick: { ...move, next: "jab" as const } },
+    moves: { jab: { ...move, next: "cross" as const }, cross: { ...move, next: "kick" as const }, kick: { ...move, next: "jab" as const }, bat: { ...move, next: "jab" as const } },
   },
 } as World;
 

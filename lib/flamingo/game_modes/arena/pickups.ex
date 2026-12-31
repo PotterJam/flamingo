@@ -7,12 +7,16 @@ defmodule Flamingo.GameModes.Arena.Pickups do
   @clearance 300
   @sight 700
   @drop_reach 16
-  @guns %{pistol: Rules.pistol().magazine, shotgun: Rules.shotgun().magazine}
+  @held %{
+    pistol: Rules.pistol().magazine,
+    shotgun: Rules.shotgun().magazine,
+    bat: Rules.bat().magazine
+  }
 
   @mix %{
-    opening: [pistol: 8, grenade: 2],
-    middle: [pistol: 5, grenade: 3, shotgun: 2],
-    late: [pistol: 7, grenade: 5, shotgun: 8]
+    opening: [pistol: 6, bat: 2, grenade: 2],
+    middle: [pistol: 3, bat: 2, grenade: 3, shotgun: 2],
+    late: [pistol: 4, bat: 3, grenade: 5, shotgun: 8]
   }
 
   def fresh(spots, players) do
@@ -181,10 +185,10 @@ defmodule Flamingo.GameModes.Arena.Pickups do
 
   def collect(%{ammo: 0}, _player), do: nil
 
-  def collect(%{kind: kind} = item, player) when is_map_key(@guns, kind) do
+  def collect(%{kind: kind} = item, player) when is_map_key(@held, kind) do
     if player.ammo == 0 do
       player
-      |> Map.merge(%{weapon: kind, ammo: Map.get(item, :ammo, @guns[kind]), cooldown: 0})
+      |> Map.merge(%{weapon: kind, ammo: Map.get(item, :ammo, @held[kind]), cooldown: 0})
       |> Map.merge(Strikes.rested())
     end
   end

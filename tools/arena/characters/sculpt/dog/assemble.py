@@ -16,7 +16,7 @@ mats = {m.pass_index: m for m in bpy.data.materials}
 for m in mats.values(): m.use_fake_user = True
 for i, (label, h) in LOOKS.items(): mats[i].name = label; mats[i].diffuse_color = (*[((h >> k & 255) / 255) ** 2.2 for k in (16, 8, 0)], 1)
 
-GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Brow', 'Nose', 'Mouth', 'Lid', 'Crown', 'Cheek'), 'Ears': ('Ear', 'Fringe'), 'Tail': ('Tail',), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Legs': ('Trousers', 'Belt', 'Cargo', 'Sole', 'Trainer', 'Toe', 'Tongue', 'Laces', 'Boot'), 'Hands': ('Paw', 'Forearm', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Brow', 'Nose', 'Mouth', 'Lid', 'Crown', 'Cheek'), 'Ears': ('Ear', 'Fringe'), 'Tail': ('Tail',), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Legs': ('Trousers', 'Belt', 'Cargo', 'Sole', 'Trainer', 'Toe', 'Tongue', 'Laces', 'Boot'), 'Hands': ('Paw', 'Forearm', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

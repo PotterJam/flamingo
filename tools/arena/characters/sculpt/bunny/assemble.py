@@ -17,7 +17,7 @@ for m in mats.values():
     if m.pass_index in NAMES:
         name, code = NAMES[m.pass_index]; m.name = name; m.diffuse_color = (*((int(code[i:i+2], 16) / 255) ** 2.2 for i in (0, 2, 4)), 1)
 
-GROUPS = {'Head': ('Head', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Nose', 'Mouth', 'Muzzle', 'Cheek', 'Crown', 'Nape'), 'Ears': ('Ear',), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Legs': ('Trouser', 'Foot', 'Claws'), 'Tail': ('Cotton', 'Bob'), 'Hands': ('Paw', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Nose', 'Mouth', 'Muzzle', 'Cheek', 'Crown', 'Nape'), 'Ears': ('Ear',), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Legs': ('Trouser', 'Foot', 'Claws'), 'Tail': ('Cotton', 'Bob'), 'Hands': ('Paw', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

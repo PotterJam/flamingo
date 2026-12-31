@@ -17,7 +17,7 @@ export type Level = {
   decals: { sprite: string; at: [number, number]; angle: number; size: [number, number]; light?: "warm" | "cold" }[];
   pieces: Piece[];
 };
-export type Strike = "jab" | "cross" | "kick";
+export type Strike = "jab" | "cross" | "kick" | "bat";
 type Move = { contact: number; length: number; link: number; next: Strike; lunge: number[]; area: { from: number; to: number; width: number; angles: number[] }; spacing: number; fist: number };
 type Weapon = { magazine: number; cooldown: number; damage: number; range: number; variation: number; spread: number[] };
 
@@ -29,6 +29,7 @@ export type World = Level & {
   tick_rate: number;
   pistol: Weapon & { knockback: number };
   shotgun: Weapon;
+  bat: { magazine: number; cooldown: number; dash: number };
   fists: { magazine: number; cooldown: number; moves: Record<Strike, Move>; nearest: number; slide: number };
   toss: { step: number; flight: number; radius: number; hit_radius: number; rebound: number; clearance: number };
   grenade: {
@@ -39,7 +40,7 @@ export type World = Level & {
   max_health: number;
   vision: { eyes: number; reach: number; sense: number };
   you: string;
-  practice?: boolean;
+  practice?: "shotgun" | "bat" | null;
 };
 export type Player = {
   id: string;
@@ -61,10 +62,12 @@ export type Player = {
   health: number;
 } & Gun;
 export type Firearm = "pistol" | "shotgun";
-export type Gun = { weapon: Firearm | "fists"; ammo: number; cooldown: number };
+export type Held = Firearm | "bat";
+export type Gun = { weapon: Held | "fists"; ammo: number; cooldown: number };
 export type Shot = {
   shooter: string;
   strike?: Strike;
+  broke?: boolean;
   seq?: number;
   flash?: Firearm | null;
   expired?: boolean;
@@ -78,7 +81,7 @@ export type Shot = {
 };
 export type Pickup = { x: number; y: number } & (
   | { kind: "grenade" | "medkit" }
-  | { kind: Firearm; ammo?: number; flight?: number; owner?: string; seq?: number }
+  | { kind: Held; ammo?: number; flight?: number; owner?: string; seq?: number }
 );
 export type Grenade = {
   shooter: string;

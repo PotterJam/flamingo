@@ -30,7 +30,7 @@ Where a build takes `all`, pass part names such as `"Head,Bill"` to rebuild only
 - `sdf.py` holds the shape tools. `base.py` holds the joint landmarks and the helpers for folds and stitching.
 - `head.py`, `jacket.py`, `legs.py`, `hands.py`, `wounds.py` and the animal's own files, such as `gills.py` or `mane.py`, make the parts. `parts.py` lists them and `sculpt.py` meshes them.
 - `assemble.py` builds the Blender file. It takes its materials from `flamingo.blend`, so keep all 17 slots there. Slots 16 and 17 are blood.
-- `rig.py` is the skeleton, with IK hands and feet and a `gun` bone. `moves.py` holds the poses and `melee.py` the unarmed ones. `blast.py` breaks the body up for the blast death.
+- `rig.py` is the skeleton, with IK hands and feet and a `gun` bone. `moves.py` holds the poses, `melee.py` the unarmed ones and `bat.py` the bat. `blast.py` breaks the body up for the blast death.
 - `margins.py`, `reachcheck.py` and `grips.py` print the room left in each tile, how far each hand misses its target and where the gun sits. Run them with `blender -b <model> -P <file>`.
 - `frames.sh 1,68,113 3` draws those frames from overhead with the game's gun laid on, beside two 3D views, in three columns.
 

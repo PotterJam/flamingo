@@ -18,7 +18,7 @@ for i, (name, tone) in enumerate(LOOKS, 1):
     for node in mats[i].node_tree.nodes if mats[i].use_nodes else ():
         if node.type == 'BSDF_PRINCIPLED': node.inputs['Base Color'].default_value = (*linear, 1)
 
-GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Bill', 'Mouth', 'Nostril', 'Goggle'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Feathers': ('Feather', 'Tail'), 'Pack': ('Pack', 'Ribbon'), 'Legs': ('Trouser', 'Ankle', 'Webbed', 'Claws'), 'Hands': ('Glove', 'Gauntlet', 'Forearm', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Bill', 'Mouth', 'Nostril', 'Goggle'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Feathers': ('Feather', 'Tail'), 'Pack': ('Pack', 'Ribbon'), 'Legs': ('Trouser', 'Ankle', 'Webbed', 'Claws'), 'Hands': ('Glove', 'Gauntlet', 'Forearm', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

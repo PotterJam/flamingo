@@ -11,15 +11,16 @@ import { pig } from "./moves/pig";
 import type { Firearm, Player, Strike, World } from "./protocol";
 
 type Grip = [x: number, y: number, angle: number];
-type Kick = [x: number, y: number, angle: number, length: number];
+export type Kick = [x: number, y: number, angle: number, length: number];
 type Recoil = { start: number; ticks: number[]; grips: Kick[] };
 type Fall = { start: number; ticks: number[]; grips: Grip[] };
 type Gun = { start: number; hold: number; recoil: Recoil | null };
 type Dive = { start: number; poses: number[]; grips: number[] };
 
 type Melee = { start: number; guard: number };
+type Bat = { start: number; grips: Kick[]; guard: number; grip: Kick };
 
-export type Moves = { stride: number | null; guns: Record<Firearm, Gun>; fall: Fall; dive: Dive | null; melee?: Melee };
+export type Moves = { stride: number | null; guns: Record<Firearm, Gun>; fall: Fall; dive: Dive | null; melee?: Melee; bat?: Bat };
 
 const sprawl: Fall = {
   start: 38,
@@ -75,7 +76,7 @@ const cels = [
 ] as const;
 type Timeline = [tick: number, cel: (typeof cels)[number]][];
 
-const strikes: Record<Strike, Timeline> = {
+const strikes: Record<Exclude<Strike, "bat">, Timeline> = {
   jab: [[0, "jabCoil"], [3, "jabHit"]],
   cross: [[0, "crossCoil"], [4, "crossHit"], [6, "crossThrough"]],
   kick: [[0, "spinLoad"], [2, "spinChamber"], [3, "kickOpen"], [5, "kickHit"], [9, "kickThrough"], [13, "crane"]],
@@ -85,6 +86,7 @@ const reactions: Record<Strike, { end: number; timeline: Timeline }> = {
   jab: { end: 12, timeline: [[0, "snapped"], [4, "rattled"]] },
   cross: { end: 20, timeline: [[0, "whipped"], [5, "reeling"]] },
   kick: { end: 24, timeline: [[0, "folded"], [8, "reeling"]] },
+  bat: { end: 24, timeline: [[0, "folded"], [8, "reeling"]] },
 };
 
 export const FLIGHT = 6;
@@ -100,8 +102,17 @@ const celAt = (animal: string, timeline: Timeline, elapsed: number) => {
 };
 
 export const strikePose = (animal: string, { fists }: Pick<World, "fists">, { strike, swing }: Pick<Player, "strike" | "swing">) => {
-  if (!strike || (strike !== "kick" && swing >= fists.moves[strike].length)) return;
+  if (!strike || strike === "bat" || (strike !== "kick" && swing >= fists.moves[strike].length)) return;
   return celAt(animal, strikes[strike], swing);
+};
+
+const batBeats = [0, 3, 5, 6, 8, 11];
+
+export const batPose = (animal: string, { strike, swing }: Pick<Player, "strike" | "swing">) => {
+  const { bat } = choreography(animal);
+  if (!bat || strike !== "bat") return;
+  const pose = batBeats.findLastIndex((tick) => tick <= swing);
+  return { frame: bat.start + pose, grip: bat.grips[pose] };
 };
 
 export const reactionPose = (animal: string, strike: Strike, fatal: boolean, elapsed: number) => {
@@ -115,7 +126,8 @@ export const fallenPose = (animal: string, death: Player["death"]) =>
 export const celWidth = (animal: string, frame: number) => {
   if (frame < 36) return 48;
 
-  const { stride, guns, melee } = choreography(animal);
+  const { stride, guns, melee, bat } = choreography(animal);
+  if (bat && frame >= bat.start) return frame < bat.guard ? 96 : 56;
   if (melee && frame >= melee.start) return frame < melee.guard ? 96 : 56;
   if (stride !== null && frame >= stride && frame < stride + 12) return 64;
   if (!guns.pistol.recoil || frame < guns.pistol.recoil.start) return 96;

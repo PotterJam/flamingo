@@ -23,7 +23,7 @@ for i, m in mats.items():
                 if n.type == 'BSDF_PRINCIPLED': n.inputs['Base Color'].default_value = (*rgb, 1)
                 if n.type == 'EMISSION': n.inputs['Color'].default_value = (*rgb, 1)
 
-GROUPS = {'Head': ('Head', 'Eye', 'Iris', 'Pupil', 'Lash', 'Brow', 'Blush', 'Nose', 'Mouth', 'Whisker'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Fur': ('Ruff', 'Nape', 'Crown', 'Ear'), 'Tail': ('Tail',), 'Legs': ('Trousers', 'Trouser', 'Belt', 'Gaiter', 'Foot', 'Toe'), 'Hands': ('Paw', 'Forearm', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Eye', 'Iris', 'Pupil', 'Lash', 'Brow', 'Blush', 'Nose', 'Mouth', 'Whisker'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Fur': ('Ruff', 'Nape', 'Crown', 'Ear'), 'Tail': ('Tail',), 'Legs': ('Trousers', 'Trouser', 'Belt', 'Gaiter', 'Foot', 'Toe'), 'Hands': ('Paw', 'Forearm', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

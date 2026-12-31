@@ -16,7 +16,7 @@ linear = lambda c: (c / 255 / 12.92) if c <= 10 else ((c / 255 + .055) / 1.055) 
 for m in mats.values(): m.use_fake_user = True
 for i, (name, h) in enumerate(PAINT, 1): mats[i].name = name; mats[i].diffuse_color = (*(linear(h >> k & 255) for k in (16, 8, 0)), 1)
 
-GROUPS = {'Head': ('Head', 'Eye', 'Iris', 'Pupil', 'Lash', 'Shut', 'Brow', 'Blush', 'Snout', 'Nostril', 'Mouth', 'Bristle', 'Tuft'), 'Ears': ('Ear', 'Nicked', 'Torn'), 'Wounds': ('Wound', 'Grave', 'Shot '), 'Legs': ('Trousers', 'Knee', 'Cargo', 'Sole', 'Boot', 'Toe', 'Curly'), 'Hands': ('Trotter', 'Hoof', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Eye', 'Iris', 'Pupil', 'Lash', 'Shut', 'Brow', 'Blush', 'Snout', 'Nostril', 'Mouth', 'Bristle', 'Tuft'), 'Ears': ('Ear', 'Nicked', 'Torn'), 'Wounds': ('Wound', 'Grave', 'Shot '), 'Legs': ('Trousers', 'Knee', 'Cargo', 'Sole', 'Boot', 'Toe', 'Curly'), 'Hands': ('Trotter', 'Hoof', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

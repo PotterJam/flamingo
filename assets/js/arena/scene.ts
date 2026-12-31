@@ -13,10 +13,16 @@ const prepare = (world: Level) => {
   const grenade = equipment(art, "grenade");
   const pistol = equipment(art, "pistol");
   const shotgun = equipment(art, "shotgun");
-  const held = { pistol: equipment(art, "held"), shotgun: equipment(art, "shotgun-held"), fists: () => undefined };
+  const bat = equipment(art, "bat");
+  const held = {
+    pistol: equipment(art, "held"),
+    shotgun: equipment(art, "shotgun-held"),
+    bat: equipment(art, "bat-held"),
+    fists: () => undefined,
+  };
   const medkit = art.image("medkit.webp");
   const blast = art.image("blast.webp");
-  return { level: world.level, room, cover, art, fallbackGrenade, grenade, pistol, shotgun, held, medkit, blast };
+  return { level: world.level, room, cover, art, fallbackGrenade, grenade, pistol, shotgun, bat, held, medkit, blast };
 };
 
 export type Scene = ReturnType<typeof prepare>;

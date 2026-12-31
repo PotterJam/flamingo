@@ -1,5 +1,6 @@
 defmodule Flamingo.GameModes.Arena.Shots do
   alias Flamingo.GameModes.Arena.{Rewind, Rules}
+  import Flamingo.GameModes.Arena.Strikes, only: [is_melee: 1]
 
   @jitter_ticks 2
   @close_range 130
@@ -10,6 +11,9 @@ defmodule Flamingo.GameModes.Arena.Shots do
   def nearly_ready?(player), do: player.cooldown in 1..@jitter_ticks
 
   def tick(player), do: %{player | cooldown: max(player.cooldown - 1, 0)}
+
+  def trigger(_id, %{weapon: weapon} = player, _input, fired) when is_melee(weapon),
+    do: {player, fired}
 
   def trigger(id, player, input, fired) do
     gun = if player.weapon == :shotgun, do: Rules.shotgun(), else: Rules.pistol()

@@ -1,7 +1,7 @@
-import type { Firearm, Input, Pickup, Player, World } from "./protocol";
+import type { Held, Input, Pickup, Player, World } from "./protocol";
 import { distance, settle, type Position } from "./rules";
 
-export const predictToss = (world: World, from: Position, input: Input, kind: Firearm, ammo: number, players: Player[]) => {
+export const predictToss = (world: World, from: Position, input: Input, kind: Held, ammo: number, players: Player[]) => {
   const { step, flight, radius, rebound, clearance } = world.toss;
   const contact = world.hit_radius + world.toss.hit_radius;
   let dx = Math.cos(input.aim);

@@ -1,13 +1,14 @@
 defmodule Flamingo.GameModes.Arena.Strikes do
-  alias Flamingo.GameModes.Arena.{Geometry, Rewind, Rules}
+  alias Flamingo.GameModes.Arena.{Geometry, Rewind, Rules, Shots}
 
-  @damage 34
+  @punch 34
   @nearest 36
   @launch %{distance: 83, angle: -0.42}
   @slide 8
 
   @moves %{
     jab: %{
+      damage: @punch,
       contact: 3,
       length: 6,
       link: 10,
@@ -18,6 +19,7 @@ defmodule Flamingo.GameModes.Arena.Strikes do
       fist: 42
     },
     cross: %{
+      damage: @punch,
       contact: 4,
       length: 8,
       link: 12,
@@ -28,6 +30,7 @@ defmodule Flamingo.GameModes.Arena.Strikes do
       fist: 47
     },
     kick: %{
+      damage: @punch,
       contact: 5,
       length: 13,
       link: 8,
@@ -36,15 +39,28 @@ defmodule Flamingo.GameModes.Arena.Strikes do
       area: %{from: 20, to: 44, width: 6, angles: for(i <- 0..7, do: -0.2 + i * 0.27)},
       spacing: 60,
       fist: 40
+    },
+    bat: %{
+      damage: 50,
+      contact: 6,
+      length: 14,
+      link: 0,
+      next: :jab,
+      lunge: [0, 0, 1, 3, 5, 5, 2],
+      area: %{from: 20, to: 50, width: 6, angles: for(i <- 0..6, do: -0.55 + i * 0.27)},
+      spacing: 64,
+      fist: 54
     }
   }
+
+  defguard is_melee(weapon) when weapon in [:fists, :bat]
 
   def rules,
     do: %{magazine: 0, cooldown: 0, moves: @moves, nearest: @nearest, slide: @slide}
 
   def rested, do: %{strike: nil, swing: 0, queued: false}
 
-  def step(%{weapon: :fists} = player, input) do
+  def step(%{weapon: weapon} = player, input) when is_melee(weapon) do
     if Rules.dashing?(player), do: Map.merge(player, rested()), else: swing(player, input)
   end
 
@@ -55,7 +71,7 @@ defmodule Flamingo.GameModes.Arena.Strikes do
 
   defp swing(player, input) do
     %{length: length, link: link, next: next} = @moves[player.strike]
-    finisher = next == :jab
+    finisher = player.strike == :kick
     swing = player.swing + 1
 
     cond do
@@ -73,13 +89,17 @@ defmodule Flamingo.GameModes.Arena.Strikes do
     end
   end
 
-  defp start(player, strike, input),
+  defp start(%{weapon: :bat} = player, _strike, input), do: begin(player, :bat, input)
+  defp start(player, strike, input), do: begin(player, strike, input)
+
+  defp begin(player, strike, input),
     do: %{player | strike: strike, swing: 0, queued: false, heading: input.aim}
 
-  def striking?(%{strike: strike, swing: swing}) when strike != nil,
-    do: swing < @moves[strike].length
+  def planted?(%{strike: strike, swing: swing}, %{move: move})
+      when strike in [:cross, :kick] or (strike != nil and move == {0, 0}),
+      do: swing < @moves[strike].length
 
-  def striking?(_player), do: false
+  def planted?(_player, _input), do: false
 
   def lunge(%{strike: strike, swing: swing, heading: heading} = player, walls) do
     distance = Enum.at(@moves[strike].lunge, swing, 0)
@@ -134,6 +154,22 @@ defmodule Flamingo.GameModes.Arena.Strikes do
      ), for({_, {:piece, id}} <- struck, do: {id, round(aim * 180 / :math.pi())})}
   end
 
+  def wear(%{strike: :bat, shooter: id}, [_ | _] = hits, players) do
+    case players[id] do
+      %{weapon: :bat, ammo: 1} = player ->
+        {Enum.map(hits, &Map.put(&1, :broke, true)),
+         Map.put(players, id, Map.merge(player, Shots.unarmed()))}
+
+      %{weapon: :bat, ammo: ammo} = player ->
+        {hits, Map.put(players, id, %{player | ammo: ammo - 1})}
+
+      _ ->
+        {hits, players}
+    end
+  end
+
+  def wear(_punch, hits, players), do: {hits, players}
+
   defp sweeps?(%{angles: angles}), do: length(angles) > 1
 
   defp breakable?(piece),
@@ -173,7 +209,7 @@ defmodule Flamingo.GameModes.Arena.Strikes do
       seq: punch.seq,
       strike: punch.strike,
       hit: id,
-      damage: @damage,
+      damage: move.damage,
       shove: pushed |> Map.merge(facing) |> Map.put(:shoves, Rewind.shove(target.shoves, shove)),
       body: Map.merge(slide(struck, landing, walls), facing),
       x1: punch.x,

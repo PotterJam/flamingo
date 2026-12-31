@@ -1,5 +1,6 @@
 import { decodeSurface, inkPalette, loadSurface, localLight, normal, type Light } from "./cel";
 import { layer } from "./office";
+import type { Held } from "./protocol";
 import type { Textures } from "./textures";
 
 const ink = 0x19152c;
@@ -16,6 +17,13 @@ export const equipmentPalette = inkPalette([
   [0x1f4038, 0x4f803c, 0xb9d873],
   [0x3f6a5c, 0x9abb84, 0xeaf7c4],
 ], ink);
+
+export const heldRects: Record<Held, [x: number, y: number, w: number, h: number]> = {
+  pistol: [-4.75, 13, 9.5, 23],
+  shotgun: [-7, 10, 14, 32],
+  bat: [-4, 7, 8, 34],
+};
+export const BAT_HANDLE = 0.36;
 
 const prepare = (image: ImageData) => {
   const { width, height } = image;

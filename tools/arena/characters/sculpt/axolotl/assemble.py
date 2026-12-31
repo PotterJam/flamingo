@@ -15,7 +15,7 @@ mats = {m.pass_index: m for m in bpy.data.materials}
 for m in mats.values(): m.use_fake_user = True
 for i, (name, h) in enumerate(PAINT, 1): mats[i].name = name; mats[i].diffuse_color = (*[(((h >> k) & 255) / 255) ** 2.2 for k in (16, 8, 0)], 1)
 
-GROUPS = {'Head': ('Head', 'Throat', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Freckle', 'Mouth', 'Nostril'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Gills': ('Gill', 'Rib'), 'Tail': ('Tail',), 'Legs': ('Trousers', 'Belt', 'Knee', 'Sole', 'Boot', 'Toe'), 'Hands': ('Hand', 'Cuff', 'Pistol', 'Long gun')}
+GROUPS = {'Head': ('Head', 'Throat', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Freckle', 'Mouth', 'Nostril'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Gills': ('Gill', 'Rib'), 'Tail': ('Tail',), 'Legs': ('Trousers', 'Belt', 'Knee', 'Sole', 'Boot', 'Toe'), 'Hands': ('Hand', 'Cuff', 'Pistol', 'Long gun', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

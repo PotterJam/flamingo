@@ -33,8 +33,9 @@ const world: World = {
     cooldown: 0,
     nearest: 36,
     slide: 8,
-    moves: { jab: { ...move, next: "cross" }, cross: { ...move, next: "kick" }, kick: { ...move, next: "jab" } },
+    moves: { jab: { ...move, next: "cross" }, cross: { ...move, next: "kick" }, kick: { ...move, next: "jab" }, bat: { ...move, contact: 6, length: 14, link: 0, next: "jab" } },
   },
+  bat: { magazine: 4, cooldown: 0, dash: 0.8 },
 };
 
 const cat = {
@@ -108,6 +109,26 @@ test("a refreshed player keeps a five-tick cadence with three ticks of input lag
   expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 0 });
 });
 
+test("clicks with a bat swing it again and again on the run, and only the server can break it", () => {
+  const prediction = predict(world, () => world);
+  const input = { x: 0, y: 0, aim: 0, fire: true, throw: false, toss: false, dash: false, reload: false, view_tick: 0 };
+  prediction.reconcile({ ...cat, weapon: "bat", ammo: 1 }, "playing");
+  const swings = Array.from({ length: 15 }, () => {
+    expect(prediction.apply(input)).toMatchObject({ input: { fire: true, weapon: "bat" }, event: null });
+    return prediction.position()!;
+  });
+  expect(swings.filter(({ swing }) => swing === 0).map(({ strike }) => strike)).toEqual(["bat", "bat"]);
+  expect(prediction.gun()).toMatchObject({ weapon: "bat", ammo: 1 });
+
+  const { x } = prediction.position()!;
+  prediction.apply({ ...input, x: 1 });
+  expect(prediction.position()!.x).toBeCloseTo(x + world.speed / world.tick_rate);
+
+  prediction.reconcile({ ...cat, seq: 7, weapon: "fists", ammo: 0, strike: "bat", swing: 6 }, "playing");
+  expect(prediction.gun()).toMatchObject({ weapon: "fists" });
+  expect(prediction.position()).toMatchObject({ strike: null });
+});
+
 test("a toss predicts fists immediately and a stun cancels pending movement", () => {
   const prediction = predict(world, () => world);
   prediction.reconcile({ ...cat, weapon: "shotgun", ammo: 0, cooldown: 20 }, "playing");
@@ -139,6 +160,12 @@ test("a predicted dash holds its heading and stays put when the server confirms 
   expect(prediction.position()).toMatchObject({ x: 184, y: 20, dash: 37 });
   expect(step(0, 1).event).toBe("fired");
   expect(prediction.position()).toMatchObject({ x: 184, y: 28 });
+
+  prediction.reconcile({ ...cat, seq: 9, x: 40, y: 20, weapon: "bat", ammo: 4 }, "playing");
+  step(1, 0);
+  for (let i = 0; i < 5; i++) step(0, 1);
+  expect(prediction.position()!.x).toBeCloseTo(40 + 144 * 0.8);
+  expect(prediction.position()).toMatchObject({ y: 20, dash: 37 });
 });
 
 test("a batched acknowledgment does not restart the cooldown or replay blocked clicks", () => {

@@ -2,7 +2,7 @@ import { modelPalette, SIZE, type CutCel } from "./blender";
 import { celWidth } from "./choreography";
 import { localLight } from "./cel";
 import { drawCharacter, type Motion } from "./characters";
-import { equipmentPalette, type Equipment } from "./equipment";
+import { BAT_HANDLE, equipmentPalette, heldRects, type Equipment } from "./equipment";
 import { linkProgram } from "./film";
 import type { Lighting } from "./office";
 import type { Player, World } from "./protocol";
@@ -26,7 +26,7 @@ uniform sampler2D sheet, palette, limbs, held, metal, spill, stride;
 uniform mat3 bodyPose, grip, stridePose;
 uniform vec4 light, itemRect;
 uniform vec2 centre, itemLight, shadow, strideLight;
-uniform float scale;
+uniform float scale, handle;
 uniform int count;
 uniform bool striding;
 in vec2 local, point;
@@ -64,15 +64,20 @@ vec4 sprite(vec2 p, float spread, bool lit){
   vec2 uv=((grip*vec3(p,1.)).xy-itemRect.xy)/itemRect.zw;
   vec2 q=(bodyPose*vec3(p,1.)).xy*scale+144.;
   vec2 r=(stridePose*vec3(p,1.)).xy*4.5+144.;
-  vec4 body=vec4(0.), item=vec4(0.), legs=vec4(0.);
+  vec4 body=vec4(0.), item=vec4(0.), under=vec4(0.), legs=vec4(0.);
   for(int i=0;i<4;i++){
     vec2 offset=vec2(i&1,i>>1)*2.-1.;
     body+=.25*shade(sheet,ivec2(floor(q+spread*offset*scale/6.)),light,scale,lit);
     if(striding)legs+=.25*shade(stride,ivec2(floor(r+spread*offset*.75)),vec4(strideLight,light.zw),4.5,lit);
-    item+=.25*equipment(uv+spread*offset*.16/itemRect.zw);
+    vec2 at=uv+spread*offset*.16/itemRect.zw;
+    vec4 part=.25*equipment(at);
+    if(at.y<handle)under+=part;
+    else item+=part;
   }
   base+=(1.-base.a)*legs;
-  return item+(1.-item.a)*(body+(1.-body.a)*base);
+  base=body+(1.-body.a)*base;
+  base+=(1.-base.a)*under;
+  return item+(1.-item.a)*base;
 }
 void main(){
   vec4 col=sprite(local,1.,true);
@@ -91,7 +96,7 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
   gl.uniform1i(uniform("stride"), 9);
   const camera = uniform("camera"), centre = uniform("centre"), light = uniform("light"), shadow = uniform("shadow");
   const bodyPose = uniform("bodyPose"), grip = uniform("grip"), itemRect = uniform("itemRect"), itemLight = uniform("itemLight");
-  const scale = uniform("scale"), clipped = uniform("clipped");
+  const handle = uniform("handle"), scale = uniform("scale"), clipped = uniform("clipped");
   const striding = uniform("striding"), stridePose = uniform("stridePose"), strideLight = uniform("strideLight");
   const count = uniform("count");
   const packed = (width: number, height: number, data: Uint8Array | Uint8ClampedArray) => {
@@ -140,8 +145,8 @@ export const createCels = ({ gl, texture, bind }: Device, world: World, lighting
     gl.uniform2f(centre, p.x, p.y);
     gl.uniform1i(count, model.count);
     gl.uniform1i(clipped, Number(clip));
-    if (p.weapon === "shotgun") gl.uniform4f(itemRect, -7, 10, 14, 32);
-    else gl.uniform4f(itemRect, -4.75, 13, 9.5, 23);
+    if (p.weapon !== "fists") gl.uniform4f(itemRect, ...heldRects[p.weapon]);
+    gl.uniform1f(handle, p.weapon === "bat" ? BAT_HANDLE : 0);
     const { limbs, feet } = ["flamingo", "axolotl", "cat", "dog"].includes(p.animal) ? long : short;
     gl.uniform1i(striding, 0);
     drawCharacter(limbs, p, angle, time, world, lighting, motion, step, (ctx, l, index) => {

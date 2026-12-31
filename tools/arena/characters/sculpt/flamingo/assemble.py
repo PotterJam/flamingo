@@ -14,7 +14,7 @@ with bpy.data.libraries.load(SOURCE) as (have, get):
 mats = {m.pass_index: m for m in bpy.data.materials}
 for m in mats.values(): m.use_fake_user = True
 
-GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Bill'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Feathers': ('Feather', 'Wisp', 'Crown volume'), 'Scarf': ('Scarf',), 'Legs': ('Trousers', 'Belt', 'Cargo', 'Sole', 'Trainer', 'Toe', 'Tongue', 'Laces', 'Ankle'), 'Hands': ('Glove', 'Gauntlet', 'Forearm', 'Pistol')}
+GROUPS = {'Head': ('Head', 'Face', 'Eye', 'Iris', 'Pupil', 'Lash', 'Blush', 'Bill'), 'Wounds': ('Wound', 'Grave', 'Shot'), 'Feathers': ('Feather', 'Wisp', 'Crown volume'), 'Scarf': ('Scarf',), 'Legs': ('Trousers', 'Belt', 'Cargo', 'Sole', 'Trainer', 'Toe', 'Tongue', 'Laces', 'Ankle'), 'Hands': ('Glove', 'Gauntlet', 'Forearm', 'Pistol', 'Bat')}
 cols = {}
 def collection(name):
     key = next((g for g, starts in GROUPS.items() if name.startswith(starts)), 'Jacket')

@@ -40,7 +40,7 @@ defmodule FlamingoWeb.ArenaChannel do
       when seq in 0..0xFFFFFFFF and x in -1..1 and y in -1..1 and is_number(aim) and
              abs(aim) <= 7 and is_boolean(fire) and is_boolean(throw) and is_boolean(toss) and
              is_boolean(dash) and
-             is_boolean(reload) and weapon in ["pistol", "shotgun", "fists"] and
+             is_boolean(reload) and weapon in ["pistol", "shotgun", "bat", "fists"] and
              is_number(view) do
     Rooms.input(socket.assigns.room_id, %{
       seq: seq,

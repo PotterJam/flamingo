@@ -171,11 +171,12 @@ export const createRenderer = (ctx: CanvasRenderingContext2D, world: World, scen
         return;
       }
       const motion = motionOf(player, angle);
-      const held = scene.held[player.weapon]();
+      const empty = player.weapon === "fists" || player.pose !== undefined;
+      const held = empty ? undefined : scene.held[player.weapon]();
       if (gpu) {
         if (own && !target) gpu.ring(player.x, player.y);
         if (target) gpu.silhouette(true);
-        if (cel && (held || player.weapon === "fists")) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.cut, held);
+        if (cel && (held || empty)) gpu.cels(camera, gpu.masked, player, angle, time, motion, step, cel.cut, held);
         else gpu.paint(player.x, player.y, 56, c => drawCharacter(c, player, angle, time, world, room.lighting, motion, step, model, held));
         if (target) gpu.silhouette(false);
         motion.time = time;

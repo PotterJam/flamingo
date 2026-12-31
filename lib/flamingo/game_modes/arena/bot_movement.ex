@@ -1,6 +1,7 @@
 defmodule Flamingo.GameModes.Arena.BotMovement do
   alias Flamingo.GameModes.Arena.{Geometry, Level, Navigation, Pickups, Rules}
   import Geometry, only: [distance: 2]
+  import Flamingo.GameModes.Arena.Strikes, only: [is_melee: 1]
 
   @steps (for i <- 0..7 do
             angle = i * :math.pi() / 4
@@ -18,7 +19,7 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
       pickup -> {toward(me, pickup), nil}
       plan == :waiting and match?({:roam, _, _, _}, route) -> roam(state, me, route)
       plan == :waiting -> {{0, 0}, nil}
-      target && me.weapon == :fists -> charge(state, me, target, route)
+      target && is_melee(me.weapon) -> charge(state, me, target, route)
       target && plan == :blocked -> flank(state, me, target, route)
       target -> fight(state, me, target, route)
       lead -> track(state, me, lead, route)
@@ -28,9 +29,16 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
   end
 
   defp charge(state, me, target, route) do
-    if Rules.clear?(me, target, state.level.walls, :movement),
-      do: {toward(me, target), nil},
-      else: flank(state, me, target, route)
+    cond do
+      not Rules.clear?(me, target, state.level.walls, :movement) ->
+        flank(state, me, target, route)
+
+      distance(me, target) <= 50 ->
+        {{0, 0}, nil}
+
+      true ->
+        {toward(me, target), nil}
+    end
   end
 
   defp flank(state, me, target, {:flank, next, until} = route) when state.tick < until do

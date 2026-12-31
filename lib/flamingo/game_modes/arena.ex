@@ -14,6 +14,8 @@ defmodule Flamingo.GameModes.Arena do
     Tosses
   }
 
+  import Strikes, only: [is_melee: 1]
+
   @load_wait_seconds 15
   @impact_ms 600
   @first_mark_ms 2000
@@ -160,10 +162,13 @@ defmodule Flamingo.GameModes.Arena do
       map: state.level.layout.id,
       host_id: roster.host_id,
       fog: state.settings.fog,
-      practice: state.settings[:practice] == :shotgun,
+      practice: refill(state),
       scores: scores(state),
       result: result(state)
     }
+
+  defp refill(%{settings: %{practice: weapon}}) when weapon in [:shotgun, :bat], do: weapon
+  defp refill(_state), do: nil
 
   defp scores(%{phase: :ended, winner: %{match: true, standings: standings}}), do: standings
 
@@ -230,6 +235,7 @@ defmodule Flamingo.GameModes.Arena do
     inputs = Map.merge(state.inputs, bot_inputs)
 
     initial = {%{}, {[], state.grenades, state.tosses}, %{}, %{}}
+    refill = refill(state)
 
     {players, {fired, grenades, tosses}, pending, paths} =
       Enum.reduce(state.players, initial, fn {id, player}, {players, actions, pending, paths} ->
@@ -238,17 +244,13 @@ defmodule Flamingo.GameModes.Arena do
         batch = Enum.reverse(Map.get(inputs, id, []))
 
         player =
-          if state.settings[:practice] == :shotgun && player.alive && player.stun == 0 &&
+          if refill && player.alive && player.stun == 0 &&
                Enum.any?(batch, & &1.reload),
-             do:
-               Map.merge(
-                 %{player | weapon: :shotgun, ammo: Rules.shotgun().magazine},
-                 Strikes.rested()
-               ),
+             do: player |> Map.merge(armed(refill)) |> Map.merge(Strikes.rested()),
              else: player
 
         {batch, late} =
-          if player.stun == 0 and (player.weapon == :fists or Enum.any?(batch, & &1[:toss])),
+          if player.stun == 0 and (is_melee(player.weapon) or Enum.any?(batch, & &1[:toss])),
             do: Enum.split(batch, @unarmed_inputs),
             else: {batch, []}
 
@@ -287,6 +289,7 @@ defmodule Flamingo.GameModes.Arena do
       |> Enum.flat_map_reduce({players, state.level}, fn punch, {players, level} ->
         {hits, pieces} = Strikes.resolve(punch, state.tick, state.history, players, level.walls)
         {hits, players} = Enum.map_reduce(hits, players, &damage(&1, &2, :melee))
+        {hits, players} = Strikes.wear(punch, hits, players)
         {hits, {players, Level.damage(level, pieces)}}
       end)
 
@@ -508,7 +511,7 @@ defmodule Flamingo.GameModes.Arena do
     players =
       Enum.zip([host | bots], starts)
       |> Map.new(fn {id, point} -> {id, Map.merge(state.players[id], point)} end)
-      |> Map.update!(host, &%{&1 | weapon: :shotgun, ammo: Rules.shotgun().magazine})
+      |> Map.update!(host, &Map.merge(&1, armed(:shotgun)))
 
     %{state | players: players}
   end
@@ -529,7 +532,13 @@ defmodule Flamingo.GameModes.Arena do
     %{state | players: Map.merge(state.players, players), pickups: Pickups.fresh([], %{})}
   end
 
+  defp practice(%{settings: %{practice: :bat}, player_order: [host | _]} = state),
+    do: update_in(state.players[host], &Map.merge(&1, armed(:bat)))
+
   defp practice(state), do: state
+
+  defp armed(:shotgun), do: %{weapon: :shotgun, ammo: Rules.shotgun().magazine}
+  defp armed(:bat), do: %{weapon: :bat, ammo: Rules.bat().magazine}
 
   defp respawn(state, {id, player}) do
     point = Map.take(player, [:x, :y, :aim])
@@ -625,7 +634,8 @@ defmodule Flamingo.GameModes.Arena do
 
     if input[:toss] && player.weapon != :fists do
       gun = Tosses.launch(id, player, input.view_tick)
-      {Map.merge(player, Shots.unarmed()), {fired, grenades, [gun | tosses]}}
+      player = player |> Map.merge(Shots.unarmed()) |> Map.merge(Strikes.rested())
+      {player, {fired, grenades, [gun | tosses]}}
     else
       {player, fired} =
         Shots.trigger(

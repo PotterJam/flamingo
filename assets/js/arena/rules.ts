@@ -1,5 +1,5 @@
 import type { Firearm, Gun, Input, Piece, Player, World } from "./protocol";
-import { drop, lunge, striking, swing } from "./strikes";
+import { drop, lunge, melee, planted, swing } from "./strikes";
 
 export type Position = { x: number; y: number };
 
@@ -22,9 +22,9 @@ export const settle = (at: Position, { pieces, radius }: Pick<World, "pieces" | 
   return at;
 };
 
-export const move = (at: Position, input: Position, world: World): Position => {
+export const move = (at: Position, input: Position, world: World, pace = 1): Position => {
   if (input.x === 0 && input.y === 0) return at;
-  const step = world.speed / world.tick_rate / Math.sqrt(input.x * input.x + input.y * input.y);
+  const step = pace * world.speed / world.tick_rate / Math.sqrt(input.x * input.x + input.y * input.y);
   return settle({ x: at.x + input.x * step, y: at.y + input.y * step }, world);
 };
 
@@ -41,14 +41,15 @@ export const advance = (body: Body, input: Input, world: World): Body => {
   const active = dashing({ dash }, world);
 
   body = { ...body, dash, heading };
-  if (body.weapon === "fists") {
+  if (melee(body)) {
     body = active ? drop(body) : swing(body, input, world);
-    if (striking(body, world)) return lunge(body, world);
+    if (planted(body, input, world)) return lunge(body, world);
   }
 
   const stride = active ? { x: Math.cos(heading), y: Math.sin(heading) } : input;
+  const pace = active && body.weapon === "bat" ? world.bat.dash : 1;
   let { x, y }: Position = body;
-  for (let i = 0; i < (active ? boost : 1); i++) ({ x, y } = move({ x, y }, stride, world));
+  for (let i = 0; i < (active ? boost : 1); i++) ({ x, y } = move({ x, y }, stride, world, pace));
 
   return { ...body, x, y };
 };
@@ -96,8 +97,9 @@ export type Trigger = "fired" | "dry" | null;
 
 export const trigger = (held: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
   const { weapon, ammo, cooldown: wait }: Gun =
-    world.practice && input.reload ? { ...held, weapon: "shotgun", ammo: world.shotgun.magazine } : held;
+    world.practice && input.reload ? { ...held, weapon: world.practice, ammo: world[world.practice].magazine } : held;
   if (weapon === "fists" || input.toss) return { gun: { weapon: "fists", ammo: 0, cooldown: 0 }, event: null };
+  if (weapon === "bat") return { gun: { weapon, ammo, cooldown: 0 }, event: null };
 
   const cooldown = Math.max(wait - 1, 0);
   if (!input.fire || cooldown > 0) return { gun: { weapon, ammo, cooldown }, event: null };

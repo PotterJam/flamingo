@@ -1,6 +1,6 @@
 import type { Frame, Gun, Input, Player, World } from "./protocol";
 import { advance, dashing, trigger, type Body, type Position } from "./rules";
-import { drop } from "./strikes";
+import { drop, melee } from "./strikes";
 
 const hold = (body: Body, { weapon }: Gun): Body => (body.weapon === weapon ? body : drop({ ...body, weapon }));
 
@@ -19,7 +19,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
     if (dashing(position, world)) Object.assign(input, { fire: false, throw: false, toss: false });
 
     const pulled = trigger(gun!, input, world);
-    if (gun!.weapon !== "fists") input.fire = pulled.event === "fired";
+    if (!melee(gun!)) input.fire = pulled.event === "fired";
     if (input.toss && gun!.weapon !== "fists") input.throw = false;
     pending.push(input);
     gun = pulled.gun;

@@ -1,6 +1,8 @@
 import type { Input, Piece, Player, Strike, World } from "./protocol";
 import { distance, settle, type Body, type Position } from "./rules";
 
+export const melee = ({ weapon }: Pick<Player, "weapon">) => weapon === "fists" || weapon === "bat";
+
 const rested = { strike: null, swing: 0, queued: false };
 
 export const ahead = (at: Position, angle: number, far: number) => ({
@@ -8,15 +10,15 @@ export const ahead = (at: Position, angle: number, far: number) => ({
   y: at.y + Math.sin(angle) * far,
 });
 
-export const striking = ({ strike, swing }: Pick<Player, "strike" | "swing">, world: World) =>
-  strike !== null && swing < world.fists.moves[strike].length;
+export const planted = ({ strike, swing }: Pick<Player, "strike" | "swing">, { x, y }: Input, world: World) =>
+  strike !== null && (strike === "cross" || strike === "kick" || (!x && !y)) && swing < world.fists.moves[strike].length;
 
 export const swing = (body: Body, input: Input, world: World): Body => {
-  const start = (strike: Strike) => ({ ...body, strike, swing: 0, queued: false, heading: input.aim });
+  const start = (strike: Strike) => ({ ...body, strike: body.weapon === "bat" ? "bat" : strike, swing: 0, queued: false, heading: input.aim });
   if (!body.strike) return input.fire ? start("jab") : body;
 
   const { length, link, next } = world.fists.moves[body.strike];
-  const finisher = next === "jab";
+  const finisher = body.strike === "kick";
   const elapsed = body.swing + 1;
   if (elapsed < length) return { ...body, swing: elapsed, queued: body.queued || (input.fire && !finisher) };
   if (body.queued || input.fire) return start(next);

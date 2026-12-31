@@ -155,13 +155,14 @@ def portrait(p):
     relaxed(p); p.turn('head', x=-10, z=16); ears(p, 8, -4, 4)
 
 
-MARKERS = [('Healthy', 1), ('Hurt', 13), ('Critical', 25), ('Shot', 37), ('Blast', 38), ('Legs', 39), ('Knockdown', 51), ('Dash', 62), ('Recoil', 68), ('Shotgun', 77), ('Shotgun recoil', 113), ('Strikes', 122), ('Reactions', 133), ('Guard', 143), ('Relaxed', 155), ('Portrait', 156), ('Rest', 157)]
+MARKERS = [('Healthy', 1), ('Hurt', 13), ('Critical', 25), ('Shot', 37), ('Blast', 38), ('Legs', 39), ('Knockdown', 51), ('Dash', 62), ('Recoil', 68), ('Shotgun', 77), ('Shotgun recoil', 113), ('Strikes', 122), ('Reactions', 133), ('Guard', 143), ('Swing', 155), ('Bat', 161), ('Relaxed', 173), ('Portrait', 174), ('Rest', 175)]
 LOST = ('Ear.R', 'Ear lining.R', 'Buckle.R', 'Zip pull')
 LEGS = ('Trouser', 'Foot', 'Claws')
-SHEET, SCALE = 154, 1.06
+SHEET, SCALE = 172, 1.06
 MELEE = lambda f: 122 <= f <= SHEET
-TORSO = lambda f: f <= 36 or 68 <= f <= 121 or 143 <= f <= SHEET
+TORSO = lambda f: f <= 36 or 68 <= f <= 121 or 143 <= f <= 154 or 161 <= f <= SHEET
 LONG = lambda f: 77 <= f <= 121
+BAT = lambda f: 155 <= f <= SHEET
 def harm(f):
     return 2 if f == 37 else (f - 1) // 12 if f <= 36 else (f - 68) // 3 if 68 <= f <= 76 else (f - 77) // 12 if 77 <= f <= 112 else (f - 113) // 3 if 113 <= f <= 121 else 0
 CENTRES = {37: (3, -4), 38: (-1, -2.5), 51: (0, 0), 52: (0, 3), 53: (-3, 6), 54: (-5, 8), 55: (-3, 6), 56: (-3, 6), 57: (-1, 9), 58: (0, 7), 62: (0, -1), 63: (0, 2), 64: (0, 5), 65: (0, 4.4), 66: (0, 0)}
@@ -185,19 +186,20 @@ def camera(scene):
 
 def hidden(name, f):
     piece, legs = name.startswith('Piece'), name.startswith(LEGS)
-    gone = (f != 38) if piece else f == 38 or (name.startswith('Wound') and not harm(f)) or (name.startswith('Grave') and harm(f) < 2) or (name.startswith('Shot ') and f != 37) or (name.startswith(LOST) and harm(f) == 2) or name == ('Pistol' if LONG(f) else 'Long gun') or (MELEE(f) and name == 'Pistol')
-    aside = f <= SHEET and (name in ('Pistol', 'Long gun') or (TORSO(f) and legs) or (39 <= f <= 50 and not legs))
+    gone = (f != 38) if piece else f == 38 or (name.startswith('Wound') and not harm(f)) or (name.startswith('Grave') and harm(f) < 2) or (name.startswith('Shot ') and f != 37) or (name.startswith(LOST) and harm(f) == 2) or name == ('Pistol' if LONG(f) else 'Long gun') or (MELEE(f) and name == 'Pistol') or (not BAT(f) and name == 'Bat')
+    aside = f <= SHEET and (name in ('Pistol', 'Long gun', 'Bat') or (TORSO(f) and legs) or (39 <= f <= 50 and not legs))
     return gone or aside, gone
 
 
 def build(scene):
     from moves import LIVING, HURT, CRITICAL, FALL, DASH, KICK, SHOULDERED, SHOVE, shot, stand
     from melee import STRIKES, REACTIONS, GUARD
+    from bat import SWING, READY
     from blast import scatter
     arm, bones = skeleton(scene)
     for ob in list(bpy.data.objects):
         if ob.type == 'MESH': bind(ob, arm, bones); del ob['bones']
-    order = LIVING + HURT + CRITICAL + [shot, stand] + LIVING + FALL + DASH + KICK + SHOULDERED + SHOVE + STRIKES + REACTIONS + GUARD + [relaxed, portrait, lambda p: None]
+    order = LIVING + HURT + CRITICAL + [shot, stand] + LIVING + FALL + DASH + KICK + SHOULDERED + SHOVE + STRIKES + REACTIONS + GUARD + SWING + READY + [relaxed, portrait, lambda p: None]
     for f, fn in enumerate(order, 1): p = Pose(arm, f); fn(p); p.finish()
     scatter(scene)
     for ob in bpy.data.objects:
