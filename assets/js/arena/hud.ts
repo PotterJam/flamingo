@@ -1,8 +1,8 @@
 import { characterAccent } from "./characters";
 import type { Effects } from "./effects";
 import { layer } from "./office";
-import type { Player, World } from "./protocol";
-import { drawEdgePulse, drawMapPulse } from "./pulse";
+import type { Pickup, Player, World } from "./protocol";
+import { drawEdgePulse, drawMapPickup, drawMapPulse } from "./pulse";
 import type { Position } from "./rules";
 import type { Scene } from "./scene";
 
@@ -11,6 +11,8 @@ const HUD_SCALE = 4;
 const CROSSHAIR = 11.5;
 const CROSSHAIR_GAP = 4.5;
 const MAGAZINE_HEIGHT = 58;
+const THINNEST_MAPPED_WOOD = 12;
+const THINNEST_LINE = 16;
 
 const bullet = new Path2D("M0 -3V-8Q0 -11 3 -13Q6 -11 6 -8V-3ZM0 -2H6V0H0Z");
 
@@ -38,6 +40,47 @@ const readStyle = (ctx: CanvasRenderingContext2D) => {
 };
 
 type Style = ReturnType<typeof readStyle>;
+
+const paintMap = (map: CanvasRenderingContext2D, { width, height, floors, pieces }: World, scale: number, style: Style) => {
+  map.canvas.width = Math.ceil(width * scale);
+  map.canvas.height = Math.ceil(height * scale);
+
+  map.save();
+  map.scale(scale, scale);
+  map.fillStyle = style.ink;
+  map.globalAlpha = 0.78;
+  map.fill(new Path2D(floors.map(({ points }) => `M${points.join("L")}Z`).join("")));
+  map.restore();
+
+  const structure = new Path2D();
+  const partitions = new Path2D();
+  for (const { x, y, w, h, c, s, material } of pieces) {
+    if (material !== "concrete" && material !== "glass" && material !== "wood") continue;
+    if (material === "wood" && h < THINNEST_MAPPED_WOOD) continue;
+
+    const walls = material === "concrete" ? structure : partitions;
+    const thickness = Math.max(1, Math.round(Math.max(h, THINNEST_LINE) * scale));
+    const upright = Math.abs(c) < 0.001;
+    if (!upright && Math.abs(s) >= 0.001) {
+      const wall = new Path2D();
+      wall.rect((-w * scale) / 2, -thickness / 2, w * scale, thickness);
+      walls.addPath(wall, new DOMMatrix([c, s, -s, c, x * scale, y * scale]));
+      continue;
+    }
+
+    const [along, across] = upright ? [y, x] : [x, y];
+    const start = Math.round((along - w / 2) * scale);
+    const length = Math.round((along + w / 2) * scale) - start;
+    const side = Math.round(across * scale - thickness / 2);
+    if (upright) walls.rect(side, start, thickness, length);
+    else walls.rect(start, side, length, thickness);
+  }
+  map.fillStyle = style.wall;
+  map.globalAlpha = 0.6;
+  map.fill(partitions);
+  map.globalAlpha = 1;
+  map.fill(structure);
+};
 
 const drawHint = (ctx: CanvasRenderingContext2D, style: Style, key: string, label: string, color = style.ivory) => {
   const width = key.length > 1 ? 44 : 18;
@@ -136,12 +179,11 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
   const scale = 120 / world.width;
   const width = world.width * scale;
   const height = world.height * scale;
-  const map = layer(width * HUD_SCALE, height * HUD_SCALE);
-  map.fillStyle = style.wall;
-  map.scale(scale * HUD_SCALE, scale * HUD_SCALE);
+  const map = layer(1, 1);
   let mapped: World["pieces"];
+  let mappedDensity = 0;
 
-  return (hud: Hud, aim: number, mouse: Position, view: World["view"], camera: Position & World["view"], effects: Effects) => {
+  return (hud: Hud, aim: number, mouse: Position, view: World["view"], camera: Position & World["view"], effects: Effects, pickups: Pickup[]) => {
     const spectator = hud !== null && "roster" in hud;
     crosshair(mouse, spectator, view);
 
@@ -214,24 +256,23 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
         ctx.restore();
       }
 
-      if (mapped !== world.pieces) {
+      if (mapped !== world.pieces || mappedDensity !== density) {
         mapped = world.pieces;
-        map.clearRect(0, 0, world.width, world.height);
-        for (const { x, y, w, h, c, s, material } of mapped) {
-          if (material !== "concrete" && material !== "glass" && material !== "wood") continue;
-          map.save();
-          map.transform(c, s, -s, c, x, y);
-          map.fillRect(-w / 2, -h / 2, w, h);
-          map.restore();
-        }
+        mappedDensity = density;
+        paintMap(map, world, scale * density, style);
       }
 
       ctx.save();
       ctx.translate(view.width - MARGIN - width, -MARGIN - height);
-      ctx.shadowBlur = 3 * density;
-      ctx.drawImage(map.canvas, 0, 0, width, height);
-      ctx.strokeStyle = style.ink;
-      ctx.lineWidth = 2;
+      const { e, f } = ctx.getTransform();
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, Math.round(e), Math.round(f));
+      ctx.drawImage(map.canvas, 0, 0);
+      ctx.restore();
+
+      for (const item of pickups) {
+        if (!("ammo" in item)) drawMapPickup(ctx, { x: item.x * scale, y: item.y * scale });
+      }
 
       if (spectator) {
         for (const player of hud.roster) {
@@ -239,7 +280,6 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
           ctx.fillStyle = characterAccent(player.animal);
           ctx.beginPath();
           ctx.arc(player.x * scale, player.y * scale, 3, 0, Math.PI * 2);
-          ctx.stroke();
           ctx.fill();
         }
         ctx.restore();
@@ -258,7 +298,6 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
       ctx.lineTo(-2, 0);
       ctx.lineTo(-4, -4);
       ctx.closePath();
-      ctx.stroke();
       ctx.fillStyle = style.amber;
       ctx.fill();
       ctx.restore();

@@ -3,6 +3,7 @@ import type { Position } from "./rules";
 
 export const PULSE_MS = 1400;
 
+const PICKUP_RADIUS = 2.2;
 const MAP_RADIUS = 13;
 const EDGE_LENGTH = 240;
 const EDGE_DEPTH = 70;
@@ -25,6 +26,13 @@ const drawGlow = (ctx: CanvasRenderingContext2D, { x, y }: Position, width: numb
   ctx.scale(width, height);
   ctx.fillRect(-1, -1, 2, 2);
   ctx.restore();
+};
+
+export const drawMapPickup = (ctx: CanvasRenderingContext2D, { x, y }: Position) => {
+  ctx.fillStyle = "#54ffa2";
+  ctx.beginPath();
+  ctx.arc(x, y, PICKUP_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
 };
 
 const swell = (age: number) => Math.min(age / ATTACK, (1 - age) / (1 - ATTACK));
