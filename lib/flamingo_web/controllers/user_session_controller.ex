@@ -84,8 +84,8 @@ defmodule FlamingoWeb.UserSessionController do
 
       {:error, :reauthenticate} ->
         conn
-        |> put_flash(:error, "Please sign in again before deleting your account.")
-        |> redirect(to: ~p"/users/log-in")
+        |> put_flash(:info, "Your account hasn't been deleted yet.")
+        |> redirect(to: ~p"/auth/google?#{%{return_to: ~p"/users/settings"}}")
     end
   end
 
@@ -122,6 +122,6 @@ defmodule FlamingoWeb.UserSessionController do
   defp sign_in_failed(conn, return_params) do
     conn
     |> put_flash(:error, "Google sign-in didn't complete. Please try again.")
-    |> redirect(to: ~p"/users/log-in?#{return_params}")
+    |> redirect(to: local_path(return_params["return_to"]))
   end
 end

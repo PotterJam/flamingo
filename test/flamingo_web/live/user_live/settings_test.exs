@@ -26,8 +26,8 @@ defmodule FlamingoWeb.UserLive.SettingsTest do
       assert {:error, redirect} = live(conn, ~p"/users/settings")
 
       assert {:redirect, %{to: path, flash: flash}} = redirect
-      assert path == ~p"/users/log-in"
-      assert %{"error" => "You must log in to access this page."} = flash
+      assert path == ~p"/"
+      assert %{"error" => "Sign in to open that page."} = flash
     end
   end
 end

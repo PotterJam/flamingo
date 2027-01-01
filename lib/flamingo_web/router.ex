@@ -71,7 +71,6 @@ defmodule FlamingoWeb.Router do
       live "/dev/workshop", GameModes.Spellslingers.Workshop.SpellsLive, :workshop
       live "/dev/workshop/sprites", GameModes.Spellslingers.Workshop.SpritesLive
       live "/dev/workshop/maps", GameModes.Spellslingers.Workshop.MapsLive, :workshop
-      live "/users/log-in", UserLive.Login, :new
     end
 
     get "/auth/google", UserSessionController, :google_request

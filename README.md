@@ -58,9 +58,8 @@ You don't need Google to work on the app. Open `/dev/log-in/<email>` to sign in 
 a test account for that email, created on first use. Add `?return_to=/some/path`
 to land on a page, for example
 `/dev/log-in/alice@example.com?return_to=/saved-lobby/thursday-crew`. Use a
-different email in each browser window to play as several people. The sign-in
-page's "Sign in as test user" button does the same for `test-user@flamingo.dev`.
-These routes only exist in development.
+different email in each browser window to play as several people. These routes only
+exist in development.
 
 ### Testing real Google sign-in
 

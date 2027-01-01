@@ -204,8 +204,8 @@ defmodule FlamingoWeb.UserAuth do
     else
       socket =
         socket
-        |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
-        |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
+        |> Phoenix.LiveView.put_flash(:error, "Sign in to open that page.")
+        |> Phoenix.LiveView.redirect(to: ~p"/")
 
       {:halt, socket}
     end
@@ -230,8 +230,8 @@ defmodule FlamingoWeb.UserAuth do
       conn
     else
       conn
-      |> put_flash(:error, "You must log in to access this page.")
-      |> redirect(to: ~p"/users/log-in")
+      |> put_flash(:error, "Sign in to open that page.")
+      |> redirect(to: ~p"/")
       |> halt()
     end
   end

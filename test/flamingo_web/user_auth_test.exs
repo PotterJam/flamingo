@@ -250,7 +250,7 @@ defmodule FlamingoWeb.UserAuthTest do
       assert updated_socket.assigns.current_scope.user.id == user.id
     end
 
-    test "redirects to login page if there isn't a valid user_token", %{conn: conn} do
+    test "redirects if there isn't a valid user_token", %{conn: conn} do
       user_token = "invalid_token"
       session = conn |> put_session(:user_token, user_token) |> get_session()
 
@@ -263,7 +263,7 @@ defmodule FlamingoWeb.UserAuthTest do
       assert updated_socket.assigns.current_scope == nil
     end
 
-    test "redirects to login page if there isn't a user_token", %{conn: conn} do
+    test "redirects if there isn't a user_token", %{conn: conn} do
       session = conn |> get_session()
 
       socket = %LiveView.Socket{
@@ -285,10 +285,10 @@ defmodule FlamingoWeb.UserAuthTest do
       conn = conn |> fetch_flash() |> UserAuth.require_authenticated_user([])
       assert conn.halted
 
-      assert redirected_to(conn) == ~p"/users/log-in"
+      assert redirected_to(conn) == ~p"/"
 
       assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
-               "You must log in to access this page."
+               "Sign in to open that page."
     end
 
     test "does not redirect if user is authenticated", %{conn: conn, user: user} do

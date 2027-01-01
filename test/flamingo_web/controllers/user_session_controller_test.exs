@@ -57,13 +57,12 @@ defmodule FlamingoWeb.UserSessionControllerTest do
         )
         |> delete(~p"/users/account", %{confirm: "true"})
 
-      assert redirected_to(stale) == ~p"/users/log-in"
+      assert redirected_to(stale) == ~p"/auth/google?#{%{return_to: ~p"/users/settings"}}"
       assert Flamingo.Repo.get(Accounts.User, user.id)
     end
 
     test "rejects guests", %{conn: conn} do
-      assert conn |> delete(~p"/users/account", %{confirm: "true"}) |> redirected_to() ==
-               ~p"/users/log-in"
+      assert conn |> delete(~p"/users/account", %{confirm: "true"}) |> redirected_to() == ~p"/"
     end
   end
 
@@ -100,18 +99,11 @@ defmodule FlamingoWeb.UserSessionControllerTest do
       cancelled =
         get(conn, ~p"/auth/google/callback", %{state: state, error: "access_denied"})
 
-      login_path = redirected_to(cancelled)
-      assert login_path == ~p"/users/log-in?#{%{return_to: lobby}}"
+      assert redirected_to(cancelled) == lobby
 
-      [retry_path] =
-        cancelled
-        |> get(login_path)
-        |> html_response(200)
-        |> LazyHTML.from_document()
-        |> LazyHTML.query("#google-sign-in")
-        |> LazyHTML.attribute("href")
+      {retried, state} =
+        start_google_sign_in(cancelled, ~p"/auth/google?#{%{return_to: lobby}}")
 
-      {retried, state} = start_google_sign_in(cancelled, retry_path)
       assert redirected_to(google_callback(retried, state, google_claims())) == lobby
 
       {from_menu, state} = start_google_sign_in(conn)
@@ -143,7 +135,7 @@ defmodule FlamingoWeb.UserSessionControllerTest do
             google_callback(started, state, google_claims(%{"email_verified" => false})),
             google_callback(conn, state, google_claims())
           ] do
-        assert redirected_to(conn) == ~p"/users/log-in"
+        assert redirected_to(conn) == ~p"/"
         refute get_session(conn, :user_token)
         assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "didn't complete"
       end

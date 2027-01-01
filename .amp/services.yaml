@@ -8,7 +8,7 @@ services:
       until pg_isready -q; do sleep 1; done;
       sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'postgres'" &&
       mix ecto.setup && exec mix phx.server
-    health: /users/log-in
+    health: /
     portal:
       title: Flamingo
-      description: Guest play and optional Google sign-in. In development, "Sign in as test user" skips Google.
+      description: Guest play and optional Google sign-in. In development, open /dev/log-in/<email> to skip Google.
