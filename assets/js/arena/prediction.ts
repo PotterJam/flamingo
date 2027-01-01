@@ -38,7 +38,7 @@ export const predict = (world: World, before: (seq: number) => World) => {
 
     const replay = phase === "playing" && !server.stun ? pending : [];
     const cooldown = lastShot === null ? server.cooldown : Math.max(0, lastShot + world[server.weapon].cooldown - server.seq);
-    gun = { weapon: server.weapon, ammo: server.ammo, cooldown };
+    gun = { weapon: server.weapon, ammo: server.ammo, cooldown, reloading: server.reloading };
     let corrected: Body = {
       x: server.x,
       y: server.y,

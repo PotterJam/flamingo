@@ -18,8 +18,6 @@ const bullet = new Path2D("M0 -3V-8Q0 -11 3 -13Q6 -11 6 -8V-3ZM0 -2H6V0H0Z");
 
 const notch = new Path2D("M0 -9H8V0H0Z");
 
-const infinity = new Path2D("M35 -37C27 -48 22 -53 15 -53C-3 -53 -3 -21 15 -21C22 -21 27 -26 35 -37C43 -48 48 -53 55 -53C73 -53 73 -21 55 -21C48 -21 43 -26 35 -37Z");
-
 const readStyle = (ctx: CanvasRenderingContext2D) => {
   const css = getComputedStyle(ctx.canvas);
   const token = (name: string) => css.getPropertyValue(`--arena-${name}`).trim();
@@ -109,22 +107,12 @@ const drawHint = (ctx: CanvasRenderingContext2D, style: Style, key: string, labe
 };
 
 const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, icon: HTMLImageElement | HTMLCanvasElement, style: Style) => {
+  const { magazine } = world[own.weapon];
+  const accent = own.reloading || own.ammo <= 2 ? style.warning : style.amber;
+
   ctx.save();
   ctx.translate(MARGIN + 5, -MARGIN);
   ctx.transform(1, 0, -0.2, 1, 0, 0);
-
-  if (icon.width) ctx.drawImage(icon, 83, -MAGAZINE_HEIGHT, 76, MAGAZINE_HEIGHT - 16);
-
-  if (own.ammo === "infinite") {
-    ctx.strokeStyle = style.amber;
-    ctx.lineWidth = 10;
-    ctx.stroke(infinity);
-    ctx.restore();
-    return;
-  }
-
-  const { magazine } = world[own.weapon];
-  const accent = own.ammo <= 2 ? style.warning : style.amber;
 
   ctx.save();
   ctx.textAlign = "center";
@@ -135,10 +123,13 @@ const drawMagazine = (ctx: CanvasRenderingContext2D, world: World, own: Player, 
   ctx.fillText(String(own.ammo).padStart(2, "0"), 35, 0, 76);
   ctx.restore();
 
+  if (icon.width) ctx.drawImage(icon, 83, -MAGAZINE_HEIGHT, 76, MAGAZINE_HEIGHT - 16);
+
   ctx.translate(83, 0);
   ctx.scale(8 / magazine, 1);
+  const filled = own.reloading ? Math.floor((1 - own.reloading / world.pistol.reload) * magazine) : own.ammo;
   for (let i = 0; i < magazine; i++) {
-    ctx.fillStyle = i < own.ammo ? accent : style.empty;
+    ctx.fillStyle = i < filled ? accent : style.empty;
     ctx.fill(own.weapon === "bat" ? notch : bullet);
     ctx.translate(10, 0);
   }
@@ -262,7 +253,12 @@ export const createHud = (ctx: CanvasRenderingContext2D, world: World, scene: Sc
           }
 
           if (hud.weapon !== "fists") {
-            drawHint(ctx, style, "Q", hud.weapon === "bat" ? "THROW BAT" : "THROW GUN", hud.ammo ? style.ivory : style.warning);
+            drawHint(ctx, style, "Q", hud.weapon === "bat" ? "THROW BAT" : "THROW GUN", hud.ammo || hud.reloading ? style.ivory : style.warning);
+            ctx.translate(0, -17);
+          }
+
+          if (world.magazines === "infinite" && hud.weapon === "pistol" && !hud.reloading && hud.ammo < world.pistol.magazine) {
+            drawHint(ctx, style, "R", "RELOAD");
           }
         }
         ctx.restore();

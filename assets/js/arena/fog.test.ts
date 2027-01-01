@@ -26,7 +26,7 @@ const world: World = {
   toss: { step: 50, flight: 6, radius: 6, hit_radius: 10, rebound: 25, clearance: 24 },
   grenade: { speed: 1960, momentum: 1, flight: 10, air: 0.9, bounce: 0.84, body: 0.3, slide: 0.8, fuse: 34, rest: 10 },
   dash: { ticks: 6, recharge: 36, boost: 3 },
-  pistol: { magazine: 12, cooldown: 5, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
+  pistol: { magazine: 12, cooldown: 5, reload: 36, damage: 34, knockback: 10, range: 1e9, variation: Math.PI / 90, spread: [0] },
   shotgun: { magazine: 4, cooldown: 21, damage: 20, range: 255, variation: 0, spread: [-0.3, 0, 0.3] },
   fists: {
     magazine: 0,
@@ -58,6 +58,7 @@ const cat = {
   swing: 0,
   queued: false,
   cooldown: 0,
+  reloading: 0,
 };
 
 test("a spread can hit a player beside cover while the centre stops at the wall", () => {
@@ -109,15 +110,22 @@ test("a refreshed player keeps a five-tick cadence with three ticks of input lag
   expect(prediction.gun()).toMatchObject({ weapon: "pistol", ammo: 0 });
 });
 
-test("an infinite pistol keeps its cadence and never runs dry", () => {
-  const prediction = predict(world, () => world);
-  prediction.reconcile({ ...cat, seq: 0, ammo: "infinite" }, "playing");
-  const events = Array.from({ length: 100 }, () =>
-    prediction.apply({ x: 0, y: 0, aim: 0, fire: true, throw: false, toss: false, dash: false, reload: false, view_tick: 0 }).event,
-  );
-  expect(events.filter((event) => event === "fired")).toHaveLength(20);
-  expect(events).not.toContain("dry");
-  expect(prediction.gun()?.ammo).toBe("infinite");
+test("infinite magazines reload an empty pistol by itself and a part-used one on R", () => {
+  const prediction = predict({ ...world, magazines: "infinite" }, () => world);
+  const idle = { x: 0, y: 0, aim: 0, fire: false, throw: false, toss: false, dash: false, reload: false, view_tick: 0 };
+  const events = (ticks: number, action: Partial<typeof idle>) =>
+    Array.from({ length: ticks }, () => prediction.apply({ ...idle, ...action }).event);
+
+  prediction.reconcile({ ...cat, ammo: 1 }, "playing");
+  expect(events(37, { fire: true })).toEqual(["fired", ...Array(35).fill("dry"), "fired"]);
+  expect(prediction.gun()).toMatchObject({ ammo: 11, reloading: 0 });
+
+  expect(events(1, { reload: true })).toEqual(["reloading"]);
+  events(35, {});
+  expect(prediction.gun()).toMatchObject({ ammo: 11, reloading: 1 });
+  events(1, {});
+  expect(prediction.gun()).toMatchObject({ ammo: 12, reloading: 0 });
+  expect(events(1, { reload: true })).toEqual([null]);
 });
 
 test("clicks with a bat swing it again and again on the run, and only the server can break it", () => {

@@ -93,19 +93,32 @@ export const sight = (from: Position, dx: number, dy: number, world: Pick<World,
   return nearest;
 };
 
-export type Trigger = "fired" | "dry" | null;
+export type Trigger = "fired" | "reloading" | "dry" | null;
 
 export const trigger = (held: Gun, input: Input, world: World): { gun: Gun; event: Trigger } => {
-  const { weapon, ammo, cooldown: wait }: Gun =
-    world.practice && input.reload ? { ...held, weapon: world.practice, ammo: world[world.practice].magazine } : held;
-  if (weapon === "fists" || input.toss) return { gun: { weapon: "fists", ammo: 0, cooldown: 0 }, event: null };
-  if (weapon === "bat") return { gun: { weapon, ammo, cooldown: 0 }, event: null };
+  const gun: Gun =
+    world.practice && input.reload ? { ...held, weapon: world.practice, ammo: world[world.practice].magazine, reloading: 0 } : held;
+  const { weapon } = gun;
+  if (weapon === "fists" || input.toss) return { gun: { weapon: "fists", ammo: 0, cooldown: 0, reloading: 0 }, event: null };
+  if (weapon === "bat") return { gun: { ...gun, cooldown: 0 }, event: null };
 
-  const cooldown = Math.max(wait - 1, 0);
-  if (!input.fire || cooldown > 0) return { gun: { weapon, ammo, cooldown }, event: null };
-  if (ammo === 0) return { gun: { weapon, ammo, cooldown }, event: "dry" };
-  const left = ammo === "infinite" ? ammo : ammo - 1;
-  return { gun: { weapon, ammo: left, cooldown: world[weapon].cooldown }, event: "fired" };
+  const { magazine, reload } = world.pistol;
+  const reloads = weapon === "pistol" && world.magazines === "infinite";
+  const cooldown = Math.max(gun.cooldown - 1, 0);
+  const reloading = Math.max(gun.reloading - 1, 0);
+  const ammo = gun.reloading === 1 ? magazine : gun.ammo;
+  const next = { weapon, ammo, cooldown, reloading };
+
+  if (reloading > 0) return { gun: next, event: input.fire ? "dry" : null };
+  if (input.fire && cooldown === 0 && ammo > 0) {
+    const left = ammo - 1;
+    return {
+      gun: { weapon, ammo: left, cooldown: world[weapon].cooldown, reloading: reloads && left === 0 ? reload : 0 },
+      event: "fired",
+    };
+  }
+  if (reloads && input.reload && ammo < magazine) return { gun: { ...next, reloading: reload }, event: "reloading" };
+  return { gun: next, event: input.fire && cooldown === 0 ? "dry" : null };
 };
 
 export const shoot = (from: Position, aim: number, targets: Player[], world: World, weapon: Firearm, seq: number) => {

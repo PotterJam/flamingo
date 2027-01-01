@@ -450,31 +450,43 @@ defmodule Flamingo.GameModes.ArenaTest do
     end
   end
 
-  test "an infinite pistol never runs out, whether carried, thrown or picked up" do
-    state = game({10, 3}, {14, 11}, %{bullets: :infinite})
-    state = put_in(state.level.walls, [])
-    shots = Enum.scan(1..20, state, fn _, state -> fire(state) end)
-    assert Enum.all?(shots, &match?(%{shots: [_], players: %{a: %{ammo: :infinite}}}, &1))
+  test "infinite magazines reload an empty pistol by itself and a part-used one on request" do
+    still = %{move: {0, 0}, aim: 0, fire: false, reload: false, view_tick: 0}
 
-    toss = %{seq: 200, move: {0, 0}, aim: 0, fire: false, reload: false, toss: true, view_tick: 0}
-    {:continue, thrown} = state |> Arena.input(:a, toss) |> Arena.tick()
-    assert %{weapon: :fists, ammo: 0} = thrown.players.a
-    assert [%{kind: :pistol, ammo: :infinite}] = Arena.frame(thrown).pickups
-
-    level = Level.fresh()
-    spot = hd(level.layout.pickups)
-    empty = %{a: Map.merge(thrown.players.a, spot)}
-    pool = Pickups.fresh([], %{}, :infinite)
-
-    for {item, ammo} <- [
-          {%{kind: :pistol}, :infinite},
-          {%{kind: :pistol, ammo: :infinite}, :infinite},
-          {%{kind: :shotgun}, 4}
-        ] do
-      stocked = %{pool | active: [Map.merge(spot, item)]}
-      {_, %{a: armed}} = Pickups.step(stocked, empty, level, :opening, 1)
-      assert %{weapon: item.kind, ammo: ammo} == Map.take(armed, [:weapon, :ammo])
+    press = fn state, ticks, action ->
+      Enum.reduce(1..ticks, state, fn _, state ->
+        input = still |> Map.merge(action) |> Map.put(:seq, state.players.a.seq + 1)
+        {:continue, state} = state |> Arena.input(:a, input) |> Arena.tick()
+        state
+      end)
     end
+
+    state = game({10, 3}, {14, 11}, %{bullets: 3, magazines: :infinite})
+    empty = Enum.reduce(1..3, state, fn _, state -> fire(state) end)
+    assert %{weapon: :pistol, ammo: 0} = empty.players.a
+
+    loading = press.(empty, 35, %{})
+    assert %{ammo: 0} = loading.players.a
+    full = press.(loading, 1, %{})
+    assert %{ammo: 12} = full.players.a
+
+    used = fire(full)
+    assert %{ammo: 11} = press.(used, 60, %{}).players.a
+    reloading = press.(used, 1, %{reload: true})
+    assert %{ammo: 11} = press.(reloading, 30, %{fire: true}).players.a
+    assert %{ammo: 12} = press.(reloading, 36, %{}).players.a
+
+    limited = put_in(used.settings.magazines, 1)
+    assert %{ammo: 11} = press.(limited, 60, %{reload: true}).players.a
+
+    shotgun = update_in(used.players.a, &%{&1 | weapon: :shotgun, ammo: 1, cooldown: 0})
+
+    assert %{weapon: :shotgun, ammo: 0} =
+             shotgun |> fire() |> press.(60, %{reload: true}) |> get_in([:players, :a])
+
+    at = Map.take(empty.players.a, [:x, :y])
+    {:continue, swapped} = Arena.tick(%{empty | pickups: pickup(:shotgun, at)})
+    assert %{weapon: :shotgun, ammo: 4} = press.(swapped, 60, %{}).players.a
   end
 
   test "a burst of inputs throws and punches no faster than two inputs a tick" do
@@ -1167,12 +1179,12 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert medkits.(stocked(waiting, healthy, level, 304..490)) == 0
   end
 
-  test "shotguns join the mix after the first death or 15 seconds, and infinite pistols leave out bats" do
+  test "shotguns join the mix after the first death or 15 seconds, and infinite magazines leave out bats" do
     level = Level.fresh()
     players = %{a: Map.merge(start(%{}).players.a, hd(level.layout.spawns))}
 
-    kinds = fn stage, bullets ->
-      pool = Pickups.fresh(level.layout.pickups, players, bullets)
+    kinds = fn stage, magazines ->
+      pool = Pickups.fresh(level.layout.pickups, players, magazines)
 
       for _ <- 1..60,
           item <- stocked(pool, players, level, stage, 1..1).active,
@@ -1180,11 +1192,11 @@ defmodule Flamingo.GameModes.ArenaTest do
           do: item.kind
     end
 
-    assert kinds.(:opening, 3) == MapSet.new([:pistol, :bat, :grenade])
+    assert kinds.(:opening, 1) == MapSet.new([:pistol, :bat, :grenade])
     assert kinds.(:opening, :infinite) == MapSet.new([:pistol, :grenade])
-    assert kinds.(:middle, 3) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
+    assert kinds.(:middle, 1) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
     assert kinds.(:middle, :infinite) == MapSet.new([:pistol, :grenade, :shotgun])
-    assert kinds.(:late, 3) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
+    assert kinds.(:late, 1) == MapSet.new([:pistol, :bat, :grenade, :shotgun])
     assert kinds.(:late, :infinite) == MapSet.new([:pistol, :grenade, :shotgun])
 
     both = game({10, 3}, {14, 3}).players
@@ -1301,6 +1313,31 @@ defmodule Flamingo.GameModes.ArenaTest do
     assert first
     assert first.players.b.x > 1575
     assert Rules.clear?(first.players.b, first.players.a, first.level.walls, :fire)
+  end
+
+  test "a bot with spare magazines moves behind a corner to reload and keeps its gun" do
+    state = game({10, 11}, {18, 11}, %{bots_fire: true, magazines: :infinite})
+
+    wall = %{
+      x: 480,
+      y: 430,
+      w: 20,
+      h: 100,
+      c: 1,
+      s: 0,
+      blocks_view: true,
+      material: "concrete",
+      hits: nil
+    }
+
+    state = put_in(state.level.walls, [{wall, 0}])
+    state = update_in(state.players.b, &%{&1 | ammo: 0, reloading: 30})
+    state = %{state | bots: %{b: Bots.hunter()}}
+    assert Rules.sees?(state.players.a, state.players.b, state.level.walls)
+
+    result = Enum.reduce(1..27, state, fn _, state -> elem(Arena.tick(state), 1) end)
+    refute Rules.sees?(result.players.a, result.players.b, result.level.walls)
+    assert result.players.b.weapon == :pistol
   end
 
   test "a bot out of bullets throws its gun, closes in and finishes the fight with fists" do

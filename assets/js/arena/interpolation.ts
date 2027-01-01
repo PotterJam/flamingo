@@ -1,4 +1,4 @@
-import type { Ammo, Frame, Held, Input, World } from "./protocol";
+import type { Frame, Held, Input, World } from "./protocol";
 import type { Position } from "./rules";
 import { predictToss } from "./toss";
 
@@ -75,7 +75,7 @@ export const interpolate = (world: World) => {
     return { players, pickups: pickups(at, a, b, t), phase: a.phase };
   };
 
-  const toss = (from: Position, input: Input, kind: Held, ammo: Ammo) => {
+  const toss = (from: Position, input: Input, kind: Held, ammo: number) => {
     local = predictToss(world, from, input, kind, ammo, snapshot(input.view_tick).players);
   };
 

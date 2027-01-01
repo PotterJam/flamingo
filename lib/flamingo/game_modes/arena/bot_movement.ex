@@ -11,7 +11,7 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
   def choose(state, me, target, plan, lead, route) do
     pickup =
       Enum.find(state.pickups.active, fn item ->
-        distance(me, item) <= 160 and Pickups.collect(item, me, state.pickups.held) != nil and
+        distance(me, item) <= 160 and Pickups.collect(item, me) != nil and
           Rules.clear?(me, item, state.level.walls, :movement)
       end)
 
@@ -19,12 +19,27 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
       pickup -> {toward(me, pickup), nil}
       plan == :waiting and match?({:roam, _, _, _}, route) -> roam(state, me, route)
       plan == :waiting -> {{0, 0}, nil}
+      me.reloading > 0 -> retreat(state, me, target, route)
       target && is_melee(me.weapon) -> charge(state, me, target, route)
       target && plan == :blocked -> flank(state, me, target, route)
       target -> fight(state, me, target, route)
       lead -> track(state, me, lead, route)
       match?({:roam, %{player: _}, _, _}, route) -> roam(state, me, nil)
       true -> roam(state, me, route)
+    end
+  end
+
+  defp retreat(state, me, target, route) do
+    case route do
+      {:cover, point, until} when state.tick < until or is_nil(target) ->
+        {toward(me, point), route}
+
+      _ when is_nil(target) ->
+        {{0, 0}, nil}
+
+      _ ->
+        point = position(me, target, state.level.walls, :cover)
+        {toward(me, point), {:cover, point, state.tick + 12}}
     end
   end
 
@@ -53,11 +68,11 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
     do: {toward(me, point), route}
 
   defp fight(state, me, target, _) do
-    point = position(me, target, state.level.walls)
+    point = position(me, target, state.level.walls, :fight)
     {toward(me, point), {:fight, point, state.tick + 12}}
   end
 
-  defp position(me, target, walls) do
+  defp position(me, target, walls, mode) do
     options =
       for {dx, dy} <- @steps,
           not Enum.any?(walls, fn {p, _} -> Geometry.contact(me, dx, dy, p, Rules.radius()) end),
@@ -65,7 +80,12 @@ defmodule Flamingo.GameModes.Arena.BotMovement do
 
     Enum.max_by([me | options], fn point ->
       {limit, _} = Rules.trace(point, target.x - point.x, target.y - point.y, walls)
-      {limit >= 1, -abs(distance(point, target) - 250)}
+      range = distance(point, target)
+
+      case mode do
+        :cover -> {limit < 1, limit < 1 and not Rules.sees?(target, point, walls), range}
+        :fight -> {limit >= 1, -abs(range - 250)}
+      end
     end)
   end
 

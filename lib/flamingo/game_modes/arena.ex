@@ -30,7 +30,7 @@ defmodule Flamingo.GameModes.Arena do
     do: %{
       phase: :lobby,
       loading: [],
-      settings: %{fog: true, bots_fire: false, bullets: Rules.pistol().magazine},
+      settings: %{fog: true, bots_fire: false, bullets: Rules.pistol().magazine, magazines: 1},
       round: 1,
       wins: %{},
       winner: nil,
@@ -103,7 +103,7 @@ defmodule Flamingo.GameModes.Arena do
             settings:
               Map.merge(
                 state.settings,
-                Map.take(settings, [:fog, :bots_fire, :bullets, :practice])
+                Map.take(settings, [:fog, :bots_fire, :bullets, :magazines, :practice])
               )
         }
 
@@ -117,7 +117,7 @@ defmodule Flamingo.GameModes.Arena do
             add_player(state, id, "Bot " <> number, bot_animal(state))
           end)
 
-        pickups = Pickups.fresh(level.layout.pickups, state.players, state.settings.bullets)
+        pickups = Pickups.fresh(level.layout.pickups, state.players, state.settings.magazines)
         state = %{state | pickups: pickups}
         ok(practice(state), [{:start_ticking, Rules.tick_rate()}])
     end
@@ -164,6 +164,7 @@ defmodule Flamingo.GameModes.Arena do
       host_id: roster.host_id,
       fog: state.settings.fog,
       practice: refill(state),
+      magazines: state.settings.magazines,
       scores: scores(state),
       result: result(state)
     }
@@ -268,7 +269,7 @@ defmodule Flamingo.GameModes.Arena do
 
         {player, actions, path} =
           Enum.reduce(ready, {player, actions, []}, fn input, {before, actions, path} ->
-            {after_move, actions} = apply_input(id, input, {before, actions}, state.level.walls)
+            {after_move, actions} = apply_input(id, input, {before, actions}, state)
             {after_move, actions, [after_move | path]}
           end)
 
@@ -391,7 +392,8 @@ defmodule Flamingo.GameModes.Arena do
             grenades: p.grenades,
             weapon: p.weapon,
             ammo: p.ammo,
-            cooldown: p.cooldown
+            cooldown: p.cooldown,
+            reloading: p.reloading
           }
         end),
       shots: state.shots
@@ -492,7 +494,7 @@ defmodule Flamingo.GameModes.Arena do
         players: players,
         bots: Map.new(state.bots, fn {id, _} -> {id, Bots.hunter()} end),
         inputs: %{},
-        pickups: Pickups.fresh(state.level.layout.pickups, players, state.settings.bullets),
+        pickups: Pickups.fresh(state.level.layout.pickups, players, state.settings.magazines),
         pings: Pings.fresh(),
         level: Level.fresh(state.level.layout.id),
         history: [],
@@ -538,8 +540,8 @@ defmodule Flamingo.GameModes.Arena do
 
   defp practice(state), do: state
 
-  defp armed(:shotgun), do: %{weapon: :shotgun, ammo: Rules.shotgun().magazine}
-  defp armed(:bat), do: %{weapon: :bat, ammo: Rules.bat().magazine}
+  defp armed(:shotgun), do: %{weapon: :shotgun, ammo: Rules.shotgun().magazine, reloading: 0}
+  defp armed(:bat), do: %{weapon: :bat, ammo: Rules.bat().magazine, reloading: 0}
 
   defp respawn(state, {id, player}) do
     point = Map.take(player, [:x, :y, :aim])
@@ -619,14 +621,14 @@ defmodule Flamingo.GameModes.Arena do
          id,
          input,
          {%{alive: true, stun: 0} = before, {fired, grenades, tosses}},
-         walls
+         state
        ) do
     input =
       if Map.get(input, :weapon, before.weapon) == before.weapon,
         do: input,
         else: Map.merge(input, %{fire: false, toss: false})
 
-    player = %{Pace.move(before, input, walls) | aim: input.aim, seq: input.seq}
+    player = %{Pace.move(before, input, state.level.walls) | aim: input.aim, seq: input.seq}
 
     input =
       if Rules.dashing?(player),
@@ -643,7 +645,8 @@ defmodule Flamingo.GameModes.Arena do
           id,
           player,
           input,
-          Strikes.thrown(id, before, player, input) ++ fired
+          Strikes.thrown(id, before, player, input) ++ fired,
+          state.settings.magazines
         )
 
       if input[:throw] && player.grenades > 0 do
@@ -655,7 +658,7 @@ defmodule Flamingo.GameModes.Arena do
     end
   end
 
-  defp apply_input(_id, input, {player, fired}, _walls), do: {%{player | seq: input.seq}, fired}
+  defp apply_input(_id, input, {player, fired}, _state), do: {%{player | seq: input.seq}, fired}
 
   defp ok(state, timers \\ []),
     do: {:ok, %{state: state, reply: :ok, timers: timers, status: status(state)}}

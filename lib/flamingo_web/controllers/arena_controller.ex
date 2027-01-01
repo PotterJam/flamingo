@@ -21,6 +21,7 @@ defmodule FlamingoWeb.ArenaController do
         practice: practice,
         bots: settings.bots,
         bullets: settings.bullets,
+        magazines: settings.magazines,
         fog: params["fog"] != "off",
         bots_fire: params["fire"] == "on"
       })

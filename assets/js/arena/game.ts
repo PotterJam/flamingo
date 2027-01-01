@@ -240,8 +240,10 @@ const ArenaGame = {
         }
         if (rays.some((ray) => ray.impacts.length)) updateCover(destruction.predict(next.seq, rays));
         if (rays.some((ray) => ray.hit)) sounds.hit();
+        if (prediction.gun()!.reloading) sounds.reload();
       }
       if (next.dash && prediction.position()!.dash === world.dash.ticks + world.dash.recharge) sounds.toss();
+      if (event === "reloading") sounds.reload();
       if (event === "dry") sounds.dry();
       net.send(next);
     };

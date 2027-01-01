@@ -69,15 +69,14 @@ defmodule FlamingoWeb.GameModes.Arena do
         label="Starting bullets"
         options={[Rules.pistol().magazine, 3]}
         id="arena-bullets-select"
-        disabled={@form[:infinite_ammo].value == "true"}
       />
     </div>
     <div class="mb-4 space-y-1">
       <.input
-        field={@form[:infinite_ammo]}
+        field={@form[:infinite_magazines]}
         type="checkbox"
-        label="Infinite pistol ammo"
-        id="arena-infinite-ammo-input"
+        label="Infinite pistol magazines"
+        id="arena-infinite-magazines-input"
       />
       <.input
         field={@form[:fog]}
@@ -103,21 +102,14 @@ defmodule FlamingoWeb.GameModes.Arena do
 
     [
       {"Bots", settings.bots},
-      {"Starting bullets",
-       if(settings.bullets == :infinite, do: "Infinite", else: settings.bullets)},
+      {"Starting bullets", settings.bullets},
+      {"Infinite pistol magazines", if(settings.magazines == :infinite, do: "On", else: "Off")},
       {"Fog of war", if(settings.fog, do: "On", else: "Off")},
       {"Bots shoot", if(settings.bots_fire, do: "On", else: "Off")}
     ]
   end
 
   def parse_settings(params) do
-    bullets =
-      cond do
-        params["infinite_ammo"] == "true" -> :infinite
-        params["bullets"] == "3" -> 3
-        true -> Rules.pistol().magazine
-      end
-
     bots =
       case Integer.parse(to_string(params["bots"])) do
         {n, ""} -> if n in bot_range(params["map"]), do: n, else: 0
@@ -128,7 +120,8 @@ defmodule FlamingoWeb.GameModes.Arena do
      %{
        map: params["map"],
        bots: bots,
-       bullets: bullets,
+       bullets: if(params["bullets"] == "3", do: 3, else: Rules.pistol().magazine),
+       magazines: if(params["infinite_magazines"] == "true", do: :infinite, else: 1),
        fog: params["fog"] != "false",
        bots_fire: params["bots_fire"] == "true"
      }}

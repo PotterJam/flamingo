@@ -129,6 +129,7 @@ export const createSounds = (preloaded?: ReturnType<typeof preloadSounds>) => {
       const mix = footstep(world, listener, source, contact, viewer);
       if (mix) play(mix.clip, mix);
     },
+    reload: () => play("take-pistol", { gain: 0.8 }),
     dry,
     slam: (delay = 0) => play("slam", { delay }),
     hit: () => play("hit", { gain: 0.85 }),

@@ -120,7 +120,8 @@ defmodule Flamingo.GameModes.Arena.Bots do
 
   defp action(state, me, {x, y} = move, nil, _, _) do
     aim = if move == {0, 0}, do: me.aim, else: :math.atan2(y, x)
-    input(state, me, move, aim)
+    low = state.settings.magazines == :infinite and me.weapon == :pistol and me.ammo <= 3
+    %{input(state, me, move, aim) | reload: low}
   end
 
   defp action(state, me, move, target, ready, plan) do
@@ -135,7 +136,7 @@ defmodule Flamingo.GameModes.Arena.Bots do
         me.aim
       end
 
-    fire = state.settings.bots_fire and plan == :open
+    fire = state.settings.bots_fire and plan == :open and me.reloading == 0
 
     toss =
       fire and me.grenades > 0 and range >= 300 and range <= 410 and
