@@ -271,7 +271,7 @@ defmodule FlamingoWeb.CoreComponents do
           @class
         ]}
       >
-        <h2 id={"#{@id}-title"} class="text-xl font-bold">{@title}</h2>
+        <h2 id={"#{@id}-title"} class="text-2xl font-black">{@title}</h2>
         {render_slot(@inner_block)}
       </div>
     </div>

@@ -3,6 +3,7 @@
   --text-sm: 1.125rem;
   --text-lg: 1.25rem;
   justify-content: flex-start;
+  gap: 12px;
   padding-top: 84px;
 
   > .history-board + .game-sound { margin-top: auto; padding-top: 10px; }

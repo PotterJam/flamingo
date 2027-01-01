@@ -21,34 +21,6 @@ defmodule FlamingoWeb.Layouts do
     """
   end
 
-  attr :current_scope, :map, default: nil
-  attr :settings, :boolean, default: false
-  slot :inner_block, required: true
-
-  def account_panel(assigns) do
-    ~H"""
-    <div class={[
-      "mx-auto flex min-h-screen flex-col justify-center gap-5 px-4 pt-28 pb-12",
-      if(@settings, do: "max-w-3xl", else: "max-w-lg")
-    ]}>
-      <.button
-        id="account-back"
-        navigate={~p"/"}
-        variant="neutral"
-        class="inline-flex items-center gap-2 self-start font-bold"
-      >
-        <.icon name={:arrow_left} class="size-4" /> Home
-      </.button>
-      <.card class={[
-        "space-y-6 bg-white",
-        if(@settings, do: "p-4 sm:p-5", else: "p-6 sm:p-8")
-      ]}>
-        {render_slot(@inner_block)}
-      </.card>
-    </div>
-    """
-  end
-
   attr :flash, :map, required: true
   attr :current_scope, :map, default: nil
   attr :background, :any, default: "grid-background"

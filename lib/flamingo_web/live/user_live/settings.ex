@@ -5,15 +5,22 @@ defmodule FlamingoWeb.UserLive.Settings do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} show_sound_controls={false}>
-      <Layouts.account_panel current_scope={@current_scope} settings>
-        <h1 class="text-2xl font-bold">Account settings</h1>
+      <div class="scribble-game history relative">
+        <div class="history-trail">
+          <.breadcrumb id="settings-breadcrumb">
+            <:item>Account settings</:item>
+          </.breadcrumb>
+        </div>
 
-        <p id="signed-in-as" class="text-sm">
-          Signed in with Google as <strong class="break-all">{@current_scope.user.email}</strong>
-        </p>
-
-        <section class="space-y-5 pt-2" aria-label="Account actions">
-          <div class="flex flex-wrap items-center justify-end gap-3">
+        <section class="history-board board">
+          <header>
+            <h1 class="board-title">Account settings</h1>
+          </header>
+          <p id="signed-in-as" class="px-4 pt-5 pb-7 sm:px-6 text-lg font-semibold">
+            Signed in with Google as
+            <strong class="font-black wrap-anywhere">{@current_scope.user.email}</strong>
+          </p>
+          <div class="board-foot">
             <.button
               id="delete-account"
               type="button"
@@ -22,58 +29,52 @@ defmodule FlamingoWeb.UserLive.Settings do
             >
               Delete account
             </.button>
-            <.button
-              id="account-log-out"
-              href={~p"/users/log-out"}
-              method="delete"
-              variant="outline"
-              class="font-bold"
-            >
+            <.button id="account-log-out" href={~p"/users/log-out"} method="delete" variant="ghost">
               Log out
             </.button>
           </div>
         </section>
-      </Layouts.account_panel>
 
-      <.modal
-        :if={@confirm_delete}
-        id="delete-account-confirmation"
-        title="Delete your account?"
-        on_cancel="cancel_delete"
-        class="border-4 border-dashed border-red-600"
-      >
-        <p class="text-sm">
-          This permanently deletes your account, saved avatar and sign-ins.
-          You can still play as a guest. <strong>This cannot be undone.</strong>
-        </p>
-        <.form
-          for={@delete_form}
-          id="delete-account-form"
-          action={~p"/users/account"}
-          method="delete"
-          class="space-y-5"
+        <.modal
+          :if={@confirm_delete}
+          id="delete-account-confirmation"
+          title="Delete your account?"
+          on_cancel="cancel_delete"
+          class="rounded-[22px]!"
         >
-          <.input
-            field={@delete_form[:confirm]}
-            type="checkbox"
-            label="I understand this permanently deletes my account."
-            required
-          />
-          <div class="flex flex-wrap justify-end gap-3">
-            <.button
-              id="cancel-delete-account"
-              type="button"
-              phx-click="cancel_delete"
-              variant="neutral"
-            >
-              Keep my account
-            </.button>
-            <.button id="confirm-delete-account" variant="danger" class="font-bold">
-              Delete my account
-            </.button>
-          </div>
-        </.form>
-      </.modal>
+          <p class="text-sm">
+            This permanently deletes your account, saved avatar and sign-ins.
+            You can still play as a guest. <strong>This cannot be undone.</strong>
+          </p>
+          <.form
+            for={@delete_form}
+            id="delete-account-form"
+            action={~p"/users/account"}
+            method="delete"
+            class="space-y-5"
+          >
+            <.input
+              field={@delete_form[:confirm]}
+              type="checkbox"
+              label="I understand this permanently deletes my account."
+              required
+            />
+            <div class="flex flex-wrap justify-end gap-3">
+              <.button
+                id="cancel-delete-account"
+                type="button"
+                phx-click="cancel_delete"
+                variant="neutral"
+              >
+                Keep account
+              </.button>
+              <.button id="confirm-delete-account" variant="danger" class="font-bold">
+                Delete account
+              </.button>
+            </div>
+          </.form>
+        </.modal>
+      </div>
     </Layouts.app>
     """
   end
